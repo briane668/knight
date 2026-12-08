@@ -205,6 +205,24 @@
     const p = combat.p;
     $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
     if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));
+    cracks();
+  }
+
+  // 血量不到一半的部位畫上破裂：依部位實際的形狀大小，放在部位中央
+  function cracks() {
+    for (const who of ['p', 'e']) {
+      const f = combat[who], b = document.getElementById(who === 'p' ? 'knb' : 'mob');
+      if (!b) continue;
+      Object.values(f.parts).forEach((pt, i) => {
+        const low = pt.id === 'torso' ? f.hp < derive(f).maxHP * 0.5 : pt.state === 'ok' && pt.hp < pt.max * 0.5;
+        const g = b.querySelector(`[data-part="${pt.id}"] > .sw`);
+        if (!low || !g || g.querySelector('.crk')) return;
+        const bb = g.getBBox(), head = pt.id === 'head';
+        const s = clamp(Math.min(bb.width, bb.height) * (head ? 0.9 : 0.75), 10, head ? 30 : 34);
+        const cx = bb.x + bb.width * (head ? 0.42 : 0.5), cy = bb.y + bb.height * (head ? 0.38 : 0.45);
+        g.insertAdjacentHTML('beforeend', ART.crack({ x: cx.toFixed(1), y: cy.toFixed(1), s, seed: i + 3, head }));
+      });
+    }
   }
 
   function playEvents() {
@@ -272,10 +290,12 @@
   const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); $('fx').appendChild(e); return e; };
   const setA = (e, attrs) => { for (const k in attrs) e.setAttribute(k, attrs[k]); };
 
-  function spray({ x, y }, dir, n, big) {
+  function spray({ x, y }, dir, n, big, slash = true) {
     // 刀光
+    if (slash) {
     const arc = mk('path', { d: `M${x - 34 * dir} ${y - 40}Q${x + 10 * dir} ${y - 10} ${x + 30 * dir} ${y + 36}`, fill: 'none', stroke: '#fff6e0', 'stroke-linecap': 'round' });
     tween(220, k => setA(arc, { 'stroke-width': (1 - k) * 7, opacity: 1 - k })).then(() => arc.remove());
+    }
     // 血霧
     const mist = mk('ellipse', { fill: '#9a1008' });
     tween(380, k => setA(mist, { cx: x + dir * 14 * k, cy: y, rx: 6 + 26 * k, ry: 4 + 14 * k, opacity: 0.55 * (1 - k) })).then(() => mist.remove());
@@ -403,7 +423,7 @@
 
   // 受擊反應：被砍的部位往後甩、頭歪、上身後仰、整個人被推後，再像彈簧一樣晃回原位
   const reacting = { p: 0, e: 0 };
-  async function react(who, part, power, blocked) {
+  async function react(who, part, power, blocked, agony) {
     const b = bodyOf(who);
     if (!b) return;
     const id = ++reacting[who];
@@ -417,11 +437,19 @@
     else if (part === 'torso') { K.lean = -14; K.head = 12; K.armL = -18; K.armR = -18; K.push = -20; }
     else if (part === 'armL' || part === 'armR') { K[part] = -48; K.lean = -6; K.head = 8; }
     else if (part === 'legL' || part === 'legR') { K[part] = 26; K.dip = 12; K.lean = 9; K.head = -10; K.push = -8; }
+    if (agony) { // 斷肢：仰頭慘叫、全身抽搐、剩下的手腳亂甩，久久停不下來
+      Object.assign(K, { push: -30, dip: 10, lean: -22, head: -40, armL: -45, armR: 50, legL: 18, legR: -14 });
+      K[part] = 0;
+    }
     const rot = (a, p) => p ? `rotate(${a.toFixed(2)} ${p.px} ${p.py})` : '';
     const L = a => `rotate(${a.toFixed(2)} 0 ${hipY})`;
-    await tween(850, k => {
+    const dur = agony ? 1900 : 850;
+    await tween(dur, k => {
       if (reacting[who] !== id || bodyOf(who) !== b) return;
-      const t = k * 0.85, s = f * Math.exp(-5 * t) * Math.cos(15 * t) * (k < 0.06 ? k / 0.06 : 1);
+      const t = k * dur / 1000;
+      const s = agony
+        ? f * Math.exp(-1.6 * t) * (Math.cos(9 * t) + 0.25 * Math.sin(47 * t)) * (k < 0.03 ? k / 0.03 : 1)
+        : f * Math.exp(-5 * t) * Math.cos(15 * t) * (k < 0.06 ? k / 0.06 : 1);
       b.setAttribute('transform', `translate(${(K.push * s).toFixed(1)} ${(K.dip * Math.max(0, s)).toFixed(1)})`);
       const lean = L(K.lean * s);
       if (P.torso) P.torso.sw.setAttribute('transform', lean);
@@ -431,13 +459,22 @@
     });
   }
 
+  function scream(who) {
+    const fx = $('fx'), at = spot(who, 'head');
+    const t = mk('text', { x: at.x, y: at.y - 30, 'text-anchor': 'middle', fill: '#e8d8c0', stroke: '#000', 'stroke-width': 4, 'paint-order': 'stroke', 'font-size': 30, 'font-weight': 900, 'font-family': '"Noto Serif TC",serif' });
+    t.textContent = who === 'p' ? '呃啊——！' : pick(['嘰啊啊啊——！', '嘶——！！', '咯啊啊——！']);
+    tween(1300, k => setA(t, { opacity: k < 0.7 ? 1 : (1 - k) / 0.3, transform: `translate(${(Math.sin(k * 60) * 3 * (1 - k)).toFixed(1)} ${(-k * 26).toFixed(1)})` })).then(() => t.remove());
+  }
+
   function hurt(who) {
     const g = document.getElementById(who === 'p' ? 'kn' : 'mo');
     // 受擊動作改由 react() 處理
     if (who === 'p') { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
   }
 
+  let pending = [];
   async function playRound(evs) {
+    pending = [];
     // 依 swing 事件把本回合切成一次次出手
     const segs = [];
     for (const ev of evs) {
@@ -455,13 +492,20 @@
         if (hits.length) {
           const sev = hits.some(x => x.kind === 'severed');
           spray(at, dir, sev ? 34 : ev.power ? 22 : 14, sev);
-          if (sev) setTimeout(() => spray(spot(def, part), dir, 18, true), 220);
+          if (sev) {
+            // 斷口一陣一陣地噴血，配上慘叫
+            [220, 520, 860, 1250].forEach((ms, i) => setTimeout(() => spray(spot(def, part), dir, 18 - i * 3, i < 2, false), ms));
+            scream(def);
+          }
           hurt(def);
           if (!sev) addWound(def, part, at, ev.power);
-          react(def, part, ev.power, false);
+          const r = react(def, part, ev.power, false, sev);
+          if (sev) pending.push(r);
+          cracks();
         } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); }
       }, () => spot(def, part));
       await wait(120);
+      await Promise.all(pending); pending = []; // 等慘叫抽搐演完，才換下一個出手
     }
   }
 

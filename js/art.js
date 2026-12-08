@@ -346,5 +346,24 @@ const ART = (() => {
       <ellipse cy="0" rx="110" ry="14" fill="#1a1511"/><ellipse cy="0" rx="60" ry="8" fill="url(#shadow)"/>${k.out}</svg>`;
   }
 
-  return { scene, doll, wound };
+  // 部位血量不到一半：被敲破的樣子。凹陷、裂紋、翻開的肉、露出的碎骨，往下滴血
+  function crack({ x, y, s, seed, head }) {
+    let r = seed * 9301 + 49297;
+    const R = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    const lines = Array.from({ length: head ? 6 : 4 }, (_, i) => {
+      let a = (i / (head ? 6 : 4)) * Math.PI * 2 + R() * 0.8, px = 0, py = 0, d = `M0 0`;
+      for (let k = 0; k < 3; k++) { const l = s * (0.22 + R() * 0.2); a += (R() - 0.5) * 0.9; px += Math.cos(a) * l; py += Math.sin(a) * l; d += `L${px.toFixed(1)} ${py.toFixed(1)}`; }
+      return d;
+    }).join('');
+    const blob = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2, rr = s * (0.2 + R() * 0.14); return `${(Math.cos(a) * rr * 1.3).toFixed(1)} ${(Math.sin(a) * rr).toFixed(1)}`; }).join(' L');
+    const bone = `M${-s * .12} ${-s * .06}L${s * .05} ${-s * .16}L${s * .16} ${-s * .02}L${s * .02} ${s * .08}Z`;
+    return `<g class="crk" transform="translate(${x} ${y})" pointer-events="none">
+      <ellipse rx="${s * .52}" ry="${s * .36}" fill="#000" opacity=".28"/>
+      <path d="${lines}" stroke="${INK}" stroke-width="${head ? 2 : 1.6}" fill="none" stroke-linejoin="round"/><path d="${lines}" stroke="#7a1a10" stroke-width=".7" fill="none" transform="translate(.8 .8)"/>
+      <path d="M${blob}Z" fill="#5a0a06" stroke="${INK}" stroke-width="1.2"/><path d="M${blob}Z" fill="#a32012" transform="scale(.6)"/><path d="M${blob}Z" fill="#2a0402" transform="scale(.3)"/>
+      <path d="${bone}" fill="#e8dfc8" stroke="${INK}" stroke-width=".9"/>${head ? `<path d="${bone}" fill="#e8dfc8" stroke="${INK}" stroke-width=".9" transform="translate(${-s * .22} ${s * .1}) rotate(70)"/>` : ''}
+      <path d="M${s * .05} ${s * .2}q-1 ${s * .3} .5 ${s * .55}M${-s * .18} ${s * .16}q1 ${s * .2} 0 ${s * .36}" stroke="#7d0f0a" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;
+  }
+
+  return { scene, doll, wound, crack };
 })();
