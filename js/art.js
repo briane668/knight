@@ -44,6 +44,8 @@ const ART = (() => {
     <radialGradient id="shadow"><stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
     <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5248" stop-opacity="0"/><stop offset="1" stop-color="#5a5248" stop-opacity=".24"/></linearGradient>
     <pattern id="stones" width="64" height="36" patternUnits="userSpaceOnUse"><rect width="64" height="36" fill="#211d17"/><rect x="2" y="2" width="28" height="14" rx="2" fill="#2a251e"/><rect x="34" y="2" width="28" height="14" rx="2" fill="#27221b"/><rect x="-14" y="20" width="28" height="14" rx="2" fill="#26211a"/><rect x="18" y="20" width="28" height="14" rx="2" fill="#2c261f"/><rect x="50" y="20" width="28" height="14" rx="2" fill="#26211a"/><path d="M4 3h24M36 3h24M20 21h24" stroke="#3a332a" stroke-width="1"/><path d="M8 9l5 3M44 27l-4 4" stroke="#15120e" stroke-width="1"/></pattern>
+    <pattern id="etch" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#4a4436"/><path d="M0 3q1.5-2.5 3 0t3 0" stroke="#d9b866" stroke-width=".9" fill="none"/><circle cx="1.5" cy="1" r=".6" fill="#e8cf8a"/></pattern>
+    <pattern id="etchD" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#141414"/><path d="M0 3q1.5-2.5 3 0t3 0" stroke="#6a2a1e" stroke-width=".9" fill="none"/></pattern>
     <filter id="glowF" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
   </defs>`;
 
@@ -90,64 +92,107 @@ const ART = (() => {
   // ---------- 角色定義：order 決定繪製順序，parts[id] = { svg, pivot, droop, lay } ----------
   // pivot 關節點；droop 打碎後下垂角度；lay 斷肢落地的位置與角度 [dx, rot]
 
+  // 16 世紀全身板甲：閉合式頭盔、層疊肩甲、蝕刻飾帶、腿裙甲、翼形膝甲
   function knight(eq, weaponKey, dark) {
     const f = id => fillOf(eq[id], dark);
     const plate = id => matOf(eq[id]) === 'plate';
+    const P = dark ? 'url(#plateD)' : 'url(#plate)';
+    const S = dark ? 'url(#plateD)' : 'url(#steelG)';
+    const ET = dark ? 'url(#etchD)' : 'url(#etch)';
+    const HI = dark ? '#6d7377' : '#ffffff';
     const skin = dark ? '#2b2622' : 'url(#fleshL)';
     const hd = eq.head || 'none';
-    const visorSlit = dark ? '#c4281c' : INK;
+    const band = (d, w = 4) => `<path d="${d}" stroke="${INK}" stroke-width="${w + 1.6}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${ET}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+    const hl = (d, o = .55, w = 1.4) => `<path d="${d}" stroke="${HI}" stroke-opacity="${o}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+    // 一片甲片：圓角帶狀，含邊緣高光與鉚釘
+    const lame = (x, y, w, h, r = 3, rv = true) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${P}" stroke="${INK}" stroke-width="1.5"/>${hl(`M${x + 2} ${y + 1.4}h${w - 4}`, .5, 1)}${rv ? rivet(x + 3, y + h / 2, 1) + rivet(x + w - 3, y + h / 2, 1) : ''}`;
+
+    const face = `${shp('M-13-176Q-16-196-6-204Q8-210 15-198Q17-186 12-176Q0-170-13-176Z', skin)}`;
+    const helmD = 'M-17-176Q-20-208-2-216Q16-218 21-202L25-191L19-178Q10-170 0-170Q-12-170-17-176Z';
     const head = {
-      none: `${shp('M-13-176Q-16-196-6-204Q8-210 15-198Q17-186 12-176Q0-170-13-176Z', skin)}<path d="M-15-190Q-14-212 4-208Q18-206 16-194Q6-202-15-190Z" fill="#241a14" stroke="${INK}" stroke-width="1.5"/>
-        <circle cx="9" cy="-191" r="1.6" fill="${INK}"/><path d="M14-184l-4 1M6-180q4 1 7-1" stroke="${INK}" stroke-width="1.2" fill="none"/><path d="M-6-186q-4 6 0 10" stroke="#5a3d2e" stroke-width="1.2" fill="none"/>`,
-      cap: `${shp('M-13-176Q-16-196-6-204Q8-210 15-198Q17-186 12-176Q0-170-13-176Z', skin)}${shp('M-17-190Q-16-212 2-212Q19-210 18-192Q0-198-17-190Z', f('head'))}
-        <path d="M-17-191Q0-198 18-192" stroke="#2a1a10" stroke-width="2.5" fill="none"/><circle cx="9" cy="-187" r="1.6" fill="${INK}"/><path d="M6-178q4 1 7-1" stroke="${INK}" stroke-width="1.2" fill="none"/>`,
+      none: `${face}<path d="M-15-190Q-14-212 4-208Q18-206 16-194Q6-202-15-190Z" fill="#241a14" stroke="${INK}" stroke-width="1.5"/>
+        <circle cx="9" cy="-191" r="1.6" fill="${INK}"/><path d="M14-184l-4 1M6-180q4 1 7-1" stroke="${INK}" stroke-width="1.2" fill="none"/>`,
+      cap: `${face}${shp('M-17-190Q-16-212 2-212Q19-210 18-192Q0-198-17-190Z', f('head'))}<circle cx="9" cy="-187" r="1.6" fill="${INK}"/><path d="M6-178q4 1 7-1" stroke="${INK}" stroke-width="1.2" fill="none"/>`,
       coif: `${shp('M-19-170Q-22-208 0-212Q22-209 19-170Q0-163-19-170Z', f('head'))}${shp('M2-200Q16-200 16-186Q16-174 6-174Q0-180 2-200Z', skin)}
-        <circle cx="10" cy="-190" r="1.6" fill="${INK}"/><path d="M8-180q3 1 6-1" stroke="${INK}" stroke-width="1.2" fill="none"/>${shade('M-19-170Q-22-208 0-212Q22-209 19-170Q0-163-19-170Z')}`,
-      helm: `${shp('M-16-172V-206Q-16-216 0-216Q18-216 18-206V-172Q0-166-16-172Z', f('head'))}
-        <path d="M2-216V-168" stroke="${dark ? '#55595c' : '#f2f5f6'}" stroke-width="1.6" opacity=".7"/>
-        <rect x="3" y="-198" width="15.5" height="3.6" fill="${visorSlit}"/>${dark ? `<rect x="3" y="-198" width="15.5" height="3.6" fill="#ff5a3a" filter="url(#glowF)" opacity=".9"/>` : ''}
-        <rect x="3" y="-189" width="15.5" height="2" fill="${INK}" opacity=".85"/>
-        ${[-183, -179, -175].map(y => [8, 12, 16].map(x => `<circle cx="${x}" cy="${y}" r=".9" fill="${INK}"/>`).join('')).join('')}
-        ${rivet(-12, -204)}${rivet(-12, -178)}${rivet(14, -210)}
-        <path d="M-16-202h34" stroke="${INK}" stroke-width="1.2"/>${shade('M-16-172V-206Q-16-216 0-216Q18-216 18-206V-172Q0-166-16-172Z')}
-        ${dark ? `<path d="M-8-214Q-20-232-34-228Q-22-222-16-208Z" fill="#141414" stroke="${INK}"/><path d="M6-186q1 10-2 18" stroke="#3a0805" stroke-width="2" fill="none"/>`
-               : `<path d="M-2-216Q-26-236-44-212Q-34-218-24-212Q-36-206-38-194Q-22-210-6-210Z" fill="#8e1f19" stroke="${INK}" stroke-width="1.4"/><path d="M-6-214Q-22-226-36-214" stroke="#c84a3a" stroke-width="1.2" fill="none"/>`}`,
+        <circle cx="10" cy="-190" r="1.6" fill="${INK}"/>${shade('M-19-170Q-22-208 0-212Q22-209 19-170Q0-163-19-170Z')}`,
+      helm: `${shp(helmD, P)}
+        ${shp('M-14-213Q0-232 18-206L15-204Q2-222-11-210Z', S)}
+        ${band('M-12-206Q2-214 16-204', 3)}
+        ${shp('M4-200Q20-202 23-194L26-191L20-187Q10-188 4-190Z', P)}${shp('M5-188L20-187L19-178Q10-172 4-176Z', P)}
+        <path d="M7-193H22" stroke="${dark ? '#ff4a2a' : INK}" stroke-width="2.2"/>${dark ? `<path d="M7-193H22" stroke="#ff5a3a" stroke-width="4" filter="url(#glowF)"/>` : ''}
+        ${[[10, -184], [13, -184], [16, -184], [10, -180], [13, -180]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1.6" height="2.4" fill="${INK}"/>`).join('')}
+        ${band('M2-201Q4-188 4-175', 2.4)}${rivet(1, -190, 1.6)}
+        ${hl('M-12-200Q-12-210-4-213', .6, 2)}${shade(helmD)}
+        ${lame(-16, -173, 34, 5, 2, false)}${lame(-18, -169, 38, 5, 2, false)}${band('M-17-166.5H19', 1.4)}`,
     }[hd];
 
+    // 軀幹
     const torsoD = 'M-30-166Q-37-130-25-90L25-90Q35-130 28-166Q0-176-30-166Z';
-    const tabardOn = !dark && (matOf(eq.torso) === 'mail' || plate('torso'));
-    const torso = `${shp(torsoD, f('torso'))}
-      ${plate('torso') ? `<path d="M0-172Q4-130 0-96" stroke="${dark ? '#5a5f63' : '#f0f3f5'}" stroke-width="1.6" fill="none" opacity=".75"/><path d="M-26-140Q0-132 26-140M-25-118Q0-110 25-118" stroke="${INK}" stroke-width="1.3" fill="none"/>` : ''}
-      ${matOf(eq.torso) === 'quilt' ? `<path d="M-28-150h56M-27-130h54M-26-110h52" stroke="#2c2318" stroke-width="1.5"/>` : ''}
-      ${tabardOn ? shp('M-14-158L14-158L18-92L-18-92Z', 'url(#tabard)') + `<path d="M0-150V-104M-8-134H8" stroke="#d8c79a" stroke-width="3"/>` : ''}
-      ${shade(torsoD)}
-      ${shp('M-14-170Q0-176 14-170L12-162Q0-166-12-162Z', dark ? 'url(#plateD)' : 'url(#steelG)')}
-      ${shp('M-27-100H27V-91H-27Z', '#2a1d14')}${shp('M-4-101h8v11h-8Z', 'url(#brassG)')}
-      ${shp('M-26-91L26-91L29-76L-29-76Z', f('legs'))}<path d="M-27-83H28" stroke="${INK}" stroke-width="1.2"/>
-      <path d="M-24-162Q-30-140-26-110" stroke="#fff" stroke-opacity=".14" stroke-width="3" fill="none"/>`;
+    let torso;
+    if (plate('torso')) {
+      const breast = 'M-28-166Q-34-132-24-98Q0-90 26-98Q34-132 28-166Q0-174-28-166Z';
+      torso = `${shp(breast, P)}
+        <path d="M4-170Q10-130 2-94" stroke="${INK}" stroke-width="1.2" fill="none"/>${hl('M3-168Q8-130 1-96', .75, 1.6)}
+        ${band('M-6-166Q-2-130-6-98', 4)}${band('M14-166Q18-130 12-98', 4)}
+        ${band('M-28-166Q0-174 28-166', 3)}
+        ${shade(breast)}${hl('M-24-160Q-30-130-22-104', .25, 3)}
+        ${shp('M-26-104Q0-96 26-104L27-94Q0-86-27-94Z', P)}${band('M-26-97Q0-90 26-97', 2)}
+        <path d="M-27-96H27" stroke="#3a2416" stroke-width="3"/>${shp('M-3-99h6v6h-6Z', 'url(#brassG)')}
+        ${[0, 1, 2].map(i => shp(`M${-25 - i}${-92 + i * 6}Q0${-86 + i * 6} ${25 + i}${-92 + i * 6}L${25 + i}${-86 + i * 6}Q0${-80 + i * 6} ${-25 - i}${-86 + i * 6}Z`, P)).join('')}
+        ${rivet(-20, -89)}${rivet(20, -89)}`;
+    } else {
+      const tabardOn = !dark && matOf(eq.torso) === 'mail';
+      torso = `${shp(torsoD, f('torso'))}
+        ${matOf(eq.torso) === 'quilt' ? `<path d="M-28-150h56M-27-130h54M-26-110h52" stroke="#2c2318" stroke-width="1.5"/>` : ''}
+        ${tabardOn ? shp('M-14-158L14-158L18-92L-18-92Z', 'url(#tabard)') + `<path d="M0-150V-104M-8-134H8" stroke="#d8c79a" stroke-width="3"/>` : ''}
+        ${shade(torsoD)}${shp('M-27-100H27V-91H-27Z', '#2a1d14')}${shp('M-4-101h8v11h-8Z', 'url(#brassG)')}
+        ${shp('M-26-91L26-91L29-76L-29-76Z', f('legs'))}`;
+    }
 
-    const leg = (hip, knee, ank, toe) => {
-      const p = f('legs');
-      return `${seg([hip, knee], 16, p)}${seg([knee, ank], 13, p)}
-        ${plate('legs') || matOf(eq.legs) === 'mail' ? `<circle cx="${knee[0]}" cy="${knee[1]}" r="8.5" fill="${dark ? 'url(#plateD)' : 'url(#steelG)'}" stroke="${INK}" stroke-width="1.6"/><path d="M${knee[0] + 2} ${knee[1] - 8}l5 5l-5 5" fill="${dark ? '#2a2d2f' : '#9aa3a9'}" stroke="${INK}"/>` : `<path d="M${knee[0] - 7} ${knee[1]}h14" stroke="${INK}" stroke-width="1.2"/>`}
-        ${shp(`M${ank[0] - 8} ${ank[1] - 6}L${ank[0] + 6} ${ank[1] - 6}Q${toe} ${ank[1] - 4} ${toe + 2} 0H${ank[0] - 10}Z`, plate('legs') ? (dark ? 'url(#plateD)' : 'url(#steelG)') : '#2a1d14')}
-        <path d="M${ank[0] - 6} ${ank[1] - 1}h${toe - ank[0] + 4}" stroke="${INK}" stroke-width="1"/>`;
+    // 腿：板甲腿含腿裙甲、翼形膝甲、脛甲、鐵靴
+    const leg = (hip, knee, ank, toe, front) => {
+      if (!plate('legs')) {
+        const p = f('legs');
+        return `${seg([hip, knee], 16, p)}${seg([knee, ank], 13, p)}
+          ${matOf(eq.legs) === 'mail' ? `<circle cx="${knee[0]}" cy="${knee[1]}" r="8.5" fill="${S}" stroke="${INK}" stroke-width="1.6"/>` : ''}
+          ${shp(`M${ank[0] - 8} ${ank[1] - 6}L${ank[0] + 6} ${ank[1] - 6}Q${toe} ${ank[1] - 4} ${toe + 2} 0H${ank[0] - 10}Z`, '#2a1d14')}`;
+      }
+      const [hx, hy] = hip, [kx, ky] = knee, [ax, ay] = ank;
+      return `${seg([hip, knee], 17, P, HI, .25)}${band(`M${hx + 2} ${hy + 8}L${kx + 2} ${ky - 10}`, 3)}
+        ${seg([knee, ank], 14, P, HI, .3)}${band(`M${kx + 2} ${ky + 10}L${ax + 2} ${ay - 6}`, 3)}
+        ${shp(`M${kx - 9} ${ky - 4}Q${kx} ${ky - 14} ${kx + 9} ${ky - 4}Q${kx + 10} ${ky + 6} ${kx} ${ky + 9}Q${kx - 10} ${ky + 6} ${kx - 9} ${ky - 4}Z`, S)}
+        ${shp(`M${kx + front * 7} ${ky - 6}l${front * 9} 4l${-front * 9} 8Z`, P)}${rivet(kx, ky)}
+        ${lame(ax - 9, ay - 6, 18, 4, 2, false)}
+        ${shp(`M${ax - 9} ${ay - 2}L${ax + 6} ${ay - 2}Q${toe} ${ay} ${toe + 2} 0H${ax - 11}Z`, P)}
+        <path d="M${ax - 8} -6H${toe - 2}M${ax - 9} -3H${toe}" stroke="${INK}" stroke-width="1"/>${hl(`M${ax - 6} ${ay - 1}H${ax + 4}`, .5)}
+        ${[0, 1, 2].map(i => lame(hx - 11, hy - 2 + i * 7, 22, 8, 2, i === 0)).join('')}${band(`M${hx - 10} ${hy + 19}H${hx + 10}`, 1.6)}`;
     };
 
+    // 肩甲：層疊甲片＋立起的護頸片
     const pauldron = (x, y, flip) => plate('arms')
-      ? `${shp(`M${x - 15} ${y + 6}Q${x - 16} ${y - 14} ${x} ${y - 15}Q${x + 16} ${y - 14} ${x + 15} ${y + 6}Q${x} ${y + 12} ${x - 15} ${y + 6}Z`, f('arms'))}<path d="M${x - 13} ${y + 1}Q${x} ${y + 7} ${x + 13} ${y + 1}" stroke="${INK}" stroke-width="1.2" fill="none"/>${rivet(x + flip * 6, y - 6)}`
+      ? `${shp(`M${x - 17} ${y + 4}Q${x - 18} ${y - 16} ${x} ${y - 17}Q${x + 18} ${y - 16} ${x + 17} ${y + 4}Q${x} ${y + 10} ${x - 17} ${y + 4}Z`, P)}
+        ${band(`M${x - 15} ${y + 2}Q${x} ${y + 8} ${x + 15} ${y + 2}`, 2.6)}
+        ${[0, 1].map(i => shp(`M${x - 15 + i} ${y + 6 + i * 6}Q${x} ${y + 12 + i * 6} ${x + 15 - i} ${y + 6 + i * 6}L${x + 14 - i} ${y + 11 + i * 6}Q${x} ${y + 16 + i * 6} ${x - 14 + i} ${y + 11 + i * 6}Z`, P)).join('')}
+        ${shp(`M${x - flip * 4} ${y - 16}L${x - flip * 1} ${y - 28}L${x + flip * 8} ${y - 18}Z`, S)}
+        ${hl(`M${x - 12} ${y - 6}Q${x - 6} ${y - 14} ${x + 4} ${y - 14}`, .6, 2)}${rivet(x + flip * 7, y - 6)}${rivet(x - flip * 9, y - 2)}`
       : `<circle cx="${x}" cy="${y}" r="12" fill="${f('arms')}" stroke="${INK}" stroke-width="2"/>`;
-    const gaunt = (x, y) => `<circle cx="${x}" cy="${y}" r="6" fill="${plate('arms') ? (dark ? 'url(#plateD)' : 'url(#steelG)') : '#3a2a1e'}" stroke="${INK}" stroke-width="1.6"/>`;
+    const couter = (x, y, flip) => `${shp(`M${x - 7} ${y - 4}Q${x} ${y - 10} ${x + 7} ${y - 4}Q${x + 8} ${y + 5} ${x} ${y + 7}Q${x - 8} ${y + 5} ${x - 7} ${y - 4}Z`, S)}
+      ${shp(`M${x - flip * 5} ${y + 2}Q${x - flip * 18} ${y + 2} ${x - flip * 14} ${y + 14}Q${x - flip * 6} ${y + 10} ${x - flip * 2} ${y + 6}Z`, P)}${rivet(x, y)}`;
+    const gaunt = (x, y, ang = 0) => plate('arms')
+      ? `<g transform="rotate(${ang} ${x} ${y})">${shp(`M${x - 9} ${y - 14}L${x + 9} ${y - 14}L${x + 6} ${y - 4}L${x - 6} ${y - 4}Z`, P)}${band(`M${x - 8} ${y - 12.5}H${x + 8}`, 1.6)}
+        ${shp(`M${x - 6} ${y - 4}Q${x} ${y - 7} ${x + 6} ${y - 4}L${x + 7} ${y + 5}Q${x} ${y + 9} ${x - 7} ${y + 5}Z`, S)}<path d="M${x - 6} ${y}h12M${x - 6} ${y + 3}h12" stroke="${INK}" stroke-width=".9"/></g>`
+      : `<circle cx="${x}" cy="${y}" r="6" fill="#3a2a1e" stroke="${INK}" stroke-width="1.6"/>`;
+    const armSeg = (pts, w) => plate('arms') ? seg(pts, w, P, HI, .3) : seg(pts, w, f('arms'));
 
     return {
       order: ['legL', 'torso', 'legR', 'head', 'armL', 'armR'],
       parts: {
-        legL: { pivot: [-13, -90], droop: 0, lay: [-46, 90], svg: leg([-13, -86], [-16, -48], [-17, -10], -2) },
+        legL: { pivot: [-13, -90], droop: 0, lay: [-46, 90], svg: leg([-13, -86], [-16, -48], [-17, -10], -2, -1) },
         torso: { svg: torso },
-        legR: { pivot: [10, -90], droop: 0, lay: [40, -90], svg: leg([10, -86], [15, -48], [17, -10], 34) },
+        legR: { pivot: [10, -90], droop: 0, lay: [40, -90], svg: leg([10, -86], [15, -48], [17, -10], 34, 1) },
         head: { pivot: [0, -172], droop: 0, lay: [70, 100], svg: head },
-        armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], svg: `${seg([[-24, -154], [-33, -128], [-38, -106]], 13, f('arms'))}${gaunt(-38, -104)}${pauldron(-24, -158, -1)}${SHD[eq.shield] || ''}` },
-        armR: { pivot: [20, -158], droop: 120, lay: [60, 160], svg: `<g transform="translate(46 -176) rotate(14)">${WPN[weaponKey] || ''}</g>${seg([[20, -156], [36, -148], [44, -172]], 12, f('arms'))}${plate('arms') ? `<circle cx="36" cy="-148" r="6" fill="${dark ? 'url(#plateD)' : 'url(#steelG)'}" stroke="${INK}" stroke-width="1.4"/>` : ''}${gaunt(46, -176)}${pauldron(20, -160, 1)}` },
+        armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], svg: `${armSeg([[-24, -154], [-33, -128], [-38, -108]], 13)}${plate('arms') ? couter(-33, -128, 1) : ''}${gaunt(-38, -102, 10)}${pauldron(-24, -158, -1)}${SHD[eq.shield] || ''}` },
+        armR: { pivot: [20, -158], droop: 120, lay: [60, 160], svg: `<g transform="translate(46 -176) rotate(14)">${WPN[weaponKey] || ''}</g>${armSeg([[20, -156], [36, -148], [44, -170]], 12)}${plate('arms') ? couter(36, -148, -1) : ''}${gaunt(46, -174, 200)}${pauldron(20, -160, 1)}` },
       },
     };
   }
