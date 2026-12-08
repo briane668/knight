@@ -199,7 +199,7 @@ const ART = (() => {
         legR: { pivot: [10, -90], droop: 0, lay: [40, -90], svg: leg([10, -86], [15, -48], [17, -10], 34, 1) },
         head: { pivot: [0, -172], droop: 0, lay: [70, 100], svg: head },
         armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], svg: `${armSeg([[-24, -154], [-24, -126], [-2, -114]], 13)}${plate('arms') ? couter(-24, -126, 1) : ''}${gaunt(0, -112, -70)}${pauldron(-24, -158, -1)}${shield(eq.shield)}` },
-        armR: { pivot: [20, -158], droop: 120, lay: [60, 160], svg: `<g transform="translate(46 -176) rotate(14)">${WPN[weaponKey] || ''}</g>${armSeg([[20, -156], [36, -148], [44, -170]], 12)}${plate('arms') ? couter(36, -148, -1) : ''}${gaunt(46, -174, 200)}${pauldron(20, -160, 1)}` },
+        armR: { pivot: [20, -158], droop: 60, lay: [60, 160], guard: 1, svg: `<g transform="translate(46 -128) rotate(62)">${WPN[weaponKey] || ''}</g>${armSeg([[20, -156], [28, -132], [44, -128]], 12)}${plate('arms') ? couter(28, -132, -1) : ''}${gaunt(46, -128, 240)}${pauldron(20, -160, 1)}` },
       },
     };
   }
@@ -284,7 +284,7 @@ const ART = (() => {
     for (const id of def.order) {
       const p = def.parts[id], st = states[id] || 'ok';
       const [px, py] = p.pivot || [0, -130];
-      const attrs = `${clickable ? ' class="part"' : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
+      const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
       if (st === 'severed') {
         const [dx, rot] = p.lay;
         floor += `<ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/><ellipse cx="${px + dx - 6}" cy="-4" rx="14" ry="3" fill="#7a120c" opacity=".7"/>

@@ -315,8 +315,11 @@
       if (legB) legB.sw.setAttribute('transform', rot(step * 0.6, legB.px, legB.py));
     };
     const P0 = { x: 0, y: 0, lean: 0, arm: 0, step: 0, guard: 0 };
-    const P1 = { x: -16, y: 7, lean: power ? -16 : -11, arm: power ? -75 : -55, step: 4, guard: 18 };     // 蓄力
-    const P2 = { x: power ? 92 : 74, y: 2, lean: power ? 24 : 17, arm: power ? 135 : 120, step: 24, guard: -22 }; // 劈下
+    // 騎士平時劍平舉胸前：蓄力時高舉過頭，劈下時砍到前下方；怪物維持原本的掄臂
+    const g = arm && b.querySelector('[data-part="armR"]').dataset.guard;
+    const up = g ? (power ? -132 : -118) : (power ? -75 : -55), down = g ? (power ? 42 : 34) : (power ? 135 : 120);
+    const P1 = { x: -16, y: 7, lean: power ? -16 : -11, arm: up, step: 4, guard: 18 };     // 蓄力
+    const P2 = { x: power ? 92 : 74, y: 2, lean: power ? 24 : 17, arm: down, step: 24, guard: -22 }; // 劈下
     const mix = (A, B, k) => Object.fromEntries(Object.keys(A).map(n => [n, lerp(A[n], B[n], k)]));
     await tween(power ? 380 : 240, k => pose(mix(P0, P1, easeOut(k))));
     await wait(power ? 90 : 40);
