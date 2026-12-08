@@ -89,6 +89,9 @@ const ART = (() => {
       <path d="M20-148Q30-152 36-150Q30-120 22-112Z" fill="#fff" opacity=".1"/>${rivet(38, -128, 1.8)}`,
   };
 
+  // 盾牌握在左手（手位置約在 (2,-114)），擋在身體前方
+  const shield = k => k === 'kite' ? `<g transform="translate(-34 0)">${SHD.kite}</g>` : k === 'round' ? `<g transform="translate(-36 4)">${SHD.round}</g>` : '';
+
   // ---------- 角色定義：order 決定繪製順序，parts[id] = { svg, pivot, droop, lay } ----------
   // pivot 關節點；droop 打碎後下垂角度；lay 斷肢落地的位置與角度 [dx, rot]
 
@@ -189,13 +192,13 @@ const ART = (() => {
     const armSeg = (pts, w) => plate('arms') ? seg(pts, w, P, HI, .3) : seg(pts, w, f('arms'));
 
     return {
-      order: ['legL', 'torso', 'legR', 'head', 'armL', 'armR'],
+      order: ['legL', 'legR', 'torso', 'head', 'armR', 'armL'],
       parts: {
         legL: { pivot: [-13, -90], droop: 0, lay: [-46, 90], svg: leg([-13, -86], [-16, -48], [-17, -10], -2, -1) },
         torso: { svg: torso },
         legR: { pivot: [10, -90], droop: 0, lay: [40, -90], svg: leg([10, -86], [15, -48], [17, -10], 34, 1) },
         head: { pivot: [0, -172], droop: 0, lay: [70, 100], svg: head },
-        armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], svg: `${armSeg([[-24, -154], [-33, -128], [-38, -108]], 13)}${plate('arms') ? couter(-33, -128, 1) : ''}${gaunt(-38, -102, 10)}${pauldron(-24, -158, -1)}${SHD[eq.shield] || ''}` },
+        armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], svg: `${armSeg([[-24, -154], [-24, -126], [-2, -114]], 13)}${plate('arms') ? couter(-24, -126, 1) : ''}${gaunt(0, -112, -70)}${pauldron(-24, -158, -1)}${shield(eq.shield)}` },
         armR: { pivot: [20, -158], droop: 120, lay: [60, 160], svg: `<g transform="translate(46 -176) rotate(14)">${WPN[weaponKey] || ''}</g>${armSeg([[20, -156], [36, -148], [44, -170]], 12)}${plate('arms') ? couter(36, -148, -1) : ''}${gaunt(46, -174, 200)}${pauldron(20, -160, 1)}` },
       },
     };
@@ -226,7 +229,7 @@ const ART = (() => {
       },
     }),
     skeleton: () => ({
-      order: ['legL', 'torso', 'legR', 'head', 'armL', 'armR'],
+      order: ['legL', 'legR', 'torso', 'head', 'armR', 'armL'],
       parts: {
         legL: { pivot: [-6, -92], droop: 0, lay: [-40, 90], svg: `${bone([-6, -92], [-14, -50], 5.5)}${bone([-14, -50], [-11, -8], 5)}${shp('M-20-8h16l2 7h-20Z', '#a49b86')}` },
         torso: { svg: `${shp('M-20-100Q-24-92-16-86H16Q24-92 20-100Z', 'url(#boneG)')}
@@ -241,7 +244,7 @@ const ART = (() => {
           <ellipse cx="7" cy="-184" rx="5" ry="5.5" fill="#080706"/><ellipse cx="-5" cy="-184" rx="3.8" ry="5" fill="#080706"/>${eye(7, -184, 'eyeC', 4.5)}
           <path d="M14-176l2 3h-3Z" fill="#080706"/><path d="M-6-198l6 8l-3 6M10-198l-2 6" stroke="#5a5446" stroke-width="1.2" fill="none"/>
           ${shp('M-17-188Q-18-206 2-208Q22-206 20-188L16-192Q2-198-13-192Z', 'url(#mailR)')}` },
-        armL: { pivot: [-14, -154], droop: 25, lay: [-70, 70], svg: `${bone([-14, -154], [-30, -124], 4.5)}${bone([-30, -124], [-34, -98], 4)}${SHD.round}` },
+        armL: { pivot: [-14, -154], droop: 25, lay: [-70, 70], svg: `${bone([-14, -154], [-16, -126], 4.5)}${bone([-16, -126], [0, -114], 4)}${shield('round')}` },
         armR: { pivot: [18, -156], droop: 120, lay: [60, 160], svg: `<g transform="translate(44 -172) rotate(14)">${WPN.rustsword}</g>${bone([18, -156], [32, -164], 4.5)}${bone([32, -164], [44, -172], 4)}<circle cx="18" cy="-156" r="7" fill="url(#boneG)" stroke="${INK}" stroke-width="1.4"/>` },
       },
     }),

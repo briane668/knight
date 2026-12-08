@@ -295,19 +295,36 @@
     }
   }
 
-  // 一次揮砍：蓄力 → 衝刺砍下 → 命中 → 收招
+  // 一次揮砍：沉身蓄力（上身後仰扭轉、武器拉到身後）→ 踏步衝刺、上身前壓、武器劈下 → 命中頓格 → 收招
   async function swing(who, power, impact) {
     const b = bodyOf(who);
     if (!b) return impact();
-    const arm = b.querySelector('[data-part="armR"] > .sw');
-    const g = arm && arm.parentNode, px = g ? +g.dataset.px : 0, py = g ? +g.dataset.py : 0;
-    const set = (x, a) => { b.setAttribute('transform', `translate(${x} 0)`); if (arm) arm.setAttribute('transform', `rotate(${a} ${px} ${py})`); };
-    const reach = power ? 70 : 55, back = power ? -55 : -35, wind = power ? 320 : 200;
-    await tween(wind, k => set(lerp(0, -10, easeOut(k)), lerp(0, back, easeOut(k))));
-    await tween(120, k => set(lerp(-10, reach, easeIn(k)), lerp(back, 105, easeIn(k))));
+    const part = id => { const g = b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
+    const arm = part('armR'), off = part('armL'), legF = part('legR'), legB = part('legL');
+    const hipY = legF ? legF.py : -90;
+    const upper = ['torso', 'head'].map(part).filter(Boolean);
+    const rot = (a, x, y) => `rotate(${a.toFixed(2)} ${x} ${y})`;
+    // pose: x 位移、y 下沉、lean 上身前後傾、arm 武器手角度、step 前腿跨步、guard 盾手收放
+    const pose = ({ x, y, lean, arm: a, step, guard }) => {
+      b.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+      const L = rot(lean, 0, hipY);
+      upper.forEach(p => p.sw.setAttribute('transform', L));
+      if (arm) arm.sw.setAttribute('transform', `${L} ${rot(a, arm.px, arm.py)}`);
+      if (off) off.sw.setAttribute('transform', `${L} ${rot(guard, off.px, off.py)}`);
+      if (legF) legF.sw.setAttribute('transform', rot(-step, legF.px, legF.py));
+      if (legB) legB.sw.setAttribute('transform', rot(step * 0.6, legB.px, legB.py));
+    };
+    const P0 = { x: 0, y: 0, lean: 0, arm: 0, step: 0, guard: 0 };
+    const P1 = { x: -16, y: 7, lean: power ? -16 : -11, arm: power ? -75 : -55, step: 4, guard: 18 };     // 蓄力
+    const P2 = { x: power ? 92 : 74, y: 2, lean: power ? 24 : 17, arm: power ? 135 : 120, step: 24, guard: -22 }; // 劈下
+    const mix = (A, B, k) => Object.fromEntries(Object.keys(A).map(n => [n, lerp(A[n], B[n], k)]));
+    await tween(power ? 380 : 240, k => pose(mix(P0, P1, easeOut(k))));
+    await wait(power ? 90 : 40);
+    await tween(power ? 110 : 95, k => pose(mix(P1, P2, k ** 3)));
     impact();
-    await wait(power ? 160 : 100);
-    if (bodyOf(who) === b) await tween(260, k => set(lerp(reach, 0, easeOut(k)), lerp(105, 0, easeOut(k))));
+    const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
+    await wait(power ? 150 : 90); // 頓格
+    if (bodyOf(who) === b) await tween(320, k => pose(mix(P2, P0, easeOut(k))));
   }
 
   function hurt(who) {

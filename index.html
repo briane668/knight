@@ -162,6 +162,8 @@ th{color:var(--mute);font-weight:600}
 .keys{color:var(--mute);font-size:13px;margin:8px 0 0}
 .shake{animation:shake .4s}
 #fx{pointer-events:none}
+.jolt{animation:jolt .22s}
+@keyframes jolt{25%{transform:translate(5px,3px)}55%{transform:translate(-4px,-2px)}80%{transform:translate(2px,1px)}}
 .breathe{animation:breathe 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
 .breathe.slow{animation-duration:3.4s}
 @keyframes breathe{50%{transform:translateY(-2px) scaleY(1.012)}}
@@ -170,7 +172,7 @@ th{color:var(--mute);font-weight:600}
 @keyframes pop{0%{opacity:0;transform:translateY(6px)}15%{opacity:1}100%{opacity:0;transform:translateY(-36px)}}
 .flame{animation:flick 1.6s infinite alternate ease-in-out;transform-box:fill-box;transform-origin:50% 100%}
 @keyframes flick{50%{transform:scaleY(.86) scaleX(1.07)}100%{transform:scaleY(1.06) scaleX(.94)}}
-@media(prefers-reduced-motion:reduce){.shake,.pop,.flame,.flash.on,.breathe{animation:none}.pop{opacity:0}}
+@media(prefers-reduced-motion:reduce){.shake,.pop,.flame,.flash.on,.breathe,.jolt{animation:none}.pop{opacity:0}}
 [hidden]{display:none!important}
 </style>
 </head>
