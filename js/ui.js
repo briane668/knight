@@ -341,8 +341,30 @@
     }
     await tween(power ? 380 : 240, k => pose(mix(P0, P1, easeOut(k))));
     await wait(power ? 90 : 40);
-    await tween(power ? 110 : 95, k => pose(mix(P1, P2, k ** 3)));
+    // 刀光殘影：記下每一格刃尖與刃身的位置，畫成漫畫式的白色弧形
+    const tipEl = b.querySelector('[data-part="armR"] .tip'), hiltEl = b.querySelector('[data-part="armR"] .hilt');
+    const fx = $('fx'), trail = [];
+    const blade = mk('path', { fill: '#fff', opacity: .9 }), edge = mk('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2.4, 'stroke-linecap': 'round' });
+    const lines = [0, 1, 2].map(() => mk('path', { fill: 'none', stroke: '#fff', 'stroke-width': 1.2, opacity: .7, 'stroke-linecap': 'round' }));
+    const at = (el, k = 1) => {
+      const m = fx.getScreenCTM().inverse().multiply(el.getScreenCTM()), q = fx.createSVGPoint();
+      q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(m);
+    };
+    const drawTrail = () => {
+      if (trail.length < 2) return;
+      const outer = trail.map(t => t.T), inner = trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * 0.62, y: t.H.y + (t.T.y - t.H.y) * 0.62 }));
+      const P = pts => pts.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L');
+      blade.setAttribute('d', `M${P(outer)} L${P(inner.reverse())}Z`);
+      edge.setAttribute('d', `M${P(outer)}`);
+      lines.forEach((l, i) => { const f = 0.7 + i * 0.1; l.setAttribute('d', 'M' + P(trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * f + (i - 1) * 3, y: t.H.y + (t.T.y - t.H.y) * f })))); });
+    };
+    await tween(power ? 110 : 95, k => {
+      pose(mix(P1, P2, k ** 3));
+      if (tipEl && hiltEl) { trail.push({ T: at(tipEl), H: at(hiltEl) }); if (trail.length > 14) trail.shift(); drawTrail(); }
+    });
     impact();
+    tween(power ? 300 : 220, k => { [blade, edge, ...lines].forEach(e => e.setAttribute('opacity', (1 - k) * (e === blade ? .9 : .8))); })
+      .then(() => [blade, edge, ...lines].forEach(e => e.remove()));
     const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
     await wait(power ? 150 : 90); // 頓格
     if (bodyOf(who) === b) await tween(320, k => pose(mix(P2, P0, easeOut(k))));
