@@ -108,22 +108,26 @@ const ART = (() => {
     const lame = (x, y, w, h, r = 3, rv = true) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${P}" stroke="${INK}" stroke-width="1.5"/>${hl(`M${x + 2} ${y + 1.4}h${w - 4}`, .5, 1)}${rv ? rivet(x + 3, y + h / 2, 1) + rivet(x + w - 3, y + h / 2, 1) : ''}`;
 
     const face = `${shp('M-13-176Q-16-196-6-204Q8-210 15-198Q17-186 12-176Q0-170-13-176Z', skin)}`;
-    const helmD = 'M-17-176Q-20-208-2-216Q16-218 21-202L25-191L19-178Q10-170 0-170Q-12-170-17-176Z';
+    const helmD = 'M-17-178Q-21-210 0-217Q20-218 23-198Q24-186 20-176Q10-169 0-169Q-12-169-17-178Z';
     const head = {
       none: `${face}<path d="M-15-190Q-14-212 4-208Q18-206 16-194Q6-202-15-190Z" fill="#241a14" stroke="${INK}" stroke-width="1.5"/>
         <circle cx="9" cy="-191" r="1.6" fill="${INK}"/><path d="M14-184l-4 1M6-180q4 1 7-1" stroke="${INK}" stroke-width="1.2" fill="none"/>`,
       cap: `${face}${shp('M-17-190Q-16-212 2-212Q19-210 18-192Q0-198-17-190Z', f('head'))}<circle cx="9" cy="-187" r="1.6" fill="${INK}"/><path d="M6-178q4 1 7-1" stroke="${INK}" stroke-width="1.2" fill="none"/>`,
       coif: `${shp('M-19-170Q-22-208 0-212Q22-209 19-170Q0-163-19-170Z', f('head'))}${shp('M2-200Q16-200 16-186Q16-174 6-174Q0-180 2-200Z', skin)}
         <circle cx="10" cy="-190" r="1.6" fill="${INK}"/>${shade('M-19-170Q-22-208 0-212Q22-209 19-170Q0-163-19-170Z')}`,
+      // 米蘭式 armet：圓蛋形頭殼、窄橫眼縫、頰甲在下巴合攏、腦後圓盤、下巴加強甲
       helm: `${shp(helmD, P)}
-        ${shp('M-14-213Q0-232 18-206L15-204Q2-222-11-210Z', S)}
-        ${band('M-12-206Q2-214 16-204', 3)}
-        ${shp('M4-200Q20-202 23-194L26-191L20-187Q10-188 4-190Z', P)}${shp('M5-188L20-187L19-178Q10-172 4-176Z', P)}
-        <path d="M7-193H22" stroke="${dark ? '#ff4a2a' : INK}" stroke-width="2.2"/>${dark ? `<path d="M7-193H22" stroke="#ff5a3a" stroke-width="4" filter="url(#glowF)"/>` : ''}
-        ${[[10, -184], [13, -184], [16, -184], [10, -180], [13, -180]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1.6" height="2.4" fill="${INK}"/>`).join('')}
-        ${band('M2-201Q4-188 4-175', 2.4)}${rivet(1, -190, 1.6)}
-        ${hl('M-12-200Q-12-210-4-213', .6, 2)}${shade(helmD)}
-        ${lame(-16, -173, 34, 5, 2, false)}${lame(-18, -169, 38, 5, 2, false)}${band('M-17-166.5H19', 1.4)}`,
+        ${hl('M-13-202Q-10-214 2-215', .75, 2.4)}${hl('M-6-210Q4-214 12-210', .35, 1.2)}
+        ${shp('M3-201Q14-204 23-198Q24-190 22-186Q12-187 3-190Z', P)}
+        <path d="M5-195.5Q14-197 23.5-194" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${dark ? `<path d="M5-195.5Q14-197 23.5-194" stroke="#ff5a3a" stroke-width="4" filter="url(#glowF)"/>` : ''}
+        ${hl('M5-199Q14-201 21-197', .6, 1)}
+        <path d="M-4-213Q-2-196-6-176" stroke="${INK}" stroke-width="1.2" fill="none"/>
+        ${shp('M-3-188Q10-190 22-185Q22-177 17-172Q6-168-4-171Z', P)}${hl('M0-186Q10-188 19-184', .55, 1)}
+        <path d="M-2-180h6" stroke="#3a2416" stroke-width="2.4"/>${rivet(6, -180, 1.4)}
+        ${rivet(-2, -197, 1.8)}${rivet(-6, -185, 1.2)}${rivet(14, -210, 1.1)}
+        <path d="M-18-180l-5 3" stroke="${INK}" stroke-width="3"/><circle cx="-25" cy="-176" r="6" fill="${S}" stroke="${INK}" stroke-width="1.4"/><circle cx="-25" cy="-176" r="2" fill="${P}" stroke="${INK}" stroke-width=".8"/>
+        ${shade(helmD)}
+        ${lame(-16, -172, 34, 5, 2, false)}${lame(-18, -168, 38, 5, 2, false)}${band('M-17-165.5H19', 1.4)}`,
     }[hd];
 
     // 軀幹
