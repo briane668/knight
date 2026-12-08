@@ -207,13 +207,6 @@
 
   function playEvents() {
     const pops = document.querySelector('#pops');
-    let hurt = false;
-    for (const ev of combat.events) {
-      const g = document.getElementById(ev.who === 'p' ? 'kn' : 'mo');
-      if (g && /hit|severed|broken/.test(ev.kind)) g.classList.add('shake');
-      if (ev.who === 'p' && /hit|severed|broken/.test(ev.kind)) hurt = true;
-    }
-    if (hurt) { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
     const sum = w => combat.events.filter(ev => ev.who === w).reduce((t, ev) => t + (ev.n || 0), 0);
     if (pops) [['p', 262], ['e', 540]].forEach(([w, x]) => {
       const n = sum(w);
@@ -250,13 +243,120 @@
     playEvents();
   }
 
-  function act(a) {
-    if (!combat || combat.over) return;
+  // ---------- 動畫：揮砍、衝刺、血液噴濺 ----------
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const NS = 'http://www.w3.org/2000/svg';
+  const tween = (ms, fn) => new Promise(res => {
+    const t0 = performance.now();
+    const step = t => { const k = Math.min(1, Math.max(0, (t - t0) / ms)); fn(k); k < 1 ? requestAnimationFrame(step) : res(); };
+    requestAnimationFrame(step);
+  });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const easeOut = k => 1 - (1 - k) ** 3, easeIn = k => k * k, lerp = (a, b, k) => a + (b - a) * k;
+  const bodyOf = who => document.getElementById(who === 'p' ? 'knb' : 'mob');
+
+  // 部位中心在特效層（#fx）上的座標
+  function spot(who, part) {
+    const b = bodyOf(who), fx = $('fx');
+    const el = b && (b.querySelector(`[data-part="${part}"]`) || b.querySelector('[data-part="torso"]'));
+    if (!el) return { x: who === 'p' ? 262 : 540, y: 200 };
+    const bb = el.getBBox();
+    let pt = fx.createSVGPoint(); pt.x = bb.x + bb.width / 2; pt.y = bb.y + bb.height / 2;
+    pt = pt.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM()));
+    return { x: pt.x, y: pt.y };
+  }
+
+  const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); $('fx').appendChild(e); return e; };
+  const setA = (e, attrs) => { for (const k in attrs) e.setAttribute(k, attrs[k]); };
+
+  function spray({ x, y }, dir, n, big) {
+    // 刀光
+    const arc = mk('path', { d: `M${x - 34 * dir} ${y - 40}Q${x + 10 * dir} ${y - 10} ${x + 30 * dir} ${y + 36}`, fill: 'none', stroke: '#fff6e0', 'stroke-linecap': 'round' });
+    tween(220, k => setA(arc, { 'stroke-width': (1 - k) * 7, opacity: 1 - k })).then(() => arc.remove());
+    // 血霧
+    const mist = mk('ellipse', { fill: '#9a1008' });
+    tween(380, k => setA(mist, { cx: x + dir * 14 * k, cy: y, rx: 6 + 26 * k, ry: 4 + 14 * k, opacity: 0.55 * (1 - k) })).then(() => mist.remove());
+    // 血滴：帶重力的拋物線，落到地面為止
+    for (let i = 0; i < n; i++) {
+      const c = mk('circle', { r: rnd(1.5, big ? 5.5 : 3.8), fill: ['#8a0e08', '#b0160c', '#5a0704'][i % 3] });
+      const vx = dir * rnd(0.6, big ? 7 : 5) + rnd(-1.5, 1.5), vy = rnd(big ? -9 : -6, -0.5), life = rnd(500, 900), floor = rnd(298, 312);
+      tween(life, k => {
+        const t = k * life / 16;
+        setA(c, { cx: x + vx * t, cy: Math.min(y + vy * t + 0.35 * t * t, floor), opacity: k < 0.7 ? 1 : (1 - k) / 0.3 });
+      }).then(() => c.remove());
+    }
+  }
+
+  function sparks({ x, y }, dir) {
+    for (let i = 0; i < 10; i++) {
+      const l = mk('line', { stroke: '#ffd890', 'stroke-width': 1.6 }), a = rnd(-1.2, 1.2) + (dir > 0 ? Math.PI : 0), v = rnd(4, 9);
+      tween(260, k => { const d = v * k * 6; setA(l, { x1: x + Math.cos(a) * d, y1: y + Math.sin(a) * d, x2: x + Math.cos(a) * (d + 6), y2: y + Math.sin(a) * (d + 6), opacity: 1 - k }); }).then(() => l.remove());
+    }
+  }
+
+  // 一次揮砍：蓄力 → 衝刺砍下 → 命中 → 收招
+  async function swing(who, power, impact) {
+    const b = bodyOf(who);
+    if (!b) return impact();
+    const arm = b.querySelector('[data-part="armR"] > .sw');
+    const g = arm && arm.parentNode, px = g ? +g.dataset.px : 0, py = g ? +g.dataset.py : 0;
+    const set = (x, a) => { b.setAttribute('transform', `translate(${x} 0)`); if (arm) arm.setAttribute('transform', `rotate(${a} ${px} ${py})`); };
+    const reach = power ? 70 : 55, back = power ? -55 : -35, wind = power ? 320 : 200;
+    await tween(wind, k => set(lerp(0, -10, easeOut(k)), lerp(0, back, easeOut(k))));
+    await tween(120, k => set(lerp(-10, reach, easeIn(k)), lerp(back, 105, easeIn(k))));
+    impact();
+    await wait(power ? 160 : 100);
+    if (bodyOf(who) === b) await tween(260, k => set(lerp(reach, 0, easeOut(k)), lerp(105, 0, easeOut(k))));
+  }
+
+  function hurt(who) {
+    const g = document.getElementById(who === 'p' ? 'kn' : 'mo');
+    if (g) { g.classList.remove('shake'); void g.getBBox(); g.classList.add('shake'); }
+    if (who === 'p') { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  }
+
+  async function playRound(evs) {
+    // 依 swing 事件把本回合切成一次次出手
+    const segs = [];
+    for (const ev of evs) {
+      if (ev.kind === 'swing') segs.push({ ev, rest: [] });
+      else if (segs.length) segs[segs.length - 1].rest.push(ev);
+    }
+    for (const { ev, rest } of segs) {
+      const def = ev.who === 'p' ? 'e' : 'p', dir = def === 'e' ? 1 : -1;
+      const hits = rest.filter(x => x.who === def && /hit|severed|broken/.test(x.kind));
+      const blocked = rest.some(x => x.who === def && x.kind === 'block');
+      await swing(ev.who, ev.power, () => {
+        const part = (hits.find(x => x.part) || ev).part || 'torso';
+        if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
+        const at = spot(def, part);
+        if (hits.length) {
+          const sev = hits.some(x => x.kind === 'severed');
+          spray(at, dir, sev ? 34 : ev.power ? 22 : 14, sev);
+          if (sev) setTimeout(() => spray(spot(def, part), dir, 18, true), 220);
+          hurt(def);
+        } else if (blocked) sparks(at, dir);
+      });
+      await wait(120);
+    }
+  }
+
+  let busy = false;
+  async function act(a) {
+    if (!combat || combat.over || busy) return;
     combat.doRound(a);
+    const evs = combat.events;
+    if (!still.matches && document.getElementById('knb')) {
+      busy = true;
+      combat.events = [];
+      try { await playRound(evs); } finally { busy = false; }
+      combat.events = evs;
+    }
     renderFight();
   }
   function strike(part) {
-    if (!combat || combat.over || combat.e.parts[part].state === 'severed') return;
+    if (!combat || combat.over || busy || combat.e.parts[part].state === 'severed') return;
     act({ type: power ? 'power' : 'attack', part });
   }
 

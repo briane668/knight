@@ -161,12 +161,16 @@ th{color:var(--mute);font-weight:600}
 .end-box .go{width:auto;margin:0}
 .keys{color:var(--mute);font-size:13px;margin:8px 0 0}
 .shake{animation:shake .4s}
+#fx{pointer-events:none}
+.breathe{animation:breathe 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.breathe.slow{animation-duration:3.4s}
+@keyframes breathe{50%{transform:translateY(-2px) scaleY(1.012)}}
 @keyframes shake{15%{transform:translateX(-8px)}40%{transform:translateX(7px)}65%{transform:translateX(-4px)}85%{transform:translateX(2px)}}
 .pop{animation:pop 1.2s ease-out forwards;font:900 30px "Noto Serif TC",serif}
 @keyframes pop{0%{opacity:0;transform:translateY(6px)}15%{opacity:1}100%{opacity:0;transform:translateY(-36px)}}
 .flame{animation:flick 1.6s infinite alternate ease-in-out;transform-box:fill-box;transform-origin:50% 100%}
 @keyframes flick{50%{transform:scaleY(.86) scaleX(1.07)}100%{transform:scaleY(1.06) scaleX(.94)}}
-@media(prefers-reduced-motion:reduce){.shake,.pop,.flame,.flash.on{animation:none}.pop{opacity:0}}
+@media(prefers-reduced-motion:reduce){.shake,.pop,.flame,.flash.on,.breathe{animation:none}.pop{opacity:0}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -206,7 +210,7 @@ th{color:var(--mute);font-weight:600}
 
   <main id="fight" class="fightgrid" hidden>
     <div>
-      <div class="scene" id="scene"><div id="scenesvg"></div><div class="flash" id="flash"></div><div class="cap" id="cap" aria-live="polite"></div></div>
+      <div class="scene" id="scene"><div id="scenesvg"></div><svg id="fx" viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg><div class="flash" id="flash"></div><div class="cap" id="cap" aria-live="polite"></div></div>
       <div class="duo">
         <div class="plate" id="pp"></div>
         <div class="plate" id="pe"></div>

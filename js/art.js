@@ -280,18 +280,18 @@ const ART = (() => {
     let out = '', floor = '';
     for (const id of def.order) {
       const p = def.parts[id], st = states[id] || 'ok';
-      const attrs = clickable ? ` data-part="${id}" class="part"` : '';
+      const [px, py] = p.pivot || [0, -130];
+      const attrs = `${clickable ? ' class="part"' : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
       if (st === 'severed') {
-        const [px, py] = p.pivot, [dx, rot] = p.lay;
+        const [dx, rot] = p.lay;
         floor += `<ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/><ellipse cx="${px + dx - 6}" cy="-4" rx="14" ry="3" fill="#7a120c" opacity=".7"/>
           <g transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})" opacity=".9">${p.svg}<circle cx="${px}" cy="${py}" r="8" fill="url(#wound)"/><circle cx="${px}" cy="${py}" r="3.5" fill="#d9ccb2"/></g>`;
-        out += `<g${attrs}><circle cx="${px}" cy="${py}" r="10" fill="url(#wound)" stroke="${INK}" stroke-width="1.5"/><circle cx="${px + 1}" cy="${py}" r="4.5" fill="#d9ccb2" stroke="#8a7a60"/>
+        out += `<g${attrs}><g class="sw"><circle cx="${px}" cy="${py}" r="10" fill="url(#wound)" stroke="${INK}" stroke-width="1.5"/><circle cx="${px + 1}" cy="${py}" r="4.5" fill="#d9ccb2" stroke="#8a7a60"/>
           <path d="M${px} ${py + 7}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40M${px - 5} ${py + 6}q-2 8-1 14" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/>
-          <circle cx="${px + 7}" cy="${py + 47}" r="2.4" fill="#7d0f0a"/></g>`;
+          <circle cx="${px + 7}" cy="${py + 47}" r="2.4" fill="#7d0f0a"/></g></g>`;
       } else if (st === 'broken') {
-        const [px, py] = p.pivot;
-        out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})">${p.svg}<g opacity=".35">${p.svg.replace(/fill="[^"]*"/g, 'fill="#000"')}</g><circle cx="${px}" cy="${py}" r="7" fill="url(#wound)" stroke="${INK}"/></g>`;
-      } else out += `<g${attrs}>${p.svg}</g>`;
+        out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw">${p.svg}<g opacity=".35">${p.svg.replace(/fill="[^"]*"/g, 'fill="#000"')}</g><circle cx="${px}" cy="${py}" r="7" fill="url(#wound)" stroke="${INK}"/></g></g>`;
+      } else out += `<g${attrs}><g class="sw">${p.svg}</g></g>`;
     }
     return { out, floor };
   }
@@ -318,8 +318,8 @@ const ART = (() => {
       <path d="M0 292.5H800M0 312H800M120 292L60 340M280 292L250 340M400 292V340M520 292L550 340M680 292L740 340" stroke="#080706" stroke-width="2"/>
       <g>${blood.map(b => `<ellipse cx="${b.x}" cy="${b.y}" rx="${b.r}" ry="${b.r * 0.28}" fill="#4a0a08" opacity="${b.o}"/>`).join('')}</g>
       <ellipse cx="262" cy="300" rx="60" ry="10" fill="url(#shadow)"/><ellipse cx="540" cy="300" rx="${70 * ms}" ry="11" fill="url(#shadow)"/>
-      <g transform="translate(262 300) scale(.74)"><g id="kn">${k.floor}<g${fall(dead.p, -1)}>${k.out}</g></g></g>
-      <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1)}>${m.out}</g></g></g>
+      <g transform="translate(262 300) scale(.74)"><g id="kn">${k.floor}<g${fall(dead.p, -1)}><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g></g>
+      <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
       <rect width="800" height="340" fill="url(#fog)" pointer-events="none"/><rect width="800" height="340" fill="url(#vig)" pointer-events="none"/>
       <g id="pops"></g>
     </svg>`;

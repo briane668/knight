@@ -292,6 +292,7 @@ class Combat {
   }
 
   attack(a, d, kind, partId, atk, aimed) {
+    this.fx(a, 'swing', { part: partId, power: kind === 'power' });
     const ma = mods(a), wp = weaponFor(a, atk);
     const A = derive(a, wp), D = derive(d);
     const cost = attackCost(a, kind, atk);
