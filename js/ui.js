@@ -5,6 +5,8 @@
   const r1 = n => (Math.round(n * 10) / 10).toString();
   const KEY = 'knight.build.v1';
 
+  // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
+  const OPEN_FOES = ['ghoul', 'butcher'];
   let build, foe = 'ghoul', combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
 
   function loadBuild(saved) {
@@ -18,7 +20,7 @@
         for (const l of LOCS) if (ARMOR[l.id][s.eq[l.id]]) b.eq[l.id] = s.eq[l.id];
         if (pointsLeft(b) < 0) b.attrs = { ...DEFAULT_BUILD.attrs };
       }
-      if (s && MONSTERS[s.foe]) foe = s.foe;
+      if (s && OPEN_FOES.includes(s.foe)) foe = s.foe;
     } catch (e) { /* 沒有儲存也沒關係 */ }
     return b;
   }
@@ -83,7 +85,7 @@
       return `<tr><td>${l.name}</td><td>${it ? it.name : '無'}</td><td>${p.slash}</td><td>${p.pierce}</td><td>${p.blunt}</td></tr>`;
     }).join('');
 
-    $('foes').innerHTML = Object.entries(MONSTERS).map(([k, m]) => `
+    $('foes').innerHTML = Object.entries(MONSTERS).filter(([k]) => OPEN_FOES.includes(k)).map(([k, m]) => `
       <button class="foe" data-f="${k}" aria-pressed="${foe === k}"><span class="lv">${m.level}</span><b>${m.name}</b>
       <p>${m.desc}</p><p class="hint">${m.hint}</p></button>`).join('');
     $('go').disabled = false;
@@ -399,9 +401,39 @@
     g.insertAdjacentHTML('beforeend', ART.wound(w));
   }
 
+  // 受擊反應：被砍的部位往後甩、頭歪、上身後仰、整個人被推後，再像彈簧一樣晃回原位
+  const reacting = { p: 0, e: 0 };
+  async function react(who, part, power, blocked) {
+    const b = bodyOf(who);
+    if (!b) return;
+    const id = ++reacting[who];
+    const get = n => { const g = b.querySelector(`[data-part="${n}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
+    const P = Object.fromEntries(['torso', 'head', 'armL', 'armR', 'legL', 'legR'].map(n => [n, get(n)]));
+    const hipY = P.legR ? P.legR.py : -90;
+    const f = (blocked ? 0.35 : 1) * (power ? 1.5 : 1);
+    // 各部位的最大位移（角度，負值 = 往後仰／往後甩）
+    const K = { push: -14, dip: 0, lean: -5, head: 0, armL: 0, armR: 0, legL: 0, legR: 0 };
+    if (part === 'head') { K.head = -32; K.lean = -9; K.push = -10; }
+    else if (part === 'torso') { K.lean = -14; K.head = 12; K.armL = -18; K.armR = -18; K.push = -20; }
+    else if (part === 'armL' || part === 'armR') { K[part] = -48; K.lean = -6; K.head = 8; }
+    else if (part === 'legL' || part === 'legR') { K[part] = 26; K.dip = 12; K.lean = 9; K.head = -10; K.push = -8; }
+    const rot = (a, p) => p ? `rotate(${a.toFixed(2)} ${p.px} ${p.py})` : '';
+    const L = a => `rotate(${a.toFixed(2)} 0 ${hipY})`;
+    await tween(850, k => {
+      if (reacting[who] !== id || bodyOf(who) !== b) return;
+      const t = k * 0.85, s = f * Math.exp(-5 * t) * Math.cos(15 * t) * (k < 0.06 ? k / 0.06 : 1);
+      b.setAttribute('transform', `translate(${(K.push * s).toFixed(1)} ${(K.dip * Math.max(0, s)).toFixed(1)})`);
+      const lean = L(K.lean * s);
+      if (P.torso) P.torso.sw.setAttribute('transform', lean);
+      if (P.head) P.head.sw.setAttribute('transform', `${lean} ${rot(K.head * s, P.head)}`);
+      for (const n of ['armL', 'armR']) if (P[n]) P[n].sw.setAttribute('transform', `${lean} ${rot(K[n] * s, P[n])}`);
+      for (const n of ['legL', 'legR']) if (P[n]) P[n].sw.setAttribute('transform', rot(K[n] * s, P[n]));
+    });
+  }
+
   function hurt(who) {
     const g = document.getElementById(who === 'p' ? 'kn' : 'mo');
-    if (g) { g.classList.remove('shake'); void g.getBBox(); g.classList.add('shake'); }
+    // 受擊動作改由 react() 處理
     if (who === 'p') { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
   }
 
@@ -426,7 +458,8 @@
           if (sev) setTimeout(() => spray(spot(def, part), dir, 18, true), 220);
           hurt(def);
           if (!sev) addWound(def, part, at, ev.power);
-        } else if (blocked) sparks(at, dir);
+          react(def, part, ev.power, false);
+        } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); }
       }, () => spot(def, part));
       await wait(120);
     }
