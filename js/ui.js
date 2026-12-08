@@ -5,7 +5,7 @@
   const r1 = n => (Math.round(n * 10) / 10).toString();
   const KEY = 'knight.build.v1';
 
-  let build, foe = 'ghoul', combat = null, power = false, shownLog = 0, blood = [], hover = null;
+  let build, foe = 'ghoul', combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
 
   function loadBuild(saved) {
     const b = JSON.parse(JSON.stringify(DEFAULT_BUILD));
@@ -112,7 +112,7 @@
 
   function startFight() {
     combat = new Combat({ attrs: build.attrs, eq: drawEq(build.eq) }, foe);
-    power = false; shownLog = 0; blood = []; hover = null;
+    power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} };
     $('prep').hidden = true; $('fight').hidden = false;
     $('doll').innerHTML = ''; // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
     $('sub').textContent = `地牢第一層　·　${MONSTERS[foe].name}`;
@@ -199,7 +199,7 @@
   }
 
   function renderScene() {
-    $('scenesvg').innerHTML = ART.scene(drawEq(build.eq), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' });
+    $('scenesvg').innerHTML = ART.scene(drawEq(build.eq), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds);
     const p = combat.p;
     $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
     if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));
@@ -296,7 +296,7 @@
   }
 
   // 一次揮砍：沉身蓄力（上身後仰扭轉、武器拉到身後）→ 踏步衝刺、上身前壓、武器劈下 → 命中頓格 → 收招
-  async function swing(who, power, impact) {
+  async function swing(who, power, impact, target) {
     const b = bodyOf(who);
     if (!b) return impact();
     const part = id => { const g = b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
@@ -317,10 +317,28 @@
     const P0 = { x: 0, y: 0, lean: 0, arm: 0, step: 0, guard: 0 };
     // 騎士平時劍平舉胸前：蓄力時高舉過頭，劈下時砍到前下方；怪物維持原本的掄臂
     const g = arm && b.querySelector('[data-part="armR"]').dataset.guard;
-    const up = g ? (power ? -132 : -118) : (power ? -75 : -55), down = g ? (power ? 42 : 34) : (power ? 135 : 120);
+    const up = g ? (power ? -132 : -118) : (power ? -75 : -55), down = g ? (power ? 42 : 34) : (power ? 95 : 80);
     const P1 = { x: -16, y: 7, lean: power ? -16 : -11, arm: up, step: 4, guard: 18 };     // 蓄力
     const P2 = { x: power ? 92 : 74, y: 2, lean: power ? 24 : 17, arm: down, step: 24, guard: -22 }; // 劈下
     const mix = (A, B, k) => Object.fromEntries(Object.keys(A).map(n => [n, lerp(A[n], B[n], k)]));
+    // 先把劈下姿勢擺在原地量一次：刃上經過目標高度的那一點，要衝多遠才會正好砍在目標上
+    if (target) {
+      pose({ ...P2, x: 0 });
+      const fx = $('fx'), toFx = el => fx.getScreenCTM().inverse().multiply(el.getScreenCTM());
+      const tipEl = b.querySelector('[data-part="armR"] .tip'), hiltEl = b.querySelector('[data-part="armR"] .hilt');
+      const at = target();
+      if (tipEl && hiltEl && at) {
+        const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(toFx(el)); };
+        const T = pt(tipEl), H = pt(hiltEl);
+        const t = clamp(Math.abs(T.y - H.y) < 1 ? 1 : (at.y - H.y) / (T.y - H.y), 0.45, 1);
+        const hitX = H.x + (T.x - H.x) * t;
+        // 最多衝到對手身前，不會穿過去
+        const M = toFx(b.parentNode), other = bodyOf(who === 'p' ? 'e' : 'p');
+        const gap = other ? Math.abs(toFx(other.parentNode).e - M.e) / Math.abs(M.a) : 300;
+        P2.x = clamp((at.x - hitX) / M.a, 10, Math.max(20, gap - 70));
+      }
+      pose(P0);
+    }
     await tween(power ? 380 : 240, k => pose(mix(P0, P1, easeOut(k))));
     await wait(power ? 90 : 40);
     await tween(power ? 110 : 95, k => pose(mix(P1, P2, k ** 3)));
@@ -328,6 +346,19 @@
     const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
     await wait(power ? 150 : 90); // 頓格
     if (bodyOf(who) === b) await tween(320, k => pose(mix(P2, P0, easeOut(k))));
+  }
+
+  // 在被砍中的部位留下傷口：換算成部位自己的座標，之後重畫也會留著
+  function addWound(who, part, at, power) {
+    const b = bodyOf(who), g = b && b.querySelector(`[data-part="${part}"] > .sw`);
+    if (!g || combat[who].parts[part]?.state === 'severed') return;
+    const fx = $('fx');
+    let q = fx.createSVGPoint(); q.x = at.x + rnd(-6, 6); q.y = at.y + rnd(-8, 8);
+    q = q.matrixTransform(g.getScreenCTM().inverse().multiply(fx.getScreenCTM()));
+    const w = { x: Math.round(q.x), y: Math.round(q.y), r: Math.round(rnd(-50, -15)), s: Math.round(rnd(6, 9) * (power ? 1.4 : 1)), d: Math.round(rnd(8, 22)) };
+    const list = (wounds[who][part] ||= []);
+    list.push(w); if (list.length > 6) list.shift();
+    g.insertAdjacentHTML('beforeend', ART.wound(w));
   }
 
   function hurt(who) {
@@ -347,8 +378,8 @@
       const def = ev.who === 'p' ? 'e' : 'p', dir = def === 'e' ? 1 : -1;
       const hits = rest.filter(x => x.who === def && /hit|severed|broken/.test(x.kind));
       const blocked = rest.some(x => x.who === def && x.kind === 'block');
+      const part = (hits.find(x => x.part) || ev).part || 'torso';
       await swing(ev.who, ev.power, () => {
-        const part = (hits.find(x => x.part) || ev).part || 'torso';
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
         if (hits.length) {
@@ -356,8 +387,9 @@
           spray(at, dir, sev ? 34 : ev.power ? 22 : 14, sev);
           if (sev) setTimeout(() => spray(spot(def, part), dir, 18, true), 220);
           hurt(def);
+          if (!sev) addWound(def, part, at, ev.power);
         } else if (blocked) sparks(at, dir);
-      });
+      }, () => spot(def, part));
       await wait(120);
     }
   }

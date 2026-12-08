@@ -78,6 +78,11 @@ const ART = (() => {
       <path d="M8-30q10 6 22-2q6 10-4 18q-10 2-18-16Z" fill="#6d120e" opacity=".9"/><path d="M30-16q2 8 0 14M22-12q1 6 0 10" stroke="#6d120e" stroke-width="2.4" stroke-linecap="round"/><circle cx="40" cy="-52" r="3.4" fill="#141414" stroke="#6b747a"/>`,
   };
 
+  // 武器上的定位點：hilt 握把、tip 刃尖，動畫用來算出要衝多遠才砍得到
+  const TIP = { longsword: [0, 84], greatsword: [0, 116], rondel: [0, 36], mace: [0, 72], axe: [26, 58], warhammer: [22, 96], rustsword: [0, 80], cleaver: [50, 58] };
+  const marks = (hx, hy, tx, ty) => `<circle class="hilt" cx="${hx}" cy="${hy}" r=".1" fill="none"/><circle class="tip" cx="${tx}" cy="${ty}" r=".1" fill="none"/>`;
+  const wpn = k => WPN[k] ? WPN[k] + marks(0, 0, TIP[k][0], -TIP[k][1]) : '';
+
   const SHD = {
     none: '',
     round: `<circle cx="40" cy="-118" r="28" fill="url(#woodG)" stroke="${INK}" stroke-width="2.5"/><circle cx="40" cy="-118" r="25" fill="none" stroke="#7a838a" stroke-width="3"/>
@@ -199,7 +204,7 @@ const ART = (() => {
         legR: { pivot: [10, -90], droop: 0, lay: [40, -90], svg: leg([10, -86], [15, -48], [17, -10], 34, 1) },
         head: { pivot: [0, -172], droop: 0, lay: [70, 100], svg: head },
         armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], svg: `${armSeg([[-24, -154], [-24, -126], [-2, -114]], 13)}${plate('arms') ? couter(-24, -126, 1) : ''}${gaunt(0, -112, -70)}${pauldron(-24, -158, -1)}${shield(eq.shield)}` },
-        armR: { pivot: [20, -158], droop: 60, lay: [60, 160], guard: 1, svg: `<g transform="translate(46 -128) rotate(62)">${WPN[weaponKey] || ''}</g>${armSeg([[20, -156], [28, -132], [44, -128]], 12)}${plate('arms') ? couter(28, -132, -1) : ''}${gaunt(46, -128, 240)}${pauldron(20, -160, 1)}` },
+        armR: { pivot: [20, -158], droop: 60, lay: [60, 160], guard: 1, svg: `<g transform="translate(46 -128) rotate(62)">${wpn(weaponKey)}</g>${armSeg([[20, -156], [28, -132], [44, -128]], 12)}${plate('arms') ? couter(28, -132, -1) : ''}${gaunt(46, -128, 240)}${pauldron(20, -160, 1)}` },
       },
     };
   }
@@ -225,7 +230,7 @@ const ART = (() => {
           ${[62, 67, 72, 77, 82, 86].map((x, i) => `<path d="M${x}-${111 - i * .3}l1.2 ${4 + (i % 2) * 2}l1.2-${4 + (i % 2) * 2}Z" fill="#e6dfc8"/>`).join('')}${[66, 72, 79].map(x => `<path d="M${x}-99l1-4l1 4Z" fill="#cfc7ae"/>`).join('')}
           <ellipse cx="70" cy="-125" rx="6" ry="4.5" fill="#0d0907"/>${eye(71, -125, 'eyeG', 5)}<path d="M62-131q8-4 16 0" stroke="${INK}" stroke-width="2" fill="none"/>
           <path d="M48-136q-6-10-2-20M54-138q0-12 6-18M60-139q4-10 12-14" stroke="#2a2a24" stroke-width="1.2" fill="none"/><path d="M84-112q-4-2-4-6" stroke="#5a2a20" stroke-width="1.4" fill="none"/>` },
-        armR: { pivot: [36, -126], droop: 35, lay: [90, -70], svg: `${seg([[36, -126], [62, -100], [72, -58], [76, -32]], 9, 'url(#ghoulL)')}<circle cx="62" cy="-100" r="5.5" fill="#9a9c8f" stroke="${INK}" stroke-width="1.4"/>${claw(76, -30, [[-6, 22], [5, 22], [13, 16]])}` },
+        armR: { pivot: [36, -126], droop: 35, lay: [90, -70], svg: `${seg([[36, -126], [62, -100], [72, -58], [76, -32]], 9, 'url(#ghoulL)')}<circle cx="62" cy="-100" r="5.5" fill="#9a9c8f" stroke="${INK}" stroke-width="1.4"/>${claw(76, -30, [[-6, 22], [5, 22], [13, 16]])}${marks(76, -32, 82, -8)}` },
       },
     }),
     skeleton: () => ({
@@ -245,7 +250,7 @@ const ART = (() => {
           <path d="M14-176l2 3h-3Z" fill="#080706"/><path d="M-6-198l6 8l-3 6M10-198l-2 6" stroke="#5a5446" stroke-width="1.2" fill="none"/>
           ${shp('M-17-188Q-18-206 2-208Q22-206 20-188L16-192Q2-198-13-192Z', 'url(#mailR)')}` },
         armL: { pivot: [-14, -154], droop: 25, lay: [-70, 70], svg: `${bone([-14, -154], [-16, -126], 4.5)}${bone([-16, -126], [0, -114], 4)}${shield('round')}` },
-        armR: { pivot: [18, -156], droop: 120, lay: [60, 160], svg: `<g transform="translate(44 -172) rotate(14)">${WPN.rustsword}</g>${bone([18, -156], [32, -164], 4.5)}${bone([32, -164], [44, -172], 4)}<circle cx="18" cy="-156" r="7" fill="url(#boneG)" stroke="${INK}" stroke-width="1.4"/>` },
+        armR: { pivot: [18, -156], droop: 120, lay: [60, 160], svg: `<g transform="translate(44 -172) rotate(14)">${wpn('rustsword')}</g>${bone([18, -156], [32, -164], 4.5)}${bone([32, -164], [44, -172], 4)}<circle cx="18" cy="-156" r="7" fill="url(#boneG)" stroke="${INK}" stroke-width="1.4"/>` },
       },
     }),
     fallen: () => knight({ head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail', shield: 'none' }, 'greatsword', true),
@@ -273,13 +278,20 @@ const ART = (() => {
           <ellipse cx="14" cy="-250" rx="6" ry="7" fill="#0a0605" stroke="#3a2c1c"/><ellipse cx="-6" cy="-252" rx="5" ry="6" fill="#0a0605" stroke="#3a2c1c"/>${eye(14, -250, 'eyeR', 5)}${eye(-6, -252, 'eyeR', 4)}
           <path d="M-16-266l8 4M20-268l-6 6M-20-240l42-2M-6-276v10M-10-272h8" stroke="#3e3020" stroke-width="1.5" fill="none"/>
           ${[-14, -6, 2, 10, 18, 26].map(x => `<path d="M${x}-241v5" stroke="#2a1d10" stroke-width="1.4"/>`).join('')}` },
-        armR: { pivot: [54, -204], droop: 140, lay: [110, 150], svg: `<g transform="translate(104 -254) rotate(-12)">${WPN.cleaver}</g>${seg([[54, -204], [84, -212], [102, -246]], 26, 'url(#fleshL)')}<path d="M80-218q8 2 12 8" stroke="#6e5142" stroke-width="2" fill="none"/><circle cx="54" cy="-204" r="17" fill="url(#fleshG)" stroke="${INK}" stroke-width="2"/>` },
+        armR: { pivot: [54, -204], droop: 140, lay: [110, 150], svg: `<g transform="translate(104 -254) rotate(-12)">${wpn('cleaver')}</g>${seg([[54, -204], [84, -212], [102, -246]], 26, 'url(#fleshL)')}<path d="M80-218q8 2 12 8" stroke="#6e5142" stroke-width="2" fill="none"/><circle cx="54" cy="-204" r="17" fill="url(#fleshG)" stroke="${INK}" stroke-width="2"/>` },
       },
     }),
   };
 
   // 把角色依部位狀態畫出來。states[id] = 'ok' | 'broken' | 'severed'
-  function body(def, states = {}, clickable = false) {
+  // 傷口：深色裂口、鮮紅邊緣、往下流的血
+  function wound({ x, y, r, s, d }) {
+    return `<g transform="translate(${x} ${y}) rotate(${r})" pointer-events="none"><path d="M${-s} 0Q0 ${-s * .32} ${s} 0Q0 ${s * .26} ${-s} 0Z" fill="#3a0402" stroke="#8a1810" stroke-width=".8"/>
+      <path d="M${-s * .75} -.6Q0 ${-s * .24} ${s * .75} -.6" stroke="#d2402a" stroke-width=".9" fill="none" opacity=".8"/>
+      <path d="M${s * .2} 1.5q-1 ${d * .5} .5 ${d}" stroke="#7d0f0a" stroke-width="1.8" fill="none" stroke-linecap="round" transform="rotate(${-r} ${s * .2} 1.5)"/></g>`;
+  }
+
+  function body(def, states = {}, clickable = false, wounds = {}) {
     let out = '', floor = '';
     for (const id of def.order) {
       const p = def.parts[id], st = states[id] || 'ok';
@@ -293,8 +305,8 @@ const ART = (() => {
           <path d="M${px} ${py + 7}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40M${px - 5} ${py + 6}q-2 8-1 14" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/>
           <circle cx="${px + 7}" cy="${py + 47}" r="2.4" fill="#7d0f0a"/></g></g>`;
       } else if (st === 'broken') {
-        out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw">${p.svg}<g opacity=".35">${p.svg.replace(/fill="[^"]*"/g, 'fill="#000"')}</g><circle cx="${px}" cy="${py}" r="7" fill="url(#wound)" stroke="${INK}"/></g></g>`;
-      } else out += `<g${attrs}><g class="sw">${p.svg}</g></g>`;
+        out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}<g opacity=".35">${p.svg.replace(/fill="[^"]*"/g, 'fill="#000"')}</g><circle cx="${px}" cy="${py}" r="7" fill="url(#wound)" stroke="${INK}"/></g></g>`;
+      } else out += `<g${attrs}><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}</g></g>`;
     }
     return { out, floor };
   }
@@ -302,9 +314,9 @@ const ART = (() => {
   function knightDef(eq) { return knight(eq, eq.weapon); }
 
   // 戰鬥場景
-  function scene(eq, monsterId, pStates, eStates, blood, dead = {}) {
-    const k = body(knightDef(eq), pStates);
-    const m = body(MON[monsterId](), eStates, true);
+  function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }) {
+    const k = body(knightDef(eq), pStates, false, wounds.p);
+    const m = body(MON[monsterId](), eStates, true, wounds.e);
     const ms = monsterId === 'butcher' ? 0.86 : monsterId === 'ghoul' ? 1.25 : 1.0;
     const fall = (d, dir) => d ? ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"` : '';
     return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
@@ -334,5 +346,5 @@ const ART = (() => {
       <ellipse cy="0" rx="110" ry="14" fill="#1a1511"/><ellipse cy="0" rx="60" ry="8" fill="url(#shadow)"/>${k.out}</svg>`;
   }
 
-  return { scene, doll };
+  return { scene, doll, wound };
 })();
