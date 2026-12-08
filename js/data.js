@@ -22,12 +22,12 @@ const LOCS = [
 // slot = 對應的護甲欄位；w = 隨機命中權重；aim = 指定此部位的命中修正
 // body = 打在此部位時，有多少比例算進總生命；hp = 部位血量佔總生命的比例
 const PARTS = [
-  { id: 'head',  name: '頭部', slot: 'head',  w: 10, aim: -30, body: 1.0, hp: 0.45 },
+  { id: 'head',  name: '頭部', slot: 'head',  w: 10, aim: -20, body: 1.0, hp: 0.45 },
   { id: 'torso', name: '軀幹', slot: 'torso', w: 40, aim: 0,   body: 1.0, hp: 0 },
-  { id: 'armR',  name: '右臂', slot: 'arms',  w: 13, aim: -10, body: 0.5, hp: 0.25 },
-  { id: 'armL',  name: '左臂', slot: 'arms',  w: 12, aim: -10, body: 0.5, hp: 0.25 },
-  { id: 'legR',  name: '右腿', slot: 'legs',  w: 13, aim: -10, body: 0.5, hp: 0.3 },
-  { id: 'legL',  name: '左腿', slot: 'legs',  w: 12, aim: -10, body: 0.5, hp: 0.3 },
+  { id: 'armR',  name: '右臂', slot: 'arms',  w: 13, aim: -5, body: 0.5, hp: 0.25 },
+  { id: 'armL',  name: '左臂', slot: 'arms',  w: 12, aim: -5, body: 0.5, hp: 0.25 },
+  { id: 'legR',  name: '右腿', slot: 'legs',  w: 13, aim: -5, body: 0.5, hp: 0.3 },
+  { id: 'legL',  name: '左腿', slot: 'legs',  w: 12, aim: -5, body: 0.5, hp: 0.3 },
 ];
 
 // 負重等級：負重比例 = 裝備總重 / 負重上限

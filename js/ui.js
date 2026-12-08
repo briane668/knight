@@ -322,20 +322,36 @@
     const P2 = { x: power ? 92 : 74, y: 2, lean: power ? 24 : 17, arm: down, step: 24, guard: -22 }; // 劈下
     const mix = (A, B, k) => Object.fromEntries(Object.keys(A).map(n => [n, lerp(A[n], B[n], k)]));
     // 先把劈下姿勢擺在原地量一次：刃上經過目標高度的那一點，要衝多遠才會正好砍在目標上
+    // 依目標部位決定這一刀的軌跡：先在原地試擺各種收刀角度，
+    // 挑刃身（約 85% 處）剛好落在目標高度的那個角度，再算要衝多遠
     if (target) {
-      pose({ ...P2, x: 0 });
       const fx = $('fx'), toFx = el => fx.getScreenCTM().inverse().multiply(el.getScreenCTM());
       const tipEl = b.querySelector('[data-part="armR"] .tip'), hiltEl = b.querySelector('[data-part="armR"] .hilt');
       const at = target();
       if (tipEl && hiltEl && at) {
         const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(toFx(el)); };
-        const T = pt(tipEl), H = pt(hiltEl);
-        const t = clamp(Math.abs(T.y - H.y) < 1 ? 1 : (at.y - H.y) / (T.y - H.y), 0.45, 1);
-        const hitX = H.x + (T.x - H.x) * t;
-        // 最多衝到對手身前，不會穿過去
-        const M = toFx(b.parentNode), other = bodyOf(who === 'p' ? 'e' : 'p');
-        const gap = other ? Math.abs(toFx(other.parentNode).e - M.e) / Math.abs(M.a) : 300;
-        P2.x = clamp((at.x - hitX) / M.a, 10, Math.max(20, gap - 70));
+        const M = toFx(b.parentNode), fwd = Math.sign(M.a);
+        const hip = (() => { const q = fx.createSVGPoint(); q.x = 0; q.y = hipY; return q.matrixTransform(M); })();
+        if (at.y > hip.y - 10) { P2.lean += 10; P2.y += 14; P2.step += 8; } // 砍腿：壓低身體
+        let best = null;
+        for (let a = -50; a <= 160; a += 5) {
+          pose({ ...P2, x: 0, arm: a });
+          const T = pt(tipEl), H = pt(hiltEl);
+          if ((T.x - H.x) * fwd < -4) continue; // 刃要朝前
+          const y85 = H.y + (T.y - H.y) * 0.85, score = Math.abs(y85 - at.y);
+          if (!best || score < best.score) best = { a, score, T, H };
+        }
+        if (best) {
+          P2.arm = best.a;
+          P1.arm = best.a - (power ? 170 : 150); // 蓄力：從反方向拉滿，揮出完整的弧
+          const { T, H } = best;
+          const t = clamp(Math.abs(T.y - H.y) < 1 ? 0.85 : (at.y - H.y) / (T.y - H.y), 0.45, 1);
+          const hitX = H.x + (T.x - H.x) * t;
+          // 最多衝到對手身前，不會穿過去
+          const other = bodyOf(who === 'p' ? 'e' : 'p');
+          const gap = other ? Math.abs(toFx(other.parentNode).e - M.e) / Math.abs(M.a) : 300;
+          P2.x = clamp((at.x - hitX) / M.a, 10, Math.max(20, gap - 70));
+        }
       }
       pose(P0);
     }
