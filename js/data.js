@@ -8,16 +8,26 @@ const ATTRS = [
   { id: 'con', name: '體質', note: '生命值、耐力上限、少量耐力回復' },
   { id: 'agi', name: '敏捷', note: '閃避、先攻、命中' },
   { id: 'skl', name: '技巧', note: '命中、暴擊（找到護甲縫隙）' },
-  { id: 'wil', name: '意志', note: '耐力上限、耐力回復' },
+  { id: 'wil', name: '意志', note: '理智上限、耐力上限、耐力回復' },
 ];
 const ATTR_BASE = 8, ATTR_MIN = 5, ATTR_MAX = 16, ATTR_FREE = 10;
 
-// 命中部位：w = 隨機命中權重，mult = 傷害倍率，aim = 瞄準時的命中修正
+// 護甲欄位（整備畫面用）
 const LOCS = [
-  { id: 'head',  name: '頭部', w: 10, mult: 1.5,  aim: -30 },
-  { id: 'torso', name: '軀幹', w: 45, mult: 1.0,  aim: -5 },
-  { id: 'arms',  name: '手臂', w: 25, mult: 0.8,  aim: -15 },
-  { id: 'legs',  name: '腿部', w: 20, mult: 0.85, aim: -15 },
+  { id: 'head', name: '頭部' }, { id: 'torso', name: '軀幹' },
+  { id: 'arms', name: '手臂' }, { id: 'legs', name: '腿部' },
+];
+
+// 身體部位：每個部位有自己的血量，打到 0 就斬斷或打碎。
+// slot = 對應的護甲欄位；w = 隨機命中權重；aim = 指定此部位的命中修正
+// body = 打在此部位時，有多少比例算進總生命；hp = 部位血量佔總生命的比例
+const PARTS = [
+  { id: 'head',  name: '頭部', slot: 'head',  w: 10, aim: -30, body: 1.0, hp: 0.45 },
+  { id: 'torso', name: '軀幹', slot: 'torso', w: 40, aim: 0,   body: 1.0, hp: 0 },
+  { id: 'armR',  name: '右臂', slot: 'arms',  w: 13, aim: -10, body: 0.5, hp: 0.25 },
+  { id: 'armL',  name: '左臂', slot: 'arms',  w: 12, aim: -10, body: 0.5, hp: 0.25 },
+  { id: 'legR',  name: '右腿', slot: 'legs',  w: 13, aim: -10, body: 0.5, hp: 0.3 },
+  { id: 'legL',  name: '左腿', slot: 'legs',  w: 12, aim: -10, body: 0.5, hp: 0.3 },
 ];
 
 // 負重等級：負重比例 = 裝備總重 / 負重上限
@@ -76,45 +86,67 @@ const ARMOR = {
   },
 };
 
-// 怪物。armor 用 ARMOR 的 id；hide = 天生皮甲（每個部位都加上）
-// resist = 承受傷害倍率；traits: undead 不耗耐力、不流血、不暈眩；regen 每回合回血
+// 怪物
+// parts：覆寫部位名稱、血量比例（hp）、是否致命（vital，預設只有頭）
+// attacks：每招綁定一個或多個部位（part），部位被斬斷或打碎就不能再用
+//   w = AI 選用權重；target = 偏好攻擊的部位；fx = 附加效果
+// terror = 照面時扣的理智；traits: undead 不耗耐力不流血、bones 骨頭（鈍擊直接打碎）、big 巨大
 const MONSTERS = {
   ghoul: {
-    name: '食屍鬼', level: '易',
-    desc: '佝僂的屍食者，指爪漆黑。牠沒有護甲，卻快得驚人，專咬護甲縫隙。',
-    hint: '牠很難命中，但一擊就痛。輕裝與高技巧有利。',
-    attrs: { str: 9, con: 7, agi: 15, skl: 10, wil: 6 },
-    weapon: { name: '利爪', weight: 0.6, base: 8, type: 'slash', hands: 2, req: 0, acc: 5, crit: 12, critPen: 0.75, natural: true },
-    shield: 'none', armor: {}, hide: null,
-    traits: {}, ai: 'feral',
+    name: '食屍鬼', level: '易', terror: 8,
+    desc: '佝僂的屍食者，皮膚灰白發皺，嘴裂到耳根。牠沒有護甲，卻快得驚人。',
+    hint: '兩隻爪子各是一次攻擊。砍掉牠的手，牠就只剩牙齒。',
+    attrs: { str: 9, con: 8, agi: 13, skl: 10, wil: 6 },
+    armor: {}, hide: null, traits: {}, ai: 'feral',
+    parts: { armR: { name: '右爪' }, armL: { name: '左爪' } },
+    attacks: [
+      { name: '爪擊', part: 'armR', w: 3, say: '{A}的右爪橫掃而來', weapon: { name: '利爪', weight: 0.5, base: 7, type: 'slash', acc: 5, crit: 12, critPen: 0.75 } },
+      { name: '爪擊', part: 'armL', w: 3, say: '{A}的左爪撲向你', weapon: { name: '利爪', weight: 0.5, base: 7, type: 'slash', acc: 5, crit: 12, critPen: 0.75 } },
+      { name: '撕咬', part: 'head', w: 1, hit: '{A}的利齒咬進{D}的{L}', say: '{A}張開裂到耳根的嘴撲了上來', fx: { sanity: -3, why: '那張嘴離你的臉只有一寸。' }, target: ['armR', 'armL', 'torso'], weapon: { name: '利齒', weight: 0.3, base: 7, type: 'pierce', acc: -5, crit: 15, critPen: 0.75 } },
+    ],
   },
   skeleton: {
-    name: '骷髏衛兵', level: '中',
-    desc: '仍在守著早已陷落的墓門。鏽蝕的鎖甲掛在肋骨上，空洞的眼窩不會疲倦。',
-    hint: '刀刃從骨縫穿過，刺擊幾乎無效。帶上鈍器。',
+    name: '骷髏衛兵', level: '中', terror: 10,
+    desc: '仍在守著早已陷落的墓門。打碎頭骨也不會讓它停下，只會讓它看不見。',
+    hint: '刀刃從骨縫穿過，刺擊幾乎無效。鈍器能直接把骨頭打成碎片。',
     attrs: { str: 10, con: 9, agi: 9, skl: 11, wil: 10 },
-    weapon: { name: '鏽蝕闊劍', weight: 1.5, base: 7, type: 'slash', hands: 1, req: 8, acc: 0, crit: 5, critPen: 0.5 },
     shield: 'round', armor: { torso: 'mail' }, hide: null,
     resist: { slash: 0.6, pierce: 0.35, blunt: 1.4 },
-    traits: { undead: true }, ai: 'steady',
+    traits: { undead: true, bones: true }, ai: 'steady',
+    parts: { head: { name: '頭骨', vital: false }, torso: { name: '胸廓' }, armR: { name: '持劍臂' }, armL: { name: '持盾臂' } },
+    attacks: [
+      { name: '揮劍', part: 'armR', w: 4, say: '{A}舉起鏽劍', weapon: { name: '鏽蝕闊劍', weight: 1.5, base: 7, type: 'slash', acc: 0, crit: 5, critPen: 0.5 } },
+      { name: '盾擊', part: 'armL', w: 1, say: '{A}用盾牌猛撞過來', hit: '{A}的盾牌撞在{D}的{L}上', weapon: { name: '圓木盾', weight: 3, base: 3, type: 'blunt', acc: 5, crit: 0, critPen: 0 } },
+      { name: '啃咬', part: 'head', w: 0.2, say: '{A}的下顎喀喀作響地咬來', weapon: { name: '牙', weight: 0.2, base: 4, type: 'pierce', acc: -10, crit: 5, critPen: 0.5 } },
+    ],
   },
   fallen: {
-    name: '墮落騎士', level: '難',
-    desc: '曾與你同誓的騎士，如今盔甲下只剩腐朽。他的巨劍仍記得每一個招式。',
-    hint: '一身板甲，唯獨腿部只有鎖甲。瞄準弱點，或用鈍器硬砸。',
-    attrs: { str: 13, con: 11, agi: 8, skl: 10, wil: 11 },
-    weapon: 'greatsword',
-    shield: 'none', armor: { head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail' }, hide: null,
+    name: '墮落騎士', level: '難', terror: 12,
+    desc: '曾與你同誓的騎士。盔甲縫隙裡滲出黑水，他的巨劍仍記得每一個招式。',
+    hint: '一身板甲，唯獨腿部只有鎖甲。砍斷一條腿，他就再也站不穩。',
+    attrs: { str: 13, con: 12, agi: 8, skl: 11, wil: 11 },
+    weapon: 'greatsword', armed: true,
+    armor: { head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail' }, hide: null,
     traits: {}, ai: 'smart',
+    parts: {},
+    attacks: [
+      { name: '巨劍斬', part: ['armR', 'armL'], w: 4, say: '{A}掄起巨劍', weapon: 'greatsword' },
+      { name: '踢擊', part: ['legR', 'legL'], w: 1, say: '{A}一腳踹來', hit: '{A}的鐵靴踹中{D}的{L}', target: ['legR', 'legL', 'torso'], weapon: { name: '鐵靴', weight: 2, base: 4, type: 'blunt', acc: 0, crit: 0, critPen: 0 } },
+    ],
   },
-  ogre: {
-    name: '食人魔', level: '極難',
-    desc: '洞穴深處的巨物，扛著整截樹幹。厚皮下的傷口會慢慢癒合。',
-    hint: '牠笨拙但一棍就能打碎骨頭。重甲擋不住鈍擊，靈活點。',
-    attrs: { str: 16, con: 13, agi: 6, skl: 4, wil: 8 },
-    weapon: { name: '巨木棍棒', weight: 4.5, base: 3, type: 'blunt', hands: 2, req: 0, acc: -5, crit: 3, critPen: 0.5, natural: true },
-    shield: 'none', armor: {}, hide: { slash: 2, pierce: 1, blunt: 0 },
-    traits: { regen: 2, big: true }, ai: 'brute',
+  butcher: {
+    name: '屠宰者', level: '極難', terror: 18,
+    desc: '頭上套著浸透血的麻袋，一手是剁骨刀，一手是穿過手腕的肉鉤。它不想殺你，它想把你分成好幾塊。',
+    hint: '它專砍手腳。先廢掉持刀的手臂，或者被它鉤住之前先倒下的是它。',
+    attrs: { str: 17, con: 15, agi: 6, skl: 8, wil: 10 },
+    armor: {}, hide: { slash: 2, pierce: 1, blunt: 0 },
+    traits: { big: true }, ai: 'butcher',
+    parts: { head: { name: '麻袋頭', hp: 0.6 }, armR: { name: '持刀臂', hp: 0.17 }, armL: { name: '鉤臂', hp: 0.17 }, legR: { hp: 0.22 }, legL: { hp: 0.22 } },
+    attacks: [
+      { name: '剁', part: 'armR', w: 3, say: '{A}高舉剁骨刀，朝你的{L}剁下', target: ['armR', 'armL', 'legR', 'legL', 'torso'], weapon: { name: '剁骨刀', weight: 4, base: 5, type: 'slash', acc: 0, crit: 8, critPen: 0.5 } },
+      { name: '鉤', part: 'armL', w: 2, say: '{A}甩出肉鉤', fx: { hook: true, sanity: -6, why: '鐵鉤在你的肉裡轉動。' }, target: ['torso', 'legR', 'legL'], weapon: { name: '肉鉤', weight: 1.5, base: 6, type: 'pierce', acc: 10, crit: 10, critPen: 0.5 } },
+      { name: '踐踏', part: ['legR', 'legL'], w: 0.5, say: '{A}抬起腳往你身上踩', hit: '{A}一腳踩在{D}的{L}上', weapon: { name: '赤腳', weight: 1.5, base: 3, type: 'blunt', acc: -5, crit: 0, critPen: 0 } },
+    ],
   },
 };
 

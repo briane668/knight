@@ -5,7 +5,7 @@
   const r1 = n => (Math.round(n * 10) / 10).toString();
   const KEY = 'knight.build.v1';
 
-  let build, foe = 'skeleton', combat = null, aiming = false, shownLog = 0;
+  let build, foe = 'ghoul', combat = null, power = false, shownLog = 0, blood = [], hover = null;
 
   function loadBuild(saved) {
     const b = JSON.parse(JSON.stringify(DEFAULT_BUILD));
@@ -68,6 +68,7 @@
       ['命中', Math.round(d.acc)], ['閃避', r1(d.eva)],
       ['先攻', r1(d.init)], ['暴擊', r1(d.crit) + '%'],
       ['傷害', `${r1(d.dmg)} ${DMG[w.type]}`], ['格擋', d.block + '%'],
+      ['理智', f.maxSan], ['斷肢門檻', `臂 ${f.parts.armR.max} · 腿 ${f.parts.legR.max}`],
     ];
     $('stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
 
@@ -107,35 +108,69 @@
 
   // ---------- 戰鬥 ----------
 
+  const KEYS_ATTACK = ['1', '2', '3', '4', '5', '6'];
+
   function startFight() {
     combat = new Combat({ attrs: build.attrs, eq: drawEq(build.eq) }, foe);
-    aiming = false; shownLog = 0;
+    power = false; shownLog = 0; blood = []; hover = null;
     $('prep').hidden = true; $('fight').hidden = false;
     $('doll').innerHTML = ''; // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
-    $('sub').textContent = `第一層　·　對手：${MONSTERS[foe].name}`;
-    $('scene').innerHTML = ART.scene(drawEq(build.eq), foe);
+    $('sub').textContent = `地牢第一層　·　${MONSTERS[foe].name}`;
     $('log').innerHTML = '';
     renderFight();
     window.scrollTo({ top: 0 });
   }
 
-  function plate(f) {
-    const d = derive(f), m = mods(f);
+  const states = f => Object.fromEntries(Object.values(f.parts).map(p => [p.id, p.state]));
+  const meter = (cls, label, v, max, txt) =>
+    `<div class="meter ${cls}"><i style="width:${clamp(v / max, 0, 1) * 100}%"></i><em><span>${label}</span><span>${txt ?? `${Math.max(0, Math.round(v))} / ${max}`}</span></em></div>`;
+
+  function playerPlate(p) {
+    const d = derive(p), m = mods(p);
     const tags = [];
-    if (f.bleed) tags.push(['bad', `出血 ${f.bleed}`]);
-    if (f.stunned) tags.push(['bad', '暈眩']);
-    if (f.injured.arms) tags.push(['bad', '手臂重傷']);
-    if (f.injured.legs) tags.push(['bad', '腿部重傷']);
-    if (f.injured.torso) tags.push(['bad', '肋骨斷裂']);
+    if (p.bleed) tags.push(['bad', `出血 ${p.bleed}`]);
+    if (p.stunned) tags.push(['bad', '暈眩']);
+    if (p.hooked) tags.push(['bad', '被鉤住']);
+    if (m.grip) tags.push(['bad', m.grip]);
+    if (m.downed) tags.push(['bad', '倒地爬行']);
     if (m.tired) tags.push(['st', '疲憊']);
-    if (f.traits.undead) tags.push(['', '不知疲倦']);
-    if (f.traits.regen) tags.push(['', `再生 ${f.traits.regen}`]);
-    tags.push(['', `${d.tier.name} · ${f.weapon.name}`]);
-    const hp = Math.max(0, Math.round(f.hp)), sta = Math.round(f.sta);
-    return `<div class="top"><b>${esc(f.isPlayer ? '騎士' : f.name)}</b><span>${f.isPlayer ? `繃帶 ${f.bandages}` : MONSTERS[combat.monsterId].level}</span></div>
-      <div class="meter hp"><i style="width:${hp / d.maxHP * 100}%"></i><em><span>生命</span><span>${hp} / ${d.maxHP}</span></em></div>
-      <div class="meter st"><i style="width:${sta / d.maxSTA * 100}%"></i><em><span>耐力</span><span>${f.traits.undead ? '∞' : `${sta} / ${d.maxSTA}`}</span></em></div>
+    if (p.san < p.maxSan * 0.25) tags.push(['mind', '恐慌']);
+    else if (p.san < p.maxSan * 0.5) tags.push(['mind', '顫抖']);
+    const limbs = ['head', 'armR', 'armL', 'legR', 'legL'].map(id => {
+      const pt = p.parts[id];
+      return `<div class="limb ${pt.state}"><span>${bare(pt.name)}</span>${pt.state === 'ok' ? `<i><b style="width:${pt.hp / pt.max * 100}%"></b></i>` : `<em>${pt.state === 'severed' ? '斷' : '廢'}</em>`}</div>`;
+    }).join('');
+    return `<div class="top"><b>騎士</b><span>繃帶 ${p.bandages} · ${d.tier.name}</span></div>
+      ${meter('hp', '生命', p.hp, d.maxHP)}${meter('st', '耐力', p.sta, d.maxSTA)}${meter('sn', '理智', p.san, p.maxSan)}
+      <div class="limbs">${limbs}</div>
       <div class="tags">${tags.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>`;
+  }
+
+  function enemyPlate(e, p) {
+    const d = derive(e), m = mods(e), kind = power ? 'power' : 'attack';
+    const tags = [];
+    if (e.bleed) tags.push(['bad', `出血 ${e.bleed}`]);
+    if (e.stunned) tags.push(['bad', '暈眩']);
+    if (m.downed) tags.push(['bad', '倒地爬行']);
+    if (e.traits.undead) tags.push(['', '不知疲倦']);
+    const usable = combat.usableAttacks(e).map(a => a.name);
+    const rows = PARTS.map((pd, i) => {
+      const pt = e.parts[pd.id], gone = pt.state === 'severed';
+      const armor = e.armor[pd.slot] ? e.armor[pd.slot].name : e.hide ? '厚皮' : '無甲';
+      const hp = pd.id === 'torso' ? `${Math.max(0, Math.round(e.hp))}` : gone ? '已斷' : pt.state === 'broken' ? '已廢' : `${Math.round(pt.hp)}`;
+      const w = pd.id === 'torso' ? e.hp / d.maxHP : pt.state === 'ok' ? pt.hp / pt.max : 0;
+      const uses = e.attacks.filter(a => a.part.includes(pd.id)).map(a => a.name);
+      const note = [armor, ...new Set(uses)].join(' · ');
+      return `<button class="tgt ${pt.state}${hover === pd.id ? ' hov' : ''}" data-tgt="${pd.id}" ${gone || combat.over ? 'disabled' : ''}>
+        <span class="k">${i + 1}</span><span class="pn">${esc(bare(pt.name))}${pt.vital && pd.id === 'head' ? '<small>致命</small>' : ''}</span>
+        <span class="hc">${gone ? '' : hitChance(p, e, kind, pd.id) + '%'}</span>
+        <span class="pb"><i style="width:${clamp(w, 0, 1) * 100}%"></i></span><span class="ph">${hp}</span>
+        <span class="pnote">${esc(note)}</span></button>`;
+    }).join('');
+    return `<div class="top"><b>${esc(e.name)}</b><span>${MONSTERS[combat.monsterId].level} · 還能用：${usable.length ? esc([...new Set(usable)].join('、')) : '無'}</span></div>
+      ${meter('hp', '生命', e.hp, d.maxHP)}${e.traits.undead ? '' : meter('st', '耐力', e.sta, d.maxSTA)}
+      <div class="tags">${tags.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>
+      <p class="pick">${combat.over ? '' : '選擇要砍的部位'}</p><div class="tgts">${rows}</div>`;
   }
 
   function renderLog() {
@@ -147,88 +182,115 @@
       return `<p class="${l.cls}">${t}</p>`;
     }).join(''));
     el.scrollTop = el.scrollHeight;
+    // 場景下方的字幕：本回合最重要的一兩句
+    const now = combat.log.filter(l => l.r === combat.round && l.cls !== 'round' && l.cls !== 'dim');
+    const key = now.filter(l => /gore|end/.test(l.cls));
+    const cap = (key.length ? key : now).slice(-2);
+    $('cap').innerHTML = cap.map(l => `<p class="${l.cls}">${esc(l.t)}</p>`).join('');
+  }
+
+  function addBlood() {
+    for (const ev of combat.events) {
+      if (!['hit', 'severed', 'broken', 'bleed'].includes(ev.kind)) continue;
+      const cx = ev.who === 'p' ? 262 : 540, n = ev.kind === 'severed' ? 5 : ev.kind === 'bleed' ? 1 : 2;
+      for (let i = 0; i < n; i++) blood.push({ x: Math.round(cx + rnd(-70, 70)), y: Math.round(rnd(296, 330)), r: Math.round(rnd(4, ev.kind === 'severed' ? 24 : 12)), o: rnd(0.5, 0.9).toFixed(2) });
+    }
+    if (blood.length > 70) blood = blood.slice(-70);
+  }
+
+  function renderScene() {
+    $('scenesvg').innerHTML = ART.scene(drawEq(build.eq), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' });
+    const p = combat.p;
+    $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
+    if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));
   }
 
   function playEvents() {
     const pops = document.querySelector('#pops');
+    let hurt = false;
     for (const ev of combat.events) {
       const g = document.getElementById(ev.who === 'p' ? 'kn' : 'mo');
-      if (g && ev.kind === 'hit') { g.classList.remove('shake'); void g.getBBox(); g.classList.add('shake'); }
+      if (g && /hit|severed|broken/.test(ev.kind)) g.classList.add('shake');
+      if (ev.who === 'p' && /hit|severed|broken/.test(ev.kind)) hurt = true;
     }
-    const sum = w => combat.events.filter(ev => ev.who === w).reduce((t, ev) => t + ev.n, 0);
-    if (pops) {
-      pops.innerHTML = '';
-      [['p', 250], ['e', 560]].forEach(([w, x]) => {
-        const n = sum(w);
-        if (n > 0) pops.insertAdjacentHTML('beforeend', `<text class="pop" x="${x}" y="70" text-anchor="middle" fill="${w === 'p' ? '#ec5a4f' : '#efe6d2'}" stroke="#000" stroke-width="4" paint-order="stroke">-${n}</text>`);
-      });
-    }
+    if (hurt) { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+    const sum = w => combat.events.filter(ev => ev.who === w).reduce((t, ev) => t + (ev.n || 0), 0);
+    if (pops) [['p', 262], ['e', 540]].forEach(([w, x]) => {
+      const n = sum(w);
+      if (n > 0) pops.insertAdjacentHTML('beforeend', `<text class="pop" x="${x}" y="60" text-anchor="middle" fill="${w === 'p' ? '#e0483c' : '#efe6d2'}" stroke="#000" stroke-width="5" paint-order="stroke">-${n}</text>`);
+    });
     combat.events = [];
   }
 
   function renderFight() {
     const p = combat.p, e = combat.e;
-    $('pp').innerHTML = plate(p);
-    $('pe').innerHTML = plate(e);
+    addBlood();
+    renderScene();
+    $('pp').innerHTML = playerPlate(p);
+    $('pe').innerHTML = enemyPlate(e, p);
     renderLog();
     if (combat.over) {
       const win = combat.over === 'win';
-      $('controls').innerHTML = `<div class="end-box"><b>${win ? '勝利' : '陣亡'}</b>
-        <button id="again">${win ? '再戰一次' : '重新挑戰'}</button><button class="go" id="back">回到整備</button></div>`;
+      $('controls').innerHTML = `<div class="end-box"><b>${win ? '你活了下來' : '你死了'}</b>
+        <button id="again">${win ? '再下去一次' : '重新挑戰'}</button><button class="go" id="back">回到整備</button></div>`;
+      playEvents();
       return;
     }
-    const opt = (k) => {
-      const c = attackCost(p, k);
-      return `命中 ${hitChance(p, e, k, 'torso')}% · 耐 ${Math.round(c)}${p.sta < c ? '（力竭）' : ''}`;
-    };
-    const acts = [
-      ['attack', '攻擊', opt('attack')],
-      ['power', '重擊', opt('power').replace(/^命中/, '傷害×1.5 命中')],
-      ['aim', '瞄準', '選擇部位'],
-      ['guard', '防禦', p.shield.block ? `閃避+20 格擋+20` : '閃避+20 回耐×1.5'],
-      ['rest', '喘息', `回復耐力 · 易被命中`],
-      ['bandage', `包紮`, p.bleed ? `止血 · 剩 ${p.bandages}` : `未流血 · 剩 ${p.bandages}`],
-    ];
-    let html = `<div class="acts">${acts.map(([k, n, s], i) => `<button class="act${aiming && k === 'aim' ? ' on' : ''}" data-act="${k}" ${k === 'bandage' && (!p.bandages || !p.bleed) ? 'disabled' : ''}>${n}<small>${s}</small></button>`).join('')}</div>`;
-    if (aiming) {
-      const t = p.weapon.type, E = derive(e);
-      html += `<div class="aim">${LOCS.map(l => {
-        const it = e.armor[l.id];
-        const armorName = it ? it.name : e.hide ? '厚皮' : '無護甲';
-        return `<button class="act" data-loc="${l.id}">${l.name}<small>命中 ${hitChance(p, e, 'aim', l.id)}% · ${armorName}（${DMG[t]} ${E.prot(l.id)[t]}）</small></button>`;
-      }).join('')}</div>`;
-    }
-    html += `<p class="keys">${aiming ? '鍵盤：1 頭部　2 軀幹　3 手臂　4 腿部　Esc 取消' : '鍵盤：1 攻擊　2 重擊　3 瞄準　4 防禦　5 喘息　6 包紮'}</p>`;
-    $('controls').innerHTML = html;
-  }
-
-  function act(type, loc) {
-    if (!combat || combat.over) return;
-    if (type === 'aim' && !loc) { aiming = !aiming; return renderFight(); }
-    aiming = false;
-    combat.doRound(loc ? { type: 'aim', loc } : { type });
-    renderFight();
+    const c1 = attackCost(p, 'attack'), c2 = attackCost(p, 'power');
+    $('controls').innerHTML = `<div class="acts">
+      <div class="seg" role="group" aria-label="攻擊方式">
+        <button class="act${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}">攻擊<small>耗耐 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}</small></button>
+        <button class="act${power ? ' on' : ''}" data-mode="1" aria-pressed="${power}">重擊<small>傷害×1.5・耗耐 ${Math.round(c2)}</small></button>
+      </div>
+      <button class="act" data-act="guard">防禦<small>${mods(p).canBlock ? '閃避＋格擋 +20' : '閃避 +20'}</small></button>
+      <button class="act" data-act="rest">喘息<small>回耐力・理智 +5</small></button>
+      <button class="act" data-act="bandage" ${!p.bandages || !p.bleed ? 'disabled' : ''}>包紮<small>${p.bleed ? '止血' : '未流血'}・剩 ${p.bandages}</small></button>
+    </div>
+    <p class="keys">點畫面上的怪物部位，或右邊清單攻擊。鍵盤：1–6 攻擊部位、空白鍵 切換重擊、G 防禦、R 喘息、B 包紮</p>`;
     playEvents();
   }
 
-  $('controls').addEventListener('click', e => {
+  function act(a) {
+    if (!combat || combat.over) return;
+    combat.doRound(a);
+    renderFight();
+  }
+  function strike(part) {
+    if (!combat || combat.over || combat.e.parts[part].state === 'severed') return;
+    act({ type: power ? 'power' : 'attack', part });
+  }
+
+  $('fight').addEventListener('click', e => {
     const b = e.target.closest('button');
+    const g = e.target.closest('#mo [data-part]');
+    if (g && !b) return strike(g.dataset.part);
     if (!b || b.disabled) return;
-    if (b.dataset.act) act(b.dataset.act);
-    else if (b.dataset.loc) act('aim', b.dataset.loc);
+    if (b.dataset.tgt) strike(b.dataset.tgt);
+    else if (b.dataset.mode) { power = b.dataset.mode === '1'; renderFight(); }
+    else if (b.dataset.act) act({ type: b.dataset.act });
     else if (b.id === 'again') startFight();
     else if (b.id === 'back') { combat = null; $('fight').hidden = true; $('prep').hidden = false; $('sub').textContent = '整備你的騎士，選擇對手，然後步入黑暗。'; renderPrep(); }
   });
 
+  // 滑過清單或怪物身上的部位時互相標示
+  $('fight').addEventListener('pointerover', e => {
+    const t = e.target.closest('[data-tgt], #mo [data-part]');
+    const id = t ? (t.dataset.tgt || t.dataset.part) : null;
+    if (id === hover) return;
+    hover = id;
+    document.querySelectorAll('#mo .hov, .tgt.hov').forEach(x => x.classList.remove('hov'));
+    if (id) document.querySelectorAll(`#mo [data-part="${id}"], .tgt[data-tgt="${id}"]`).forEach(x => x.classList.add('hov'));
+  });
+
   document.addEventListener('keydown', e => {
     if (!combat || combat.over || e.metaKey || e.ctrlKey || e.altKey) return;
-    const map = { 1: 'attack', 2: 'power', 3: 'aim', 4: 'guard', 5: 'rest', 6: 'bandage' };
-    if (aiming && '1234'.includes(e.key) && e.key) return act('aim', LOCS[Number(e.key) - 1].id);
-    if (e.key === 'Escape' && aiming) { aiming = false; return renderFight(); }
-    const t = map[e.key];
-    if (!t) return;
-    if (t === 'bandage' && (!combat.p.bandages || !combat.p.bleed)) return;
-    act(t);
+    const i = KEYS_ATTACK.indexOf(e.key);
+    if (i >= 0) return strike(PARTS[i].id);
+    if (e.key === ' ') { e.preventDefault(); power = !power; return renderFight(); }
+    const k = e.key.toLowerCase();
+    if (k === 'g') act({ type: 'guard' });
+    else if (k === 'r') act({ type: 'rest' });
+    else if (k === 'b' && combat.p.bandages && combat.p.bleed) act({ type: 'bandage' });
   });
 
   function start(data) {

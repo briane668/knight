@@ -1,49 +1,59 @@
-// 戰鬥引擎：衍生數值計算、回合結算、敘事文字。
+// 戰鬥引擎：衍生數值、部位傷害與肢解、理智、回合結算、敘事文字。
 // 與畫面無關，可以單獨測試。
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const roll = p => Math.random() * 100 < p;
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const locById = id => LOCS.find(l => l.id === id);
+const partDef = id => PARTS.find(p => p.id === id);
+const asList = x => Array.isArray(x) ? x : [x];
+const UNARMED = { name: '頭槌', weight: 0, base: 3, type: 'blunt', hands: 0, req: 0, acc: -10, crit: 0, critPen: 0 };
 
 // ---------- 建立角色 ----------
 
+function resolveWeapon(w) { return typeof w === 'string' ? WEAPONS[w] : w; }
+
 function resolveGear(src) {
   const eq = src.eq || {};
-  const w = src.weapon || eq.weapon;
-  const weapon = typeof w === 'string' ? WEAPONS[w] : w;
+  const weapon = resolveWeapon(src.weapon || eq.weapon || src.attacks[0].weapon);
   const shield = SHIELDS[src.shield || eq.shield || 'none'];
   const armor = {};
   for (const l of LOCS) {
     const id = (src.armor || eq)[l.id];
-    armor[l.id] = id && ARMOR[l.id][id] && id !== 'none' ? ARMOR[l.id][id] : null;
+    armor[l.id] = id && id !== 'none' && ARMOR[l.id][id] ? ARMOR[l.id][id] : null;
   }
-  // 雙手武器不能持盾
   return { weapon, shield: weapon.hands === 2 ? SHIELDS.none : shield, armor };
 }
 
 function makeFighter(src, isPlayer) {
-  const gear = resolveGear(src);
   const f = {
-    name: isPlayer ? '你' : src.name,
-    isPlayer, attrs: { ...src.attrs }, ...gear,
-    hide: src.hide || null, resist: src.resist || null,
-    traits: src.traits || {}, ai: src.ai || 'steady',
-    bleed: 0, stunned: false, stance: null,
-    bandages: isPlayer ? 3 : 0,
-    locDmg: { head: 0, torso: 0, arms: 0, legs: 0 }, injured: {},
+    name: isPlayer ? '你' : src.name, isPlayer, attrs: { ...src.attrs }, ...resolveGear(src),
+    hide: src.hide || null, resist: src.resist || null, traits: src.traits || {},
+    ai: src.ai || 'steady', armed: isPlayer || !!src.armed,
+    attacks: isPlayer ? null : src.attacks.map(a => ({ ...a, weapon: resolveWeapon(a.weapon), part: asList(a.part) })),
+    bleed: 0, stunned: false, stance: null, hooked: false, bandages: isPlayer ? 3 : 0,
+    parts: {},
   };
   const d = derive(f);
   f.hp = d.maxHP; f.sta = d.maxSTA;
+  for (const p of PARTS) {
+    const o = (src.parts || {})[p.id] || {};
+    const max = p.id === 'torso' ? 0 : Math.round(d.maxHP * (o.hp ?? p.hp));
+    f.parts[p.id] = { id: p.id, name: o.name || p.name, max, hp: max, state: 'ok', vital: o.vital ?? p.id === 'head' };
+  }
+  if (isPlayer) { f.parts.armR.name = '右臂（武器）'; f.parts.armL.name = '左臂（盾）'; }
+  f.maxSan = 40 + f.attrs.wil * 5;
+  f.san = f.maxSan;
   return f;
 }
 
-// ---------- 衍生數值（靜態，來自屬性與裝備） ----------
+const ok = (f, id) => f.parts[id].state === 'ok';
 
-function derive(f) {
-  const a = f.attrs, wp = f.weapon, sh = f.shield || SHIELDS.none;
-  let weight = wp.weight + sh.weight, helmAcc = 0;
+// ---------- 衍生數值（來自屬性與裝備） ----------
+
+function derive(f, wp = f.weapon) {
+  const a = f.attrs, sh = f.shield || SHIELDS.none;
+  let weight = (f.armed ? f.weapon.weight : 0) + sh.weight, helmAcc = 0;
   for (const l of LOCS) {
     const it = f.armor[l.id];
     if (it) { weight += it.weight; helmAcc += it.acc || 0; }
@@ -53,16 +63,15 @@ function derive(f) {
   const tier = LOAD_TIERS.find(t => load <= t.max);
   const deficit = Math.max(0, (wp.req || 0) - a.str);
   const big = f.traits.big;
-
   const prot = id => {
-    const it = f.armor[id], h = f.hide || {};
+    const slot = partDef(id) ? partDef(id).slot : id;
+    const it = f.armor[slot], h = f.hide || {};
     const p = it ? it.prot : { slash: 0, pierce: 0, blunt: 0 };
     return { slash: p.slash + (h.slash || 0), pierce: p.pierce + (h.pierce || 0), blunt: p.blunt + (h.blunt || 0) };
   };
-
   return {
     weight, carry, load, tier, deficit,
-    maxHP: 20 + a.con * 5 + (big ? 30 : 0),
+    maxHP: 20 + a.con * 5 + (big ? 40 : 0),
     maxSTA: 30 + a.con * 2 + a.wil * 3,
     regen: (2 + a.wil * 0.4 + a.con * 0.2) / tier.sta,
     acc: 50 + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
@@ -76,34 +85,54 @@ function derive(f) {
   };
 }
 
-// ---------- 戰況修正（受傷、疲勞、姿態） ----------
+// ---------- 戰況修正（斷肢、疲勞、理智、姿態） ----------
 
 function mods(f) {
   const d = derive(f);
   const tired = !f.traits.undead && f.sta < d.maxSTA * 0.25;
-  let evaMult = 1, evaFlat = 0, acc = 0, dmgMult = 1, regenMult = 1;
+  const arms = ['armR', 'armL'].filter(id => ok(f, id)).length;
+  const legs = ['legR', 'legL'].filter(id => ok(f, id)).length;
+  let evaMult = 1, evaFlat = 0, acc = 0, dmgMult = 1, init = 0, canBlock = d.block > 0;
+  let weapon = f.weapon, grip = '';
   if (tired) { acc -= 10; evaMult *= 0.5; }
-  if (f.injured.arms) { acc -= 12; dmgMult *= 0.75; }
-  if (f.injured.legs) evaMult *= 0.4;
-  if (f.injured.torso) regenMult *= 0.6;
+  if (f.armed) {
+    if (f.weapon.hands === 2) {
+      if (arms === 0) { weapon = UNARMED; grip = '雙臂盡廢'; }
+      else if (arms === 1) { acc -= 20; dmgMult *= 0.6; grip = '單手揮雙手武器'; }
+    } else if (!ok(f, 'armR')) {
+      if (ok(f, 'armL')) { acc -= 20; dmgMult *= 0.7; grip = '換手持武器'; }
+      else { weapon = UNARMED; grip = '雙臂盡廢'; }
+    }
+  }
+  if (!ok(f, 'armL') || (f.armed && !ok(f, 'armR'))) canBlock = false;
+  if (legs === 1) { evaMult *= 0.25; init -= 6; }
+  if (legs === 0) { evaMult = 0; init -= 12; }
+  if (!ok(f, 'head') && !f.parts.head.vital) acc -= 30;
+  if (f.isPlayer && f.san < f.maxSan * 0.5) acc -= 10;
   if (f.stance === 'guard') evaFlat += 20;
   if (f.stance === 'rest') evaMult *= 0.3;
-  return { tired, evaMult, evaFlat, acc, dmgMult, regenMult };
+  if (f.hooked) { evaMult = 0; evaFlat = 0; }
+  return { tired, evaMult, evaFlat, acc, dmgMult, init, canBlock, weapon, grip, downed: legs === 0, arms, legs };
 }
 
 const KIND = {
   attack: { name: '攻擊', cost: 1,   acc: 0,   dmg: 1 },
   power:  { name: '重擊', cost: 1.8, acc: -10, dmg: 1.5 },
-  aim:    { name: '瞄準', cost: 1.2, acc: 0,   dmg: 1 },
 };
 
-function attackCost(f, kind) { return derive(f).atkCost * KIND[kind].cost; }
+// 玩家（或持械者）用目前能用的武器；怪物用該招式的武器
+const weaponFor = (f, atk) => atk ? atk.weapon : mods(f).weapon;
+function attackCost(f, kind, atk) { return derive(f, weaponFor(f, atk)).atkCost * KIND[kind].cost; }
 
-function hitChance(a, d, kind, locId) {
-  const A = derive(a), D = derive(d), ma = mods(a), md = mods(d);
-  const exhausted = !a.traits.undead && a.sta < attackCost(a, kind);
+function hitChance(a, d, kind, partId, atk, aimed = true) {
+  const wp = weaponFor(a, atk);
+  const A = derive(a, wp), D = derive(d), ma = mods(a), md = mods(d);
+  const exhausted = !a.traits.undead && a.sta < attackCost(a, kind, atk);
   let h = A.acc + ma.acc + KIND[kind].acc - (D.eva * md.evaMult + md.evaFlat);
-  if (kind === 'aim') h += locById(locId).aim;
+  if (aimed && partId) h += partDef(partId).aim;
+  if (md.downed) h += 15;
+  if (ma.downed && atk && !atk.part.includes('head')) h -= 15;
+  if (d.hooked) h += 25;
   if (exhausted) h -= 25;
   return Math.round(clamp(h, 5, 95));
 }
@@ -111,19 +140,44 @@ function hitChance(a, d, kind, locId) {
 // ---------- 敘事 ----------
 
 const T = {
-  slash:  ['{A}的{W}斬進{D}的{L}', '{A}橫揮{W}，劃開{D}的{L}', '{A}的{W}從上劈落，砍在{D}的{L}'],
+  slash:  ['{A}的{W}斬進{D}的{L}', '{A}橫揮{W}，劃開{D}的{L}', '{A}的{W}從上劈落，砍進{D}的{L}'],
   pierce: ['{A}的{W}刺入{D}的{L}', '{A}看準空隙，{W}捅進{D}的{L}'],
   blunt:  ['{A}的{W}重重砸在{D}的{L}上', '{A}掄圓了{W}，悶響一聲砸中{D}的{L}'],
-  miss:   ['{D}側身閃過了{A}的攻擊。', '{A}的{W}揮空了。', '{D}向後一退，{W}只劃過空氣。'],
+  miss:   ['{D}側身閃過了這一擊。', '{A}的{W}揮空了。', '{D}向後一退，{W}只劃過空氣。'],
   block:  ['{D}舉{S}架住這一擊，手臂震得發麻。', '{A}的{W}重重撞在{D}的{S}上。'],
-  glance: ['鏗！{A}的{W}在{D}的{R}上滑開，毫髮無傷。', '{A}的{W}打在{D}的{R}上，只留下一道白痕。'],
-  hideGl: ['{A}的{W}沒能破開{D}的厚皮。'],
+  glance: ['鏗！{A}的{W}在{D}的{R}上滑開。', '{A}的{W}打在{D}的{R}上，只留下一道白痕。'],
 };
-const poss = f => f.isPlayer ? '你' : f.name;
-function fill(tpl, a, d, loc) {
-  return tpl.replace(/\{A\}/g, poss(a)).replace(/\{D\}/g, poss(d))
-    .replace(/\{W\}/g, a.weapon.name).replace(/\{S\}/g, d.shield.name)
-    .replace(/\{L\}/g, loc ? loc.name : '').replace(/\{R\}/g, loc && d.armor[loc.id] ? d.armor[loc.id].name : '護甲');
+const SEVER = {
+  arm: {
+    slash: ['{A}的{W}齊肘斬斷了{D}的{L}。斷臂掉在石板上，手指還在抽動。', '一聲濕響，{D}的{L}被整條卸了下來，血噴在牆上。'],
+    blunt: ['骨頭碎裂的聲音。{D}的{L}扭成不可能的角度，軟軟垂下。', '{D}的{L}被砸得稀爛，只剩皮肉連著。'],
+    pierce: ['{W}貫穿了關節，{D}的{L}再也抬不起來。'],
+    bones: ['{D}的{L}被砸成一地碎骨。'],
+  },
+  leg: {
+    slash: ['{A}的{W}砍斷了{D}的{L}。{D}失去平衡，重重跪倒。', '{D}的{L}從膝下被斬斷，斷肢滾進黑暗裡。'],
+    blunt: ['膝蓋碎了。{D}的{L}向反方向彎折。', '{D}的{L}被砸斷，骨頭刺穿了皮肉。'],
+    pierce: ['{W}刺穿了膝蓋，{D}的{L}再也撐不住身體。'],
+    bones: ['{D}的{L}散成一堆骨頭。'],
+  },
+  head: {
+    slash: ['{A}的{W}斬落了{D}的頭顱。它滾了兩圈，停在黑暗裡。'],
+    blunt: ['{D}的頭像熟透的果實一樣迸裂。'],
+    pierce: ['{W}從眼窩貫入，{D}的頭向後一仰。'],
+    bones: ['{D}的頭骨被砸成碎片，但身體還在動。它看不見了。'],
+  },
+};
+const WHISPER = ['牆縫裡有東西在低語你的名字。', '你的手在發抖，劍柄變得滑膩。', '火光裡，你看見那東西在笑。', '你聽見自己的心跳，太大聲了。', '有一瞬間，你不確定流血的是誰。'];
+
+const nm = f => f.isPlayer ? '你' : f.name;
+const bare = s => s.replace(/（.*）/, '');
+function fill(tpl, a, d, partId, wp) {
+  const P = partId ? d.parts[partId] : null;
+  const slot = partId ? partDef(partId).slot : null;
+  return tpl.replace(/\{A\}/g, nm(a)).replace(/\{D\}/g, nm(d))
+    .replace(/\{W\}/g, (wp || a.weapon).name).replace(/\{S\}/g, d.shield.name)
+    .replace(/\{L\}/g, P ? bare(P.name) : '')
+    .replace(/\{R\}/g, slot && d.armor[slot] ? d.armor[slot].name : '護甲');
 }
 function severity(n, max) {
   const r = n / max;
@@ -138,33 +192,55 @@ class Combat {
     this.e = makeFighter(MONSTERS[monsterId], false);
     this.monsterId = monsterId;
     this.round = 0; this.log = []; this.over = null; this.events = [];
-    this.say(`火把的光在潮濕的石壁上搖晃。${this.e.name}從黑暗中現身。`, 'intro');
+    this.say(`火把的光在潮濕的石壁上搖晃。${this.e.name}從黑暗中爬了出來。`, 'intro');
+    this.sanity(this.p, -MONSTERS[monsterId].terror, '你的胃一陣翻攪。');
   }
   say(t, cls = '') { this.log.push({ t, cls, r: this.round }); }
+  fx(f, kind, extra = {}) { this.events.push({ who: f.isPlayer ? 'p' : 'e', kind, ...extra }); }
+
+  sanity(f, n, why) {
+    if (!f.isPlayer || !n) return;
+    const before = f.san;
+    f.san = clamp(f.san + n, 0, f.maxSan);
+    const d = Math.round(f.san - before);
+    if (d) this.say(`${why ? why + ' ' : ''}（理智 ${d > 0 ? '+' : ''}${d}）`, d < 0 ? 'mind' : 'good');
+  }
+
+  usableAttacks(f) { return f.attacks.filter(a => a.part.some(id => ok(f, id))); }
 
   enemyAction() {
-    const e = this.e, p = this.p, D = derive(e), cost = D.atkCost;
+    const e = this.e, p = this.p;
+    const avail = this.usableAttacks(e);
+    if (!avail.length) return { type: 'writhe' };
     const undead = e.traits.undead;
-    const canPower = undead || e.sta >= cost * 1.8 + cost;
+    // 選招：倒地的對手更容易被踩
+    const ws = avail.map(a => a.w * (a.name === '踐踏' && mods(p).downed ? 6 : 1)
+      * (p.hooked ? (a.fx && a.fx.hook ? 0 : a.name === '剁' ? 8 : 1) : 1));
+    let r = Math.random() * ws.reduce((s, w) => s + w, 0), atk = avail[0];
+    for (let i = 0; i < avail.length; i++) if ((r -= ws[i]) < 0) { atk = avail[i]; break; }
+    const cost = attackCost(e, 'attack', atk);
     if (!undead) {
-      const defend = e.shield.block ? 'guard' : 'rest';
+      const defend = mods(e).canBlock ? 'guard' : 'rest';
       if (e.sta < cost * 1.1) return { type: e.ai === 'feral' ? 'rest' : defend };
-      if (e.sta < D.maxSTA * 0.3 && roll(35)) return { type: defend };
+      if (e.sta < derive(e).maxSTA * 0.3 && roll(30)) return { type: defend };
     }
-    const powerP = { brute: 35, feral: 15, steady: 15, smart: 25 }[e.ai];
-    if (canPower && roll(powerP)) return { type: 'power' };
-    const aimP = { smart: 35, feral: 20 }[e.ai] || 0;
-    if (roll(aimP)) {
-      const P = derive(p), t = e.weapon.type;
-      // 找出期望傷害最高的部位
-      let best = null, bestV = -1;
-      for (const l of LOCS) {
-        const v = hitChance(e, p, 'aim', l.id) * Math.max(0.5, D.dmg * l.mult - P.prot(l.id)[t]);
-        if (v > bestV) { bestV = v; best = l.id; }
+    const powerP = { butcher: 30, feral: 15, steady: 15, smart: 25 }[e.ai];
+    const type = (undead || e.sta >= cost * 2.8) && roll(powerP) ? 'power' : 'attack';
+    // 選目標部位
+    const alive = PARTS.filter(pt => p.parts[pt.id].state !== 'severed').map(pt => pt.id);
+    let part = null, aimed = false;
+    if (atk.target && roll(60)) {
+      const pool = atk.target.filter(id => alive.includes(id));
+      if (pool.length) { part = pick(pool); aimed = true; }
+    } else if (e.ai === 'smart' && roll(40)) {
+      let bv = -1;
+      for (const id of alive) {
+        const v = hitChance(e, p, type, id, atk) * Math.max(0.5, derive(e, atk.weapon).dmg - derive(p).prot(id)[atk.weapon.type]);
+        if (v > bv) { bv = v; part = id; }
       }
-      return { type: 'aim', loc: best };
+      aimed = true;
     }
-    return { type: 'attack' };
+    return { type, atk, part, aimed };
   }
 
   doRound(pAct) {
@@ -173,142 +249,171 @@ class Combat {
     this.say(`第 ${this.round} 回合`, 'round');
     const acts = [[this.p, pAct, this.e], [this.e, this.enemyAction(), this.p]];
 
-    // 非攻擊行動在回合開始時生效
+    // 恐慌：理智太低時可能無法行動
+    const p = this.p;
+    if (p.san < p.maxSan * 0.25 && !p.stunned && roll(p.san <= 0 ? 60 : 30)) {
+      this.say(pick(['恐懼攫住了你，你的身體拒絕動作。', '你僵在原地，腦中只剩尖叫。', '你的手不聽使喚，武器在顫抖。']), 'mind');
+      acts[0][1] = { type: 'frozen' };
+    } else if (p.san < p.maxSan * 0.5 && roll(35)) this.say(pick(WHISPER), 'mind');
+
     for (const [f, act] of acts) {
-      if (KIND[act.type]) continue;
+      if (KIND[act.type] || act.type === 'frozen') continue;
       if (f.stunned) { this.stunSkip(f); continue; }
       this.stanceAction(f, act);
     }
-    // 攻擊依先攻順序結算
     const attackers = acts.filter(([, act]) => KIND[act.type])
-      .map(x => ({ x, ini: derive(x[0]).init - (x[0].injured.legs ? 4 : 0) + rnd(0, 6) }))
+      .map(x => ({ x, ini: derive(x[0], weaponFor(x[0], x[1].atk)).init + mods(x[0]).init + rnd(0, 6) }))
       .sort((a, b) => b.ini - a.ini).map(o => o.x);
     if (attackers.length === 2) this.say(`${attackers[0][0].name}搶先出手。`, 'dim');
     for (const [f, act, target] of attackers) {
       if (this.over) break;
       if (f.stunned) { this.stunSkip(f); continue; }
-      this.attack(f, target, act.type, act.loc);
+      this.attack(f, target, act.type, act.part, act.atk, act.aimed ?? true);
     }
     if (!this.over) this.endRound();
   }
 
-  stunSkip(f) {
-    f.stunned = false;
-    this.say(`${f.name}眼前一黑，踉蹌著無法行動！`, 'bad');
-  }
+  stunSkip(f) { f.stunned = false; this.say(`${f.name}眼前一黑，踉蹌著無法行動！`, 'bad'); }
 
   stanceAction(f, act) {
     if (act.type === 'guard') {
       f.stance = 'guard';
-      this.say(f.shield.block ? `${f.name}壓低重心，${f.shield.name}護在身前。` : `${f.name}擺出守勢，${f.weapon.name}橫在身前。`);
+      this.say(mods(f).canBlock ? `${f.name}壓低重心，${f.shield.name}護在身前。` : `${f.name}擺出守勢。`);
     } else if (act.type === 'rest') {
       f.stance = 'rest';
       this.say(`${f.name}後退半步，大口喘息。`);
+      if (f.isPlayer) this.sanity(f, 5, '你強迫自己穩住呼吸。');
     } else if (act.type === 'bandage' && f.bandages > 0) {
       f.bandages--; f.bleed = 0;
-      this.say(`${f.name}撕下布條，草草紮住傷口。出血止住了（剩 ${f.bandages} 卷）。`, 'good');
+      this.say(`${f.name}撕下布條，死死紮住傷口。出血止住了（剩 ${f.bandages} 卷）。`, 'good');
+    } else if (act.type === 'writhe') {
+      this.say(`${f.name}在自己的血泊裡抽搐，已經沒有能用來攻擊的肢體了。`, 'good');
     }
   }
 
-  attack(a, d, kind, locId) {
-    const A = derive(a), D = derive(d), ma = mods(a);
-    const cost = attackCost(a, kind);
-    const hit = hitChance(a, d, kind, locId);
+  attack(a, d, kind, partId, atk, aimed) {
+    const ma = mods(a), wp = weaponFor(a, atk);
+    const A = derive(a, wp), D = derive(d);
+    const cost = attackCost(a, kind, atk);
+    // 沒指定部位就隨機（排除已經斷掉的）
+    if (!partId || d.parts[partId].state === 'severed') {
+      aimed = false;
+      const pool = PARTS.filter(pt => d.parts[pt.id].state !== 'severed');
+      let r = Math.random() * pool.reduce((s, pt) => s + pt.w, 0);
+      partId = (pool.find(pt => (r -= pt.w) < 0) || pool[0]).id;
+    }
+    const hit = hitChance(a, d, kind, partId, atk, aimed);
     let exhausted = false;
     if (!a.traits.undead) {
       if (a.sta < cost) { exhausted = true; a.sta = 0; } else a.sta -= cost;
     }
     if (exhausted) this.say(`${a.name}已經力竭，這一擊軟弱無力。`, 'bad');
-    if (kind === 'power') this.say(`${a.name}雙手握緊${a.weapon.name}，使盡全力揮出！`);
-    if (kind === 'aim') this.say(`${a.name}瞄準${d.isPlayer ? '你' : d.name}的${locById(locId).name}。`);
+    if (atk) this.say(fill(atk.say, a, d, partId) + (kind === 'power' ? '，使盡全力！' : '。'));
+    else if (kind === 'power') this.say(`你雙手握緊${wp.name}，朝牠的${bare(d.parts[partId].name)}全力揮下！`);
+    const wasHooked = d.hooked;
+    d.hooked = false;
 
-    if (!roll(hit)) { this.say(fill(pick(T.miss), a, d) + `（命中率 ${hit}%）`, 'dim'); return; }
+    if (!roll(hit)) { this.say(fill(pick(T.miss), a, d, partId, wp) + `（命中率 ${hit}%）`, 'dim'); return; }
+    if (wasHooked) this.say('你被鉤著，無處可躲。', 'bad');
 
-    const loc = kind === 'aim' ? locById(locId) : weightedLoc();
-    // 格擋
     const md = mods(d);
-    let block = D.block + (d.stance === 'guard' ? 20 : 0);
+    let block = md.canBlock ? D.block + (d.stance === 'guard' ? 20 : 0) : 0;
     if (md.tired) block /= 2;
-    if (d.stunned) block = 0;
-    let raw = A.dmg * rnd(0.8, 1.2) * KIND[kind].dmg * (exhausted ? 0.6 : 1) * ma.dmgMult;
+    if (d.stunned || wasHooked) block = 0;
+    const raw = A.dmg * rnd(0.8, 1.2) * KIND[kind].dmg * (exhausted ? 0.6 : 1) * ma.dmgMult;
     if (block > 0 && roll(block)) {
-      this.say(fill(pick(T.block), a, d, loc), 'dim');
+      this.say(fill(pick(T.block), a, d, partId, wp), 'dim');
       if (!d.traits.undead) d.sta = Math.max(0, d.sta - raw * 0.4);
       this.fx(d, 'block');
       return;
     }
 
-    const type = a.weapon.type;
-    const crit = roll(A.crit + (kind === 'aim' ? 5 : 0));
-    const rawLoc = raw * loc.mult;
-    const prot = D.prot(loc.id)[type] * (crit ? 1 - a.weapon.critPen : 1);
-    let dmg = rawLoc - prot;
-    if (type === 'blunt') dmg = Math.max(dmg, rawLoc * 0.25); // 鈍擊的衝擊會穿透護甲
+    const type = wp.type;
+    const crit = roll(A.crit);
+    const prot = D.prot(partId)[type] * (crit ? 1 - (wp.critPen || 0) : 1);
+    let dmg = raw - prot;
+    if (type === 'blunt') dmg = Math.max(dmg, raw * 0.25);
     dmg = Math.round(Math.max(0, dmg) * ((d.resist && d.resist[type]) || 1));
 
     if (dmg <= 0) {
-      this.say(fill(pick(d.armor[loc.id] ? T.glance : T.hideGl), a, d, loc), 'dim');
+      this.say(fill(pick(d.armor[partDef(partId).slot] ? T.glance : ['{A}的{W}沒能破開{D}的厚皮。']), a, d, partId, wp), 'dim');
       this.fx(d, 'block');
       return;
     }
-    d.hp -= dmg;
-    d.locDmg[loc.id] += dmg;
-    let line = fill(pick(T[type]), a, d, loc);
-    line += crit ? '，正中護甲縫隙！' : '。';
+
+    const P = d.parts[partId];
+    const bodyDmg = Math.round(dmg * partDef(partId).body);
+    d.hp -= bodyDmg;
+    if (P.max) P.hp = Math.max(0, P.hp - dmg);
+    let line = fill(atk && atk.hit ? atk.hit : pick(T[type]), a, d, partId, wp) + (crit ? '，正中護甲縫隙！' : '。');
     line += ` ${severity(dmg, D.maxHP)}（-${dmg}）`;
     this.say(line, d.isPlayer ? 'hurt' : 'hit');
     if (d.resist && d.resist[type] < 1) this.say(type === 'pierce' ? '刺擊從骨縫間穿過，幾乎沒造成傷害。' : '刀刃卡在骨頭之間，效果有限。', 'dim');
-    this.fx(d, 'hit', dmg);
+    this.fx(d, 'hit', { n: bodyDmg, part: partId });
+    if (d.isPlayer && dmg >= D.maxHP * 0.15) this.sanity(d, -4, pick(['你感覺到溫熱的血流進盔甲裡。', '痛楚讓你眼前發白。']));
+    if (d.isPlayer && partId === 'head') this.sanity(d, -4, '你的耳朵嗡嗡作響。');
 
+    if (P.max && P.hp <= 0 && P.state !== 'severed') this.cripple(a, d, partId, type, wp);
+    if (this.over) return;
     if (d.hp <= 0) return this.finish(d);
-    this.wound(a, d, loc, dmg, type, kind);
-  }
 
-  wound(a, d, loc, dmg, type, kind) {
-    const D = derive(d);
     if (!d.traits.undead) {
       if ((type === 'slash' && dmg >= 4 && roll(60)) || (type === 'pierce' && dmg >= 5 && roll(50))) {
-        d.bleed = Math.min(5, d.bleed + 1);
-        this.say(`鮮血從${poss(d)}的${loc.name}湧出。（出血 ${d.bleed}）`, d.isPlayer ? 'bad' : '');
+        d.bleed = Math.min(6, d.bleed + 1);
+        this.say(`鮮血從${nm(d)}的${bare(P.name)}湧出。（出血 ${d.bleed}）`, d.isPlayer ? 'bad' : '');
       }
       let stun = 0;
-      if (loc.id === 'head' && dmg >= 5) stun = 35 + (type === 'blunt' ? 35 : 0) + (kind === 'power' ? 15 : 0);
-      if (loc.id === 'torso' && type === 'blunt' && kind === 'power' && dmg >= 12) stun = 25;
-      if (stun && roll(stun)) {
-        d.stunned = true;
-        this.say(`${d.name}被打得頭暈目眩！`, d.isPlayer ? 'bad' : 'good');
-      }
+      if (partId === 'head' && dmg >= 5) stun = 35 + (type === 'blunt' ? 35 : 0) + (kind === 'power' ? 15 : 0);
+      if (partId === 'torso' && type === 'blunt' && kind === 'power' && dmg >= 12) stun = 25;
+      if (stun && roll(stun)) { d.stunned = true; this.say(`${d.name}被打得頭暈目眩！`, d.isPlayer ? 'bad' : 'good'); }
     }
-    const thr = D.maxHP * (loc.id === 'torso' ? 0.35 : 0.22);
-    if (loc.id !== 'head' && !d.injured[loc.id] && d.locDmg[loc.id] >= thr) {
-      d.injured[loc.id] = true;
-      const msg = {
-        arms: `${poss(d)}的手臂受了重傷，握力大不如前。（命中 -12、傷害 -25%）`,
-        legs: `${poss(d)}的腿受了重傷，步伐變得遲緩。（閃避 -60%、先攻 -4）`,
-        torso: `${poss(d)}的肋骨斷了，每次呼吸都像刀割。（耐力回復 -40%）`,
-      }[loc.id];
-      this.say(msg, d.isPlayer ? 'bad' : 'good');
+    if (atk && atk.fx) {
+      if (atk.fx.hook && !wasHooked) { d.hooked = true; this.say('肉鉤穿進了你的皮肉，把你往它拖過去。下一擊你躲不開了。', 'bad'); }
+      if (atk.fx.sanity) this.sanity(d, atk.fx.sanity, atk.fx.why || '');
     }
+  }
+
+  // 部位血量歸零：斬擊斬斷，其他打碎。打碎的部位再被斬到 0 也會斷。
+  cripple(a, d, id, type, wp) {
+    const P = d.parts[id], kind = id === 'head' ? 'head' : id.startsWith('arm') ? 'arm' : 'leg';
+    const bones = d.traits.bones && type === 'blunt';
+    const sever = type === 'slash' || bones;
+    if (P.state === 'broken' && !sever) return;
+    const wasBroken = P.state === 'broken';
+    P.state = sever ? 'severed' : 'broken';
+    this.say(fill(pick(SEVER[kind][bones ? 'bones' : type]), a, d, id, wp), d.isPlayer ? 'gore-bad' : 'gore');
+    this.fx(d, P.state, { part: id });
+
+    if (kind === 'head' && P.vital) return this.finish(d, true);
+    if (!d.traits.undead) {
+      d.bleed = Math.min(6, d.bleed + (sever ? 3 : 1));
+      this.say(`${nm(d)}的傷口血流如注。（出血 ${d.bleed}）`, d.isPlayer ? 'bad' : '');
+    }
+    if (wasBroken) return; // 已經廢掉的部位被斬下，不再重複後果
+    const m = mods(d);
+    if (kind === 'leg') this.say(m.downed ? `${nm(d)}倒在地上，只能用手拖著身體爬行。` : `${nm(d)}只剩一條腿，搖搖晃晃。`, d.isPlayer ? 'bad' : 'good');
+    if (kind === 'arm' && d.isPlayer) this.say(m.grip === '雙臂盡廢' ? '你已經握不住任何東西了。' : m.grip === '換手持武器' ? `你用剩下那隻手撿起${d.weapon.name}。` : m.grip ? '你只能單手拖著武器。' : d.shield.block ? `${d.shield.name}從你手中滑落。` : '', 'bad');
+    if (kind === 'arm' && !d.isPlayer && !this.usableAttacks(d).length) this.say(`${d.name}已經沒有能攻擊的肢體了。`, 'good');
+    if (kind === 'head') this.say(`${d.name}失去了視覺，攻擊變得盲目。`, 'good');
+    if (d.isPlayer) this.sanity(d, -20, '你看著自己的身體少了一塊。');
+    else this.sanity(a, 8, '牠也會碎。你的手穩了一點。');
   }
 
   endRound() {
     for (const f of [this.p, this.e]) {
-      const D = derive(f), m = mods(f);
+      const D = derive(f);
       if (f.bleed > 0) {
         f.hp -= f.bleed;
-        this.fx(f, 'bleed', f.bleed);
         this.say(`${f.name}流血不止（-${f.bleed}）`, f.isPlayer ? 'bad' : 'dim');
+        this.fx(f, 'bleed', { n: f.bleed });
         if (f.hp <= 0) return this.finish(f);
         let clot = 0;
-        for (let i = 0; i < f.bleed; i++) if (roll(20)) clot++;
+        for (let i = 0; i < f.bleed; i++) if (roll(18)) clot++;
         f.bleed -= clot;
-      }
-      if (f.traits.regen && f.hp < D.maxHP) {
-        f.hp = Math.min(D.maxHP, f.hp + f.traits.regen);
       }
       if (f.traits.undead) f.sta = D.maxSTA;
       else {
-        let r = D.regen * m.regenMult;
+        let r = D.regen;
         if (f.stance === 'guard') r *= 1.5;
         if (f.stance === 'rest') r = r * 2.5 + 5;
         f.sta = Math.min(D.maxSTA, f.sta + r);
@@ -317,24 +422,18 @@ class Combat {
     }
   }
 
-  finish(dead) {
-    dead.hp = 0;
+  finish(dead, beheaded) {
+    dead.hp = Math.min(dead.hp, 0);
+    this.fx(dead, 'dead');
     if (dead.isPlayer) {
       this.over = 'lose';
-      this.say('你跪倒在冰冷的石板上。黑暗吞沒了最後一絲火光。', 'end');
+      this.say(beheaded ? '世界翻轉了過來。你最後看見的，是自己仍站著的身體。' : '你跪倒在冰冷的石板上。黑暗吞沒了最後一絲火光。', 'end');
     } else {
       this.over = 'win';
-      this.say(`${dead.name}倒下了，再也沒有起來。你拄著${this.p.weapon.name}喘息，第 ${this.round} 回合，戰鬥結束。`, 'end');
+      this.say(beheaded ? `${dead.name}的身體又站了一會兒，才終於倒下。` : `${dead.name}倒在自己的血泊裡，再也沒有起來。`, 'end');
+      this.say(`第 ${this.round} 回合，戰鬥結束。你還活著。暫時。`, 'end');
     }
   }
-
-  fx(f, kind, n = 0) { this.events.push({ who: f.isPlayer ? 'p' : 'e', kind, n }); }
-}
-
-function weightedLoc() {
-  let r = Math.random() * LOCS.reduce((s, l) => s + l.w, 0);
-  for (const l of LOCS) { if ((r -= l.w) < 0) return l; }
-  return LOCS[1];
 }
 
 if (typeof module !== 'undefined') module.exports = { Combat, derive, makeFighter, mods, hitChance };
