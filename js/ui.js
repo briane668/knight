@@ -5,7 +5,9 @@
   const r1 = n => (Math.round(n * 10) / 10).toString();
   const KEY = 'knight.build.v1';
 
-  let build, foe = 'ghoul', combat = null, power = false, shownLog = 0, blood = [], hover = null;
+  // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
+  const OPEN_FOES = ['ghoul', 'butcher'];
+  let build, foe = 'ghoul', combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
 
   function loadBuild(saved) {
     const b = JSON.parse(JSON.stringify(DEFAULT_BUILD));
@@ -18,7 +20,7 @@
         for (const l of LOCS) if (ARMOR[l.id][s.eq[l.id]]) b.eq[l.id] = s.eq[l.id];
         if (pointsLeft(b) < 0) b.attrs = { ...DEFAULT_BUILD.attrs };
       }
-      if (s && MONSTERS[s.foe]) foe = s.foe;
+      if (s && OPEN_FOES.includes(s.foe)) foe = s.foe;
     } catch (e) { /* 沒有儲存也沒關係 */ }
     return b;
   }
@@ -83,7 +85,7 @@
       return `<tr><td>${l.name}</td><td>${it ? it.name : '無'}</td><td>${p.slash}</td><td>${p.pierce}</td><td>${p.blunt}</td></tr>`;
     }).join('');
 
-    $('foes').innerHTML = Object.entries(MONSTERS).map(([k, m]) => `
+    $('foes').innerHTML = Object.entries(MONSTERS).filter(([k]) => OPEN_FOES.includes(k)).map(([k, m]) => `
       <button class="foe" data-f="${k}" aria-pressed="${foe === k}"><span class="lv">${m.level}</span><b>${m.name}</b>
       <p>${m.desc}</p><p class="hint">${m.hint}</p></button>`).join('');
     $('go').disabled = false;
@@ -112,7 +114,7 @@
 
   function startFight() {
     combat = new Combat({ attrs: build.attrs, eq: drawEq(build.eq) }, foe);
-    power = false; shownLog = 0; blood = []; hover = null;
+    power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} };
     $('prep').hidden = true; $('fight').hidden = false;
     $('doll').innerHTML = ''; // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
     $('sub').textContent = `地牢第一層　·　${MONSTERS[foe].name}`;
@@ -199,21 +201,38 @@
   }
 
   function renderScene() {
-    $('scenesvg').innerHTML = ART.scene(drawEq(build.eq), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' });
+    $('scenesvg').innerHTML = ART.scene(drawEq(build.eq), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds);
     const p = combat.p;
     $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
     if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));
+    cracks();
+  }
+
+  // 血量不到一半的部位畫上破裂：依部位實際的形狀大小，放在部位中央
+  function cracks() {
+    for (const who of ['p', 'e']) {
+      const f = combat[who], b = document.getElementById(who === 'p' ? 'knb' : 'mob');
+      if (!b) continue;
+      Object.values(f.parts).forEach((pt, i) => {
+        const low = pt.id === 'torso' ? f.hp < derive(f).maxHP * 0.5 : pt.state === 'ok' && pt.hp < pt.max * 0.5;
+        const g = b.querySelector(`[data-part="${pt.id}"] > .sw`);
+        if (!low || !g || g.querySelector('.crk') || g.dataset.notched) return;
+        const bite = g.parentNode.dataset.bite;
+        if (pt.id === 'head' && bite) { // 頭：真的缺一塊
+          g.innerHTML = ART.notch(g.innerHTML, bite.split(',').map(Number), who + pt.id);
+          g.dataset.notched = '1';
+          return;
+        }
+        const bb = g.getBBox(), head = pt.id === 'head';
+        const s = clamp(Math.min(bb.width, bb.height) * (head ? 0.9 : 0.75), 10, head ? 30 : 34);
+        const cx = bb.x + bb.width * (head ? 0.42 : 0.5), cy = bb.y + bb.height * (head ? 0.38 : 0.45);
+        g.insertAdjacentHTML('beforeend', ART.crack({ x: cx.toFixed(1), y: cy.toFixed(1), s, seed: i + 3, head }));
+      });
+    }
   }
 
   function playEvents() {
     const pops = document.querySelector('#pops');
-    let hurt = false;
-    for (const ev of combat.events) {
-      const g = document.getElementById(ev.who === 'p' ? 'kn' : 'mo');
-      if (g && /hit|severed|broken/.test(ev.kind)) g.classList.add('shake');
-      if (ev.who === 'p' && /hit|severed|broken/.test(ev.kind)) hurt = true;
-    }
-    if (hurt) { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
     const sum = w => combat.events.filter(ev => ev.who === w).reduce((t, ev) => t + (ev.n || 0), 0);
     if (pops) [['p', 262], ['e', 540]].forEach(([w, x]) => {
       const n = sum(w);
@@ -250,13 +269,267 @@
     playEvents();
   }
 
-  function act(a) {
-    if (!combat || combat.over) return;
+  // ---------- 動畫：揮砍、衝刺、血液噴濺 ----------
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const NS = 'http://www.w3.org/2000/svg';
+  const tween = (ms, fn) => new Promise(res => {
+    const t0 = performance.now();
+    const step = t => { const k = Math.min(1, Math.max(0, (t - t0) / ms)); fn(k); k < 1 ? requestAnimationFrame(step) : res(); };
+    requestAnimationFrame(step);
+  });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const easeOut = k => 1 - (1 - k) ** 3, easeIn = k => k * k, lerp = (a, b, k) => a + (b - a) * k;
+  const bodyOf = who => document.getElementById(who === 'p' ? 'knb' : 'mob');
+
+  // 部位中心在特效層（#fx）上的座標
+  function spot(who, part) {
+    const b = bodyOf(who), fx = $('fx');
+    const el = b && (b.querySelector(`[data-part="${part}"]`) || b.querySelector('[data-part="torso"]'));
+    if (!el) return { x: who === 'p' ? 262 : 540, y: 200 };
+    const bb = el.getBBox();
+    let pt = fx.createSVGPoint(); pt.x = bb.x + bb.width / 2; pt.y = bb.y + bb.height / 2;
+    pt = pt.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM()));
+    return { x: pt.x, y: pt.y };
+  }
+
+  const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); $('fx').appendChild(e); return e; };
+  const setA = (e, attrs) => { for (const k in attrs) e.setAttribute(k, attrs[k]); };
+
+  function spray({ x, y }, dir, n, big, slash = true) {
+    // 刀光
+    if (slash) {
+    const arc = mk('path', { d: `M${x - 34 * dir} ${y - 40}Q${x + 10 * dir} ${y - 10} ${x + 30 * dir} ${y + 36}`, fill: 'none', stroke: '#fff6e0', 'stroke-linecap': 'round' });
+    tween(220, k => setA(arc, { 'stroke-width': (1 - k) * 7, opacity: 1 - k })).then(() => arc.remove());
+    }
+    // 血霧
+    const mist = mk('ellipse', { fill: '#9a1008' });
+    tween(380, k => setA(mist, { cx: x + dir * 14 * k, cy: y, rx: 6 + 26 * k, ry: 4 + 14 * k, opacity: 0.55 * (1 - k) })).then(() => mist.remove());
+    // 血滴：帶重力的拋物線，落到地面為止
+    for (let i = 0; i < n; i++) {
+      const c = mk('circle', { r: rnd(1.5, big ? 5.5 : 3.8), fill: ['#8a0e08', '#b0160c', '#5a0704'][i % 3] });
+      const vx = dir * rnd(0.6, big ? 7 : 5) + rnd(-1.5, 1.5), vy = rnd(big ? -9 : -6, -0.5), life = rnd(500, 900), floor = rnd(298, 312);
+      tween(life, k => {
+        const t = k * life / 16;
+        setA(c, { cx: x + vx * t, cy: Math.min(y + vy * t + 0.35 * t * t, floor), opacity: k < 0.7 ? 1 : (1 - k) / 0.3 });
+      }).then(() => c.remove());
+    }
+  }
+
+  function sparks({ x, y }, dir) {
+    for (let i = 0; i < 10; i++) {
+      const l = mk('line', { stroke: '#ffd890', 'stroke-width': 1.6 }), a = rnd(-1.2, 1.2) + (dir > 0 ? Math.PI : 0), v = rnd(4, 9);
+      tween(260, k => { const d = v * k * 6; setA(l, { x1: x + Math.cos(a) * d, y1: y + Math.sin(a) * d, x2: x + Math.cos(a) * (d + 6), y2: y + Math.sin(a) * (d + 6), opacity: 1 - k }); }).then(() => l.remove());
+    }
+  }
+
+  // 一次揮砍：沉身蓄力（上身後仰扭轉、武器拉到身後）→ 踏步衝刺、上身前壓、武器劈下 → 命中頓格 → 收招
+  async function swing(who, power, impact, target) {
+    const b = bodyOf(who);
+    if (!b) return impact();
+    const part = id => { const g = b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
+    const arm = part('armR'), off = part('armL'), legF = part('legR'), legB = part('legL');
+    const hipY = legF ? legF.py : -90;
+    const upper = ['torso', 'head'].map(part).filter(Boolean);
+    const rot = (a, x, y) => `rotate(${a.toFixed(2)} ${x} ${y})`;
+    // pose: x 位移、y 下沉、lean 上身前後傾、arm 武器手角度、step 前腿跨步、guard 盾手收放
+    const pose = ({ x, y, lean, arm: a, step, guard }) => {
+      b.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+      const L = rot(lean, 0, hipY);
+      upper.forEach(p => p.sw.setAttribute('transform', L));
+      if (arm) arm.sw.setAttribute('transform', `${L} ${rot(a, arm.px, arm.py)}`);
+      if (off) off.sw.setAttribute('transform', `${L} ${rot(guard, off.px, off.py)}`);
+      if (legF) legF.sw.setAttribute('transform', rot(-step, legF.px, legF.py));
+      if (legB) legB.sw.setAttribute('transform', rot(step * 0.6, legB.px, legB.py));
+    };
+    const P0 = { x: 0, y: 0, lean: 0, arm: 0, step: 0, guard: 0 };
+    // 騎士平時劍平舉胸前：蓄力時高舉過頭，劈下時砍到前下方；怪物維持原本的掄臂
+    const g = arm && b.querySelector('[data-part="armR"]').dataset.guard;
+    const up = g ? (power ? -132 : -118) : (power ? -75 : -55), down = g ? (power ? 42 : 34) : (power ? 95 : 80);
+    const P1 = { x: -16, y: 7, lean: power ? -16 : -11, arm: up, step: 4, guard: 18 };     // 蓄力
+    const P2 = { x: power ? 92 : 74, y: 2, lean: power ? 24 : 17, arm: down, step: 24, guard: -22 }; // 劈下
+    const mix = (A, B, k) => Object.fromEntries(Object.keys(A).map(n => [n, lerp(A[n], B[n], k)]));
+    // 先把劈下姿勢擺在原地量一次：刃上經過目標高度的那一點，要衝多遠才會正好砍在目標上
+    // 依目標部位決定這一刀的軌跡：先在原地試擺各種收刀角度，
+    // 挑刃身（約 85% 處）剛好落在目標高度的那個角度，再算要衝多遠
+    if (target) {
+      const fx = $('fx'), toFx = el => fx.getScreenCTM().inverse().multiply(el.getScreenCTM());
+      const tipEl = b.querySelector('[data-part="armR"] .tip'), hiltEl = b.querySelector('[data-part="armR"] .hilt');
+      const at = target();
+      if (tipEl && hiltEl && at) {
+        const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(toFx(el)); };
+        const M = toFx(b.parentNode), fwd = Math.sign(M.a);
+        const hip = (() => { const q = fx.createSVGPoint(); q.x = 0; q.y = hipY; return q.matrixTransform(M); })();
+        if (at.y > hip.y - 10) { P2.lean += 10; P2.y += 14; P2.step += 8; } // 砍腿：壓低身體
+        let best = null;
+        for (let a = -50; a <= 160; a += 5) {
+          pose({ ...P2, x: 0, arm: a });
+          const T = pt(tipEl), H = pt(hiltEl);
+          if ((T.x - H.x) * fwd < -4) continue; // 刃要朝前
+          const y85 = H.y + (T.y - H.y) * 0.85, score = Math.abs(y85 - at.y);
+          if (!best || score < best.score) best = { a, score, T, H };
+        }
+        if (best) {
+          P2.arm = best.a;
+          P1.arm = best.a - (power ? 170 : 150); // 蓄力：從反方向拉滿，揮出完整的弧
+          const { T, H } = best;
+          const t = clamp(Math.abs(T.y - H.y) < 1 ? 0.85 : (at.y - H.y) / (T.y - H.y), 0.45, 1);
+          const hitX = H.x + (T.x - H.x) * t;
+          // 最多衝到對手身前，不會穿過去
+          const other = bodyOf(who === 'p' ? 'e' : 'p');
+          const gap = other ? Math.abs(toFx(other.parentNode).e - M.e) / Math.abs(M.a) : 300;
+          P2.x = clamp((at.x - hitX) / M.a, 10, Math.max(20, gap - 70));
+        }
+      }
+      pose(P0);
+    }
+    await tween(power ? 380 : 240, k => pose(mix(P0, P1, easeOut(k))));
+    await wait(power ? 90 : 40);
+    // 刀光殘影：記下每一格刃尖與刃身的位置，畫成漫畫式的白色弧形
+    const tipEl = b.querySelector('[data-part="armR"] .tip'), hiltEl = b.querySelector('[data-part="armR"] .hilt');
+    const fx = $('fx'), trail = [];
+    const blade = mk('path', { fill: '#fff', opacity: .9 }), edge = mk('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2.4, 'stroke-linecap': 'round' });
+    const lines = [0, 1, 2].map(() => mk('path', { fill: 'none', stroke: '#fff', 'stroke-width': 1.2, opacity: .7, 'stroke-linecap': 'round' }));
+    const at = (el, k = 1) => {
+      const m = fx.getScreenCTM().inverse().multiply(el.getScreenCTM()), q = fx.createSVGPoint();
+      q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(m);
+    };
+    const drawTrail = () => {
+      if (trail.length < 2) return;
+      const outer = trail.map(t => t.T), inner = trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * 0.62, y: t.H.y + (t.T.y - t.H.y) * 0.62 }));
+      const P = pts => pts.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L');
+      blade.setAttribute('d', `M${P(outer)} L${P(inner.reverse())}Z`);
+      edge.setAttribute('d', `M${P(outer)}`);
+      lines.forEach((l, i) => { const f = 0.7 + i * 0.1; l.setAttribute('d', 'M' + P(trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * f + (i - 1) * 3, y: t.H.y + (t.T.y - t.H.y) * f })))); });
+    };
+    await tween(power ? 110 : 95, k => {
+      pose(mix(P1, P2, k ** 3));
+      if (tipEl && hiltEl) { trail.push({ T: at(tipEl), H: at(hiltEl) }); if (trail.length > 14) trail.shift(); drawTrail(); }
+    });
+    impact();
+    tween(power ? 300 : 220, k => { [blade, edge, ...lines].forEach(e => e.setAttribute('opacity', (1 - k) * (e === blade ? .9 : .8))); })
+      .then(() => [blade, edge, ...lines].forEach(e => e.remove()));
+    const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
+    await wait(power ? 150 : 90); // 頓格
+    if (bodyOf(who) === b) await tween(320, k => pose(mix(P2, P0, easeOut(k))));
+  }
+
+  // 在被砍中的部位留下傷口：換算成部位自己的座標，之後重畫也會留著
+  function addWound(who, part, at, power) {
+    const b = bodyOf(who), g = b && b.querySelector(`[data-part="${part}"] > .sw`);
+    if (!g || combat[who].parts[part]?.state === 'severed') return;
+    const fx = $('fx');
+    let q = fx.createSVGPoint(); q.x = at.x + rnd(-6, 6); q.y = at.y + rnd(-8, 8);
+    q = q.matrixTransform(g.getScreenCTM().inverse().multiply(fx.getScreenCTM()));
+    const w = { x: Math.round(q.x), y: Math.round(q.y), r: Math.round(rnd(-50, -15)), s: Math.round(rnd(6, 9) * (power ? 1.4 : 1)), d: Math.round(rnd(8, 22)) };
+    const list = (wounds[who][part] ||= []);
+    list.push(w); if (list.length > 6) list.shift();
+    g.insertAdjacentHTML('beforeend', ART.wound(w));
+  }
+
+  // 受擊反應：被砍的部位往後甩、頭歪、上身後仰、整個人被推後，再像彈簧一樣晃回原位
+  const reacting = { p: 0, e: 0 };
+  async function react(who, part, power, blocked, agony) {
+    const b = bodyOf(who);
+    if (!b) return;
+    const id = ++reacting[who];
+    const get = n => { const g = b.querySelector(`[data-part="${n}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
+    const P = Object.fromEntries(['torso', 'head', 'armL', 'armR', 'legL', 'legR'].map(n => [n, get(n)]));
+    const hipY = P.legR ? P.legR.py : -90;
+    const f = (blocked ? 0.35 : 1) * (power ? 1.5 : 1);
+    // 各部位的最大位移（角度，負值 = 往後仰／往後甩）
+    const K = { push: -14, dip: 0, lean: -5, head: 0, armL: 0, armR: 0, legL: 0, legR: 0 };
+    if (part === 'head') { K.head = -32; K.lean = -9; K.push = -10; }
+    else if (part === 'torso') { K.lean = -14; K.head = 12; K.armL = -18; K.armR = -18; K.push = -20; }
+    else if (part === 'armL' || part === 'armR') { K[part] = -48; K.lean = -6; K.head = 8; }
+    else if (part === 'legL' || part === 'legR') { K[part] = 26; K.dip = 12; K.lean = 9; K.head = -10; K.push = -8; }
+    if (agony) { // 斷肢：仰頭慘叫、全身抽搐、剩下的手腳亂甩，久久停不下來
+      Object.assign(K, { push: -30, dip: 10, lean: -22, head: -40, armL: -45, armR: 50, legL: 18, legR: -14 });
+      K[part] = 0;
+    }
+    const rot = (a, p) => p ? `rotate(${a.toFixed(2)} ${p.px} ${p.py})` : '';
+    const L = a => `rotate(${a.toFixed(2)} 0 ${hipY})`;
+    const dur = agony ? 1900 : 850;
+    await tween(dur, k => {
+      if (reacting[who] !== id || bodyOf(who) !== b) return;
+      const t = k * dur / 1000;
+      const s = agony
+        ? f * Math.exp(-1.6 * t) * (Math.cos(9 * t) + 0.25 * Math.sin(47 * t)) * (k < 0.03 ? k / 0.03 : 1)
+        : f * Math.exp(-5 * t) * Math.cos(15 * t) * (k < 0.06 ? k / 0.06 : 1);
+      b.setAttribute('transform', `translate(${(K.push * s).toFixed(1)} ${(K.dip * Math.max(0, s)).toFixed(1)})`);
+      const lean = L(K.lean * s);
+      if (P.torso) P.torso.sw.setAttribute('transform', lean);
+      if (P.head) P.head.sw.setAttribute('transform', `${lean} ${rot(K.head * s, P.head)}`);
+      for (const n of ['armL', 'armR']) if (P[n]) P[n].sw.setAttribute('transform', `${lean} ${rot(K[n] * s, P[n])}`);
+      for (const n of ['legL', 'legR']) if (P[n]) P[n].sw.setAttribute('transform', rot(K[n] * s, P[n]));
+    });
+  }
+
+  function scream(who) {
+    const fx = $('fx'), at = spot(who, 'head');
+    const t = mk('text', { x: at.x, y: at.y - 30, 'text-anchor': 'middle', fill: '#e8d8c0', stroke: '#000', 'stroke-width': 4, 'paint-order': 'stroke', 'font-size': 30, 'font-weight': 900, 'font-family': '"Noto Serif TC",serif' });
+    t.textContent = who === 'p' ? '呃啊——！' : pick(['嘰啊啊啊——！', '嘶——！！', '咯啊啊——！']);
+    tween(1300, k => setA(t, { opacity: k < 0.7 ? 1 : (1 - k) / 0.3, transform: `translate(${(Math.sin(k * 60) * 3 * (1 - k)).toFixed(1)} ${(-k * 26).toFixed(1)})` })).then(() => t.remove());
+  }
+
+  function hurt(who) {
+    const g = document.getElementById(who === 'p' ? 'kn' : 'mo');
+    // 受擊動作改由 react() 處理
+    if (who === 'p') { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  }
+
+  let pending = [];
+  async function playRound(evs) {
+    pending = [];
+    // 依 swing 事件把本回合切成一次次出手
+    const segs = [];
+    for (const ev of evs) {
+      if (ev.kind === 'swing') segs.push({ ev, rest: [] });
+      else if (segs.length) segs[segs.length - 1].rest.push(ev);
+    }
+    for (const { ev, rest } of segs) {
+      const def = ev.who === 'p' ? 'e' : 'p', dir = def === 'e' ? 1 : -1;
+      const hits = rest.filter(x => x.who === def && /hit|severed|broken/.test(x.kind));
+      const blocked = rest.some(x => x.who === def && x.kind === 'block');
+      const part = (hits.find(x => x.part) || ev).part || 'torso';
+      await swing(ev.who, ev.power, () => {
+        if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
+        const at = spot(def, part);
+        if (hits.length) {
+          const sev = hits.some(x => x.kind === 'severed');
+          spray(at, dir, sev ? 34 : ev.power ? 22 : 14, sev);
+          if (sev) {
+            // 斷口一陣一陣地噴血，配上慘叫
+            [220, 520, 860, 1250].forEach((ms, i) => setTimeout(() => spray(spot(def, part), dir, 18 - i * 3, i < 2, false), ms));
+            scream(def);
+          }
+          hurt(def);
+          if (!sev) addWound(def, part, at, ev.power);
+          const r = react(def, part, ev.power, false, sev);
+          if (sev) pending.push(r);
+          cracks();
+        } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); }
+      }, () => spot(def, part));
+      await wait(120);
+      await Promise.all(pending); pending = []; // 等慘叫抽搐演完，才換下一個出手
+    }
+  }
+
+  let busy = false;
+  async function act(a) {
+    if (!combat || combat.over || busy) return;
     combat.doRound(a);
+    const evs = combat.events;
+    if (!still.matches && document.getElementById('knb')) {
+      busy = true;
+      combat.events = [];
+      try { await playRound(evs); } finally { busy = false; }
+      combat.events = evs;
+    }
     renderFight();
   }
   function strike(part) {
-    if (!combat || combat.over || combat.e.parts[part].state === 'severed') return;
+    if (!combat || combat.over || busy || combat.e.parts[part].state === 'severed') return;
     act({ type: power ? 'power' : 'attack', part });
   }
 

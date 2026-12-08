@@ -73,9 +73,9 @@ function derive(f, wp = f.weapon) {
     weight, carry, load, tier, deficit,
     maxHP: 20 + a.con * 5 + (big ? 40 : 0),
     maxSTA: 30 + a.con * 2 + a.wil * 3,
-    regen: (2 + a.wil * 0.4 + a.con * 0.2) / tier.sta,
-    acc: 50 + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
-    eva: a.agi * 2.2 * tier.eva * (big ? 0.5 : 1),
+    regen: (3 + a.con * 0.5 + a.wil * 0.3) / tier.sta,
+    acc: 58 + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
+    eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1),
     init: a.agi + a.skl * 0.5 - wp.weight * 1.5 + tier.init,
     dmg: wp.base + wp.weight * a.str * 0.25,
     atkCost: (5 + wp.weight * 3) * tier.sta * (1 + deficit * 0.1),
@@ -130,6 +130,7 @@ function hitChance(a, d, kind, partId, atk, aimed = true) {
   const exhausted = !a.traits.undead && a.sta < attackCost(a, kind, atk);
   let h = A.acc + ma.acc + KIND[kind].acc - (D.eva * md.evaMult + md.evaFlat);
   if (aimed && partId) h += partDef(partId).aim;
+  if (d.traits.big) h += 15; // 巨大的目標很難砍不到
   if (md.downed) h += 15;
   if (ma.downed && atk && !atk.part.includes('head')) h -= 15;
   if (d.hooked) h += 25;
@@ -292,6 +293,7 @@ class Combat {
   }
 
   attack(a, d, kind, partId, atk, aimed) {
+    this.fx(a, 'swing', { part: partId, power: kind === 'power' });
     const ma = mods(a), wp = weaponFor(a, atk);
     const A = derive(a, wp), D = derive(d);
     const cost = attackCost(a, kind, atk);
