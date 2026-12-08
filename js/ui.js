@@ -216,7 +216,13 @@
       Object.values(f.parts).forEach((pt, i) => {
         const low = pt.id === 'torso' ? f.hp < derive(f).maxHP * 0.5 : pt.state === 'ok' && pt.hp < pt.max * 0.5;
         const g = b.querySelector(`[data-part="${pt.id}"] > .sw`);
-        if (!low || !g || g.querySelector('.crk')) return;
+        if (!low || !g || g.querySelector('.crk') || g.dataset.notched) return;
+        const bite = g.parentNode.dataset.bite;
+        if (pt.id === 'head' && bite) { // 頭：真的缺一塊
+          g.innerHTML = ART.notch(g.innerHTML, bite.split(',').map(Number), who + pt.id);
+          g.dataset.notched = '1';
+          return;
+        }
         const bb = g.getBBox(), head = pt.id === 'head';
         const s = clamp(Math.min(bb.width, bb.height) * (head ? 0.9 : 0.75), 10, head ? 30 : 34);
         const cx = bb.x + bb.width * (head ? 0.42 : 0.5), cy = bb.y + bb.height * (head ? 0.38 : 0.45);

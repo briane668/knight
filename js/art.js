@@ -46,6 +46,7 @@ const ART = (() => {
     <pattern id="stones" width="64" height="36" patternUnits="userSpaceOnUse"><rect width="64" height="36" fill="#211d17"/><rect x="2" y="2" width="28" height="14" rx="2" fill="#2a251e"/><rect x="34" y="2" width="28" height="14" rx="2" fill="#27221b"/><rect x="-14" y="20" width="28" height="14" rx="2" fill="#26211a"/><rect x="18" y="20" width="28" height="14" rx="2" fill="#2c261f"/><rect x="50" y="20" width="28" height="14" rx="2" fill="#26211a"/><path d="M4 3h24M36 3h24M20 21h24" stroke="#3a332a" stroke-width="1"/><path d="M8 9l5 3M44 27l-4 4" stroke="#15120e" stroke-width="1"/></pattern>
     <pattern id="etch" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#4a4436"/><path d="M0 3q1.5-2.5 3 0t3 0" stroke="#d9b866" stroke-width=".9" fill="none"/><circle cx="1.5" cy="1" r=".6" fill="#e8cf8a"/></pattern>
     <pattern id="etchD" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#141414"/><path d="M0 3q1.5-2.5 3 0t3 0" stroke="#6a2a1e" stroke-width=".9" fill="none"/></pattern>
+    <filter id="toWhite" x="-50%" y="-50%" width="200%" height="200%"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
     <filter id="glowF" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
   </defs>`;
 
@@ -202,7 +203,7 @@ const ART = (() => {
         legL: { pivot: [-13, -90], droop: 0, lay: [-46, 90], svg: leg([-13, -86], [-16, -48], [-17, -10], -2, -1) },
         torso: { svg: torso },
         legR: { pivot: [10, -90], droop: 0, lay: [40, -90], svg: leg([10, -86], [15, -48], [17, -10], 34, 1) },
-        head: { pivot: [0, -172], droop: 0, lay: [70, 100], svg: head },
+        head: { pivot: [0, -172], bite: [0, -214, 19], droop: 0, lay: [70, 100], svg: head },
         armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], svg: `${armSeg([[-24, -154], [-24, -126], [-2, -114]], 13)}${plate('arms') ? couter(-24, -126, 1) : ''}${gaunt(0, -112, -70)}${pauldron(-24, -158, -1)}${shield(eq.shield)}` },
         armR: { pivot: [20, -158], droop: 60, lay: [60, 160], guard: 1, svg: `<g transform="translate(46 -128) rotate(62)">${wpn(weaponKey)}</g>${armSeg([[20, -156], [28, -132], [44, -128]], 12)}${plate('arms') ? couter(28, -132, -1) : ''}${gaunt(46, -128, 240)}${pauldron(20, -160, 1)}` },
       },
@@ -225,7 +226,7 @@ const ART = (() => {
           <path d="M-22-82q12 8 28 2" stroke="#2c1a14" stroke-width="2" fill="none"/><path d="M-10-100q-6 10 2 20" stroke="#5a2a20" stroke-width="1.6" fill="none"/>
           <path d="M-28-70Q-38-124 6-146Q44-154 56-120Q44-92 20-80Q0-64-28-70Z" fill="url(#shadeV)"/>` },
         legR: { pivot: [6, -72], droop: 0, lay: [50, -90], svg: `${seg([[4, -74], [20, -40], [24, -6]], 11, 'url(#ghoulL)')}<circle cx="20" cy="-40" r="6" fill="#8d9083" stroke="${INK}" stroke-width="1.4"/>${claw(26, -4, [[-6, 4], [4, 5], [12, 3]])}` },
-        head: { pivot: [46, -124], droop: 0, lay: [110, 70], svg: `${shp('M40-122Q42-142 62-140Q84-136 88-116Q84-98 64-98Q46-100 40-122Z', 'url(#ghoulG)')}
+        head: { pivot: [46, -124], bite: [54, -139, 27], droop: 0, lay: [110, 70], svg: `${shp('M40-122Q42-142 62-140Q84-136 88-116Q84-98 64-98Q46-100 40-122Z', 'url(#ghoulG)')}
           ${shp('M58-112Q74-106 90-114L88-100Q72-94 58-104Z', '#170a07')}
           ${[62, 67, 72, 77, 82, 86].map((x, i) => `<path d="M${x}-${111 - i * .3}l1.2 ${4 + (i % 2) * 2}l1.2-${4 + (i % 2) * 2}Z" fill="#e6dfc8"/>`).join('')}${[66, 72, 79].map(x => `<path d="M${x}-99l1-4l1 4Z" fill="#cfc7ae"/>`).join('')}
           <ellipse cx="70" cy="-125" rx="6" ry="4.5" fill="#0d0907"/>${eye(71, -125, 'eyeG', 5)}<path d="M62-131q8-4 16 0" stroke="${INK}" stroke-width="2" fill="none"/>
@@ -244,7 +245,7 @@ const ART = (() => {
           ${[0, 1, 2, 3].map(i => `<path d="M-${15 - i}${-150 + i * 12}q${15 - i} ${7} ${30 - i * 2} 0" stroke="${INK}" stroke-width="5" fill="none"/><path d="M-${15 - i}${-150 + i * 12}q${15 - i} ${7} ${30 - i * 2} 0" stroke="url(#boneG)" stroke-width="3" fill="none"/>`).join('')}
           ${shade('M-23-164Q0-172 23-164L19-102Q0-96-19-102Z')}<path d="M-23-166Q0-174 23-166" stroke="url(#boneG)" stroke-width="5"/>` },
         legR: { pivot: [6, -92], droop: 0, lay: [44, -90], svg: `${bone([6, -92], [13, -50], 5.5)}${bone([13, -50], [20, -8], 5)}${shp('M14-8h18l2 7h-22Z', '#cfc6b2')}` },
-        head: { pivot: [0, -166], droop: 0, lay: [90, 30], svg: `${shp('M-15-180Q-16-200 2-200Q18-200 18-182Q18-172 12-170H-8Q-15-172-15-180Z', 'url(#boneG)')}
+        head: { pivot: [0, -166], bite: [0, -201, 15], droop: 0, lay: [90, 30], svg: `${shp('M-15-180Q-16-200 2-200Q18-200 18-182Q18-172 12-170H-8Q-15-172-15-180Z', 'url(#boneG)')}
           ${shp('M-2-172h15v8q-8 3-15 0Z', '#c4bba6')}<path d="M1-171v6M5-171v7M9-171v6" stroke="#4a4436" stroke-width="1"/>
           <ellipse cx="7" cy="-184" rx="5" ry="5.5" fill="#080706"/><ellipse cx="-5" cy="-184" rx="3.8" ry="5" fill="#080706"/>${eye(7, -184, 'eyeC', 4.5)}
           <path d="M14-176l2 3h-3Z" fill="#080706"/><path d="M-6-198l6 8l-3 6M10-198l-2 6" stroke="#5a5446" stroke-width="1.2" fill="none"/>
@@ -271,7 +272,7 @@ const ART = (() => {
           <path d="M-60-208Q-86-124-50-90L54-90Q90-130 62-212Q0-242-60-208Z" fill="url(#shade)"/>
           ${shp('M-50-96L54-96L50-86L-46-86Z', '#2a1d14')}${shp('M-4-97h10v12h-10Z', '#6b5a3e')}` },
         legR: { pivot: [18, -100], droop: 0, lay: [70, -90], svg: `${seg([[18, -100], [24, -50], [28, -16]], 30, 'url(#fleshL)')}${shp('M8-18h42l4 18h-48Z', '#2e2014')}<path d="M10-10h42" stroke="#4a3a2c" stroke-width="1.5"/><path d="M14-64q10 4 22 0" stroke="#6e5142" stroke-width="2" fill="none"/>` },
-        head: { pivot: [4, -226], droop: 0, lay: [130, 40], svg: `${shp('M-26-222Q-30-270 4-276Q36-272 34-222Q4-212-26-222Z', '#8a7656')}
+        head: { pivot: [4, -226], bite: [0, -274, 30], droop: 0, lay: [130, 40], svg: `${shp('M-26-222Q-30-270 4-276Q36-272 34-222Q4-212-26-222Z', '#8a7656')}
           <path d="M-26-222Q-30-270 4-276Q36-272 34-222" fill="url(#shade)"/>
           <path d="M-24-226Q4-214 32-226L30-240Q4-228-22-242Z" fill="#5a1410" opacity=".85"/>
           <path d="M-28-224h64" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M-28-224h64" stroke="#4a3a24" stroke-width="4.5" stroke-linecap="round"/>
@@ -296,7 +297,7 @@ const ART = (() => {
     for (const id of def.order) {
       const p = def.parts[id], st = states[id] || 'ok';
       const [px, py] = p.pivot || [0, -130];
-      const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
+      const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''}${p.bite ? ` data-bite="${p.bite}"` : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
       if (st === 'severed') {
         const [dx, rot] = p.lay;
         floor += `<ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/><ellipse cx="${px + dx - 6}" cy="-4" rx="14" ry="3" fill="#7a120c" opacity=".7"/>
@@ -365,5 +366,28 @@ const ART = (() => {
       <path d="M${s * .05} ${s * .2}q-1 ${s * .3} .5 ${s * .55}M${-s * .18} ${s * .16}q1 ${s * .2} 0 ${s * .36}" stroke="#7d0f0a" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;
   }
 
-  return { scene, doll, wound, crack };
+  // 頭被敲掉一塊：用遮罩把頭的輪廓真的挖掉一個缺口，
+  // 缺口外緣透出背景，往內是露出的碎骨邊與血肉，只畫在原本的頭形之內
+  function notch(inner, [bx, by, s], uid) {
+    let r = 11;
+    const R = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    // 鋸齒狀的缺口：尖角交錯，像被敲碎的頭殼
+    const poly = (cx, cy, k, jag = 1) => Array.from({ length: 16 }, (_, i) => {
+      const a = i / 16 * Math.PI * 2, rr = s * k * (1 - jag * 0.2 + (i % 2 ? -0.2 : 0.12) * jag + R() * 0.22 * jag);
+      return `${(cx + Math.cos(a) * rr).toFixed(1)} ${(cy + Math.sin(a) * rr * 0.8).toFixed(1)}`;
+    }).join(' L');
+    const P = poly(bx, by, 1);
+    const all = 'maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="4000" height="4000"';
+    const edge = (w, c) => `<path d="M${P}Z" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="miter"/>`;
+    // 缺口：頭的輪廓真的少了一塊（透出背景）；缺口邊緣只畫在剩下的頭上：一圈翻開的肉、一道碎骨邊
+    return `<mask id="bite-${uid}" ${all}><rect x="-2000" y="-2000" width="4000" height="4000" fill="#fff"/><path d="M${P}Z" fill="#000"/></mask>
+      <clipPath id="in-${uid}"><path d="${(inner.match(/<path d="([^"]+)"/) || [, ''])[1]}"/></clipPath>
+      <g mask="url(#bite-${uid})">${inner}
+        <g clip-path="url(#in-${uid})" pointer-events="none">${edge(14, '#3a0503')}${edge(9, '#8e170c')}${edge(5, '#c4442c')}${edge(3, '#efe6d0')}${edge(1.2, INK)}
+          <path d="M${bx - s * .3} ${by + s * .55}q-1 ${s * .5} .5 ${s * .9}M${bx + s * .25} ${by + s * .6}q1 ${s * .35} 0 ${s * .6}M${bx - s * .05} ${by + s * .7}q0 ${s * .3} .5 ${s * .5}" stroke="#7d0f0a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        </g>
+      </g>`;
+  }
+
+  return { scene, doll, wound, crack, notch };
 })();
