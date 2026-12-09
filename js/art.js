@@ -102,7 +102,26 @@ const ART = (() => {
   // pivot 關節點；droop 打碎後下垂角度；lay 斷肢落地的位置與角度 [dx, rot]
 
   // 16 世紀全身板甲：閉合式頭盔、層疊肩甲、蝕刻飾帶、腿裙甲、翼形膝甲
+  // 像素版騎士（玩家）。墮落騎士（dark）仍用向量版
+  function knightPx(eq, weaponKey) {
+    const w = `<g transform="translate(46 -128) rotate(62)">${PIX.weapon(weaponKey)}${TIP[weaponKey] ? marks(0, 0, TIP[weaponKey][0], -TIP[weaponKey][1]) : ''}</g>`;
+    const P = (id, extra = '') => ({ svg: extra + PIX.knightPart(eq, id), px: d => extra + PIX.knightPart(eq, id, d) });
+    return {
+      pixel: true,
+      order: ['legL', 'legR', 'torso', 'head', 'armR', 'armL'],
+      parts: {
+        legL: { pivot: [-13, -90], droop: 0, lay: [-46, 90], ...P('legL') },
+        legR: { pivot: [10, -90], droop: 0, lay: [40, -90], ...P('legR') },
+        torso: P('torso'),
+        head: { pivot: [0, -172], droop: 0, lay: [70, 100], ...P('head') },
+        armR: { pivot: [20, -158], droop: 60, lay: [60, 160], guard: 1, ...P('armR', w) },
+        armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], ...P('armL') },
+      },
+    };
+  }
+
   function knight(eq, weaponKey, dark) {
+    if (!dark) return knightPx(eq, weaponKey);
     const f = id => fillOf(eq[id], dark);
     const plate = id => matOf(eq[id]) === 'plate';
     const P = dark ? 'url(#plateD)' : 'url(#plate)';
@@ -249,33 +268,23 @@ const ART = (() => {
       },
     }),
     fallen: () => knight({ head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail', shield: 'none' }, 'greatsword', true),
-    butcher: () => ({
-      order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
-      parts: {
-        legL: { pivot: [-26, -100], droop: 0, lay: [-60, 90], svg: `${seg([[-26, -100], [-30, -50], [-28, -16]], 30, '#5e4a3e', '#fff', .08)}${shp('M-48-18h40l4 18h-48Z', '#24190f')}<path d="M-46-10h40" stroke="#3a2a1c" stroke-width="1.5"/>` },
-        armL: { pivot: [-42, -200], droop: 20, lay: [-110, 70], svg: `${seg([[-42, -200], [-70, -150], [-64, -106]], 26, 'url(#fleshL)')}<path d="M-66-150q6 8 0 16" stroke="#6e5142" stroke-width="2" fill="none"/>
-          ${shp('M-72-110h16v10h-16Z', '#2a1d14')}<path d="M-64-100v18" stroke="#3a3a3a" stroke-width="3.5"/><path d="M-64-82q-18 6-13 24q7 15 21 3" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-64-82q-18 6-13 24q7 15 21 3" stroke="url(#steelG)" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M-56-55l-3-5" stroke="#6d120e" stroke-width="3"/>` },
-        torso: { svg: `${shp('M-60-208Q-86-124-50-90L54-90Q90-130 62-212Q0-242-60-208Z', 'url(#fleshG)')}
-          <path d="M-36-196Q-6-184 24-200M-46-174q30 14 72 0" stroke="#6e5142" stroke-width="3" fill="none"/><path d="M-8-200q4 20 0 36" stroke="#6e5142" stroke-width="2" fill="none"/>
-          ${shp('M-44-152L50-152L56-56L-50-56Z', 'url(#apron)')}<path d="M-44-152L-58-208M50-152L60-210" stroke="${INK}" stroke-width="6"/><path d="M-44-152L-58-208M50-152L60-210" stroke="#3a2a1e" stroke-width="3.5"/>
-          <path d="M-46-62q50 8 100 0" stroke="#4a0a07" stroke-width="5" fill="none" opacity=".8"/>
-          <ellipse cx="6" cy="-112" rx="22" ry="14" fill="#5a0f0c" opacity=".85"/><ellipse cx="-24" cy="-84" rx="10" ry="16" fill="#5a0f0c" opacity=".75"/><ellipse cx="30" cy="-136" rx="8" ry="6" fill="#6d120e" opacity=".8"/>
-          ${[-10, 6, 26].map(x => `<path d="M${x}-98q2 14 0 26" stroke="#4a0a07" stroke-width="2.6" stroke-linecap="round"/>`).join('')}
-          ${shp('M-22-150h26v14h-26Z', '#1e1610')}<path d="M-20-148h22M-20-142h22M-20-138h22" stroke="#4a3a2a" stroke-width=".8"/>
-          <path d="M-14-180v14M-20-174h12M-2-178v14M-8-172h12M10-180v14M4-174h12" stroke="#2b1c16" stroke-width="1.6"/>
-          <path d="M-60-208Q-86-124-50-90L54-90Q90-130 62-212Q0-242-60-208Z" fill="url(#shade)"/>
-          ${shp('M-50-96L54-96L50-86L-46-86Z', '#2a1d14')}${shp('M-4-97h10v12h-10Z', '#6b5a3e')}` },
-        legR: { pivot: [18, -100], droop: 0, lay: [70, -90], svg: `${seg([[18, -100], [24, -50], [28, -16]], 30, 'url(#fleshL)')}${shp('M8-18h42l4 18h-48Z', '#2e2014')}<path d="M10-10h42" stroke="#4a3a2c" stroke-width="1.5"/><path d="M14-64q10 4 22 0" stroke="#6e5142" stroke-width="2" fill="none"/>` },
-        head: { pivot: [4, -226], bite: [0, -274, 30], droop: 0, lay: [130, 40], svg: `${shp('M-26-222Q-30-270 4-276Q36-272 34-222Q4-212-26-222Z', '#8a7656')}
-          <path d="M-26-222Q-30-270 4-276Q36-272 34-222" fill="url(#shade)"/>
-          <path d="M-24-226Q4-214 32-226L30-240Q4-228-22-242Z" fill="#5a1410" opacity=".85"/>
-          <path d="M-28-224h64" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M-28-224h64" stroke="#4a3a24" stroke-width="4.5" stroke-linecap="round"/>
-          <ellipse cx="14" cy="-250" rx="6" ry="7" fill="#0a0605" stroke="#3a2c1c"/><ellipse cx="-6" cy="-252" rx="5" ry="6" fill="#0a0605" stroke="#3a2c1c"/>${eye(14, -250, 'eyeR', 5)}${eye(-6, -252, 'eyeR', 4)}
-          <path d="M-16-266l8 4M20-268l-6 6M-20-240l42-2M-6-276v10M-10-272h8" stroke="#3e3020" stroke-width="1.5" fill="none"/>
-          ${[-14, -6, 2, 10, 18, 26].map(x => `<path d="M${x}-241v5" stroke="#2a1d10" stroke-width="1.4"/>`).join('')}` },
-        armR: { pivot: [54, -204], droop: 140, lay: [110, 150], svg: `<g transform="translate(104 -254) rotate(-12)">${wpn('cleaver')}</g>${seg([[54, -204], [84, -212], [102, -246]], 26, 'url(#fleshL)')}<path d="M80-218q8 2 12 8" stroke="#6e5142" stroke-width="2" fill="none"/><circle cx="54" cy="-204" r="17" fill="url(#fleshG)" stroke="${INK}" stroke-width="2"/>` },
-      },
-    }),
+    // 像素版屠宰者
+    butcher: () => {
+      const cl = `<g transform="translate(104 -254) rotate(-12)">${PIX.weapon('cleaver')}${marks(0, 0, TIP.cleaver[0], -TIP.cleaver[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: PIX.part('butcher', id) + extra, px: d => PIX.part('butcher', id, d) + extra });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-26, -100], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [-42, -200], droop: 20, lay: [-110, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [18, -100], droop: 0, lay: [70, -90], ...P('legR') },
+          head: { pivot: [4, -226], droop: 0, lay: [130, 40], ...P('head') },
+          armR: { pivot: [54, -204], droop: 140, lay: [110, 150], svg: cl + PIX.part('butcher', 'armR'), px: d => cl + PIX.part('butcher', 'armR', d) },
+        },
+      };
+    },
   };
 
   // 把角色依部位狀態畫出來。states[id] = 'ok' | 'broken' | 'severed'
@@ -406,6 +415,7 @@ const ART = (() => {
   const isPixel = m => !!(MON[m] && MON[m]().pixel);
   // 像素部位換成破損版本（含原本的武器定位點）
   const partSvg = (m, id, damaged) => MON[m]().parts[id].px(damaged);
+  const knightPartSvg = (eq, id, damaged) => knightDef(eq).parts[id].px(damaged);
 
-  return { scene, doll, wound, crack, notch, isPixel, partSvg };
+  return { scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
 })();

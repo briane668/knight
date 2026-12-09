@@ -217,8 +217,8 @@
         const low = pt.id === 'torso' ? f.hp < derive(f).maxHP * 0.5 : pt.state === 'ok' && pt.hp < pt.max * 0.5;
         const g = b.querySelector(`[data-part="${pt.id}"] > .sw`);
         if (!low || !g || g.querySelector('.crk') || g.dataset.notched) return;
-        if (who === 'e' && ART.isPixel(combat.monsterId)) { // 像素怪物：重畫成有破口的像素圖
-          g.innerHTML = ART.partSvg(combat.monsterId, pt.id, true) + (wounds.e[pt.id] || []).map(ART.wound).join('');
+        if (who === 'p' || ART.isPixel(combat.monsterId)) { // 像素角色：重畫成有破口的像素圖
+          g.innerHTML = (who === 'p' ? ART.knightPartSvg(drawEq(build.eq), pt.id, true) : ART.partSvg(combat.monsterId, pt.id, true)) + (wounds[who][pt.id] || []).map(ART.wound).join('');
           g.dataset.notched = '1';
           return;
         }
@@ -427,7 +427,7 @@
     let q = fx.createSVGPoint(); q.x = at.x + rnd(-6, 6); q.y = at.y + rnd(-8, 8);
     q = q.matrixTransform(g.getScreenCTM().inverse().multiply(fx.getScreenCTM()));
     const w = { x: Math.round(q.x), y: Math.round(q.y), r: Math.round(rnd(-50, -15)), s: Math.round(rnd(6, 9) * (power ? 1.4 : 1)), d: Math.round(rnd(8, 22)) };
-    if (who === 'e' && ART.isPixel(combat.monsterId)) w.px = PIX.PX;
+    if (who === 'p' || ART.isPixel(combat.monsterId)) w.px = PIX.PX;
     const list = (wounds[who][part] ||= []);
     list.push(w); if (list.length > 6) list.shift();
     g.insertAdjacentHTML('beforeend', ART.wound(w));

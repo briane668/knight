@@ -53,7 +53,9 @@ const PIX = (() => {
         let b = nx * L[0] + ny * L[1] + nz * L[2];
         b = 0.04 + 0.96 * Math.pow(Math.max(0, b), 1.35);
         b = Math.max(0, Math.min(0.999, b + BAYER[(j % 4) * 4 + (i % 4)] / ramp.length * 1.1 + (ly_.bias || 0)));
-        col[j * W + i] = ramp[Math.floor(b * ramp.length)];
+        let idx = Math.floor(b * ramp.length);
+        if (ly_.pattern) idx = Math.max(0, Math.min(ramp.length - 1, idx + ly_.pattern(i, j)));
+        col[j * W + i] = ramp[idx];
         id[j * W + i] = k;
       }
     });
@@ -194,8 +196,176 @@ const PIX = (() => {
     legL: (() => { const pts = [[-12, -70], [-26, -34], [-14, -8]]; return { hurt: [-20, -50, 8], box: boxOf([...pts, [-26, 2], [-2, 2]], 12), layers: limb(pts, 9, 5.5, SKIN_D), detail: claws(-14, -6, [[-9, 5], [0, 6], [9, 5]]) }; })(),
   };
 
-  const SPRITES = { ghoul: GHOUL };
+  // ---------- 材質 ----------
+  const STEEL = ['#0b0c0e', '#1c2024', '#30363c', '#4b545c', '#6d7882', '#97a2ab', '#c3cbd1', '#eef2f4'];
+  const MAILR = ['#0b0c0e', '#1a1d20', '#2b3034', '#41484e', '#5e676e', '#838c93'];
+  const LEATHER = ['#100906', '#22150c', '#382314', '#52351e', '#6e4a2a', '#8e6339', '#b0834e'];
+  const CLOTH = ['#0c0a08', '#1a1511', '#2a221b', '#3b3027', '#4e4135', '#655546'];
+  const QUILT = ['#120e09', '#262014', '#3a3020', '#50432d', '#685838', '#827048'];
+  const HSKIN = ['#170c08', '#341e15', '#553424', '#784d34', '#9a6a4a', '#bc8b66', '#d9ad88'];
+  const RED = ['#120303', '#2a0705', '#460c09', '#68130e', '#8c1b14', '#b02a1d', '#cc4430'];
+  const GOLD = ['#2a1a06', '#5a3e12', '#8a6420', '#b88a34', '#e0b858', '#f6dc90'];
+  const WOOD = ['#100905', '#22150a', '#382312', '#50341b', '#6a4826', '#865e33'];
+  const FLESH = ['#140806', '#2c140e', '#4a261b', '#6a3c2b', '#8c5741', '#ae775a', '#cc9a7a', '#e6bea0'];
+  const BURLAP = ['#110b06', '#271b0f', '#3f2e1a', '#584227', '#735936', '#8f7248'];
+  const APRON = ['#0c0705', '#1a100b', '#2a1a12', '#3a261a', '#4c3324'];
+  const mailPat = (i, j) => ((i + (j % 2)) % 2 ? -1 : 0) + (j % 3 === 0 ? -1 : 0);
+  const quiltPat = (i, j) => ((i + j) % 5 === 0 || (i - j + 100) % 5 === 0 ? -2 : 0);
+  const MAT = { none: CLOTH, cap: LEATHER, leath: LEATHER, gambeson: QUILT, coif: MAILR, mail: MAILR, helm: STEEL, plate: STEEL };
+  const PAT = { coif: mailPat, mail: mailPat, gambeson: quiltPat };
+  const mat = (k, extra = {}) => ({ ramp: MAT[k || 'none'], pattern: PAT[k], ...extra });
+
+  // ---------- 騎士（玩家）----------
+  // 幾何跟向量版相同：面向右方、腳底 y=0
+  function knightSpec(eq, id) {
+    const T = eq.torso, A = eq.arms, G = eq.legs, Hd = eq.head || 'none';
+    const plateA = A === 'plate', plateG = G === 'plate';
+    if (id === 'head') {
+      const L = [];
+      if (Hd === 'helm') {
+        L.push({ shape: ellipse(2, -194, 18, 22), ...mat('helm') });
+        L.push({ shape: poly([[4, -202], [22, -200], [26, -190], [22, -176], [6, -176]], [0.5, -0.2]), ...mat('helm'), bias: 0.08 });
+        L.push({ shape: ellipse(1, -171, 19, 5), ramp: STEEL, bias: -0.1 });
+      } else if (Hd === 'coif') {
+        L.push({ shape: ellipse(0, -190, 20, 22), ...mat('coif') });
+        L.push({ shape: ellipse(10, -188, 8, 11), ramp: HSKIN, line: false });
+      } else {
+        L.push({ shape: ellipse(2, -190, 14, 16), ramp: HSKIN });
+        L.push({ shape: ellipse(-2, -201, 15, 8, -10), ramp: Hd === 'cap' ? LEATHER : CLOTH.slice(0, 3) });
+      }
+      return {
+        hurt: [0, -212, 13, true], box: [-24, -220, 32, -162], layers: L,
+        detail: d => {
+          if (Hd === 'helm') {
+            d.line(6, -195, 24, -194, '#050404'); d.line(6, -198, 22, -197, '#c3cbd1');
+            for (let y = -186; y <= -180; y += 3) for (let x = 12; x <= 20; x += 3) d.set(x, y, '#0b0c0e');
+            d.line(3, -214, 3, -176, '#eef2f4'); d.set(-4, -194, '#e0b858'); d.set(-4, -191, '#8a6420');
+          } else {
+            d.set(12, -191, '#0b0806'); d.line(9, -180, 14, -181, '#3a1a10');
+          }
+        },
+      };
+    }
+    if (id === 'torso') {
+      const L = [
+        { shape: ellipse(-1, -84, 28, 9), ...mat(G === 'plate' ? 'plate' : G) },
+        { shape: ellipse(0, -130, 29, 38), ...mat(T) },
+        { shape: ellipse(0, -97, 26, 9), ramp: LEATHER, bias: -0.15 },
+      ];
+      if (T === 'mail') L.push({ shape: poly([[-13, -160], [13, -160], [17, -100], [-17, -100]]), ramp: RED });
+      return {
+        hurt: [6, -132, 13], box: [-34, -172, 34, -72], layers: L,
+        detail: d => {
+          d.line(-26, -97, 26, -97, '#1a100a'); d.line(-2, -100, 4, -100, '#e0b858'); d.line(-2, -97, 4, -97, '#b88a34');
+          if (T === 'plate') { d.line(3, -166, 1, -104, '#eef2f4'); d.line(-6, -164, -6, -104, '#b88a34'); d.line(13, -162, 12, -104, '#b88a34'); [-148, -130, -114].forEach(y => d.line(-26, y, 26, y + 4, '#1c2024')); }
+          if (T === 'mail') { d.line(0, -152, 0, -108, '#e0b858'); d.line(-8, -136, 8, -136, '#e0b858'); }
+          d.line(-27, -84, 28, -84, '#0b0c0e');
+        },
+      };
+    }
+    if (id === 'armL' || id === 'armR') {
+      const R = id === 'armR';
+      const pts = R ? [[20, -156], [28, -132], [44, -128]] : [[-24, -154], [-24, -126], [-2, -114]];
+      const L = [
+        { shape: capsule(...pts[0], ...pts[1], 7.5, 6.5), ...mat(A) },
+        { shape: capsule(...pts[1], ...pts[2], 6.5, 5.5), ...mat(A) },
+      ];
+      if (plateA) L.push({ shape: ellipse(...pts[1], 6.5, 6.5), ramp: STEEL, bias: 0.1 });
+      L.push({ shape: ellipse(...pts[2], 6, 6), ramp: plateA ? STEEL : LEATHER.slice(0, 5) });
+      L.push({ shape: ellipse(pts[0][0], pts[0][1] - 3, A === 'none' || A === 'leath' ? 11 : 15, A === 'none' || A === 'leath' ? 10 : 12, R ? 10 : -10), ...mat(A === 'none' ? T : A) });
+      const sh = !R && eq.shield;
+      if (sh === 'kite') {
+        L.push({ shape: poly([[-20, -155], [4, -160], [28, -155], [30, -112], [4, -66], [-22, -112]]), ramp: STEEL });
+        L.push({ shape: poly([[-16, -151], [4, -156], [24, -151], [26, -113], [4, -73], [-18, -113]], [-0.1, -0.15]), ramp: RED, line: false });
+      } else if (sh === 'round') {
+        L.push({ shape: ellipse(4, -114, 28, 28), ramp: STEEL });
+        L.push({ shape: ellipse(4, -114, 24.5, 24.5), ramp: WOOD, line: false, pattern: (i, j) => (i % 4 === 0 ? -1 : 0) });
+        L.push({ shape: ellipse(4, -114, 7, 7), ramp: STEEL, bias: 0.1 });
+      }
+      return {
+        hurt: R ? [26, -142, 7] : [-24, -138, 7], box: R ? [2, -176, 56, -116] : sh ? [-36, -176, 40, -56] : [-42, -176, 10, -100], layers: L,
+        detail: d => {
+          if (sh === 'kite') { d.line(4, -150, 4, -82, '#e0b858'); d.line(-10, -130, 18, -130, '#e0b858'); d.line(5, -150, 5, -82, '#8a6420'); }
+          if (sh === 'round') for (let a = 0; a < 6.28; a += 1.05) d.set(4 + Math.cos(a) * 22, -114 + Math.sin(a) * 22, '#c3cbd1');
+        },
+      };
+    }
+    // 腿
+    const R = id === 'legR';
+    const pts = R ? [[10, -86], [15, -48], [17, -10]] : [[-13, -86], [-16, -48], [-17, -10]];
+    const toe = R ? 36 : -2;
+    const L = [
+      { shape: capsule(...pts[0], ...pts[1], 9, 7.5), ...mat(G) },
+      { shape: capsule(...pts[1], ...pts[2], 7.5, 6.5), ...mat(G) },
+    ];
+    if (plateG || G === 'mail') L.push({ shape: ellipse(...pts[1], 8, 7.5), ramp: STEEL, bias: 0.08 });
+    L.push({ shape: poly([[pts[2][0] - 9, -12], [pts[2][0] + 6, -12], [toe, -5], [toe + 1, 0], [pts[2][0] - 10, 0]], [0, -0.4]), ramp: plateG ? STEEL : LEATHER.slice(0, 4) });
+    if (plateG) L.push({ shape: poly([[pts[0][0] - 12, -90], [pts[0][0] + 12, -90], [pts[0][0] + 11, -66], [pts[0][0] - 11, -66]], [0, -0.1]), ramp: STEEL, pattern: (i, j) => (j % 3 === 0 ? -2 : 0) });
+    return { hurt: [pts[1][0], -66, 8], box: [-34, -96, 42, 2], layers: L };
+  }
+
+  // 武器：握把在原點，刃朝上（-y）
+  const WSPEC = {
+    longsword: { box: [-14, -90, 14, 22], layers: [{ shape: poly([[-3, -2], [-3, -74], [0, -86], [3, -74], [3, -2]], [-0.35, -0.4]), ramp: STEEL }, { shape: capsule(-12, 0, 12, 0, 2.2), ramp: GOLD }, { shape: capsule(0, 2, 0, 13, 2.4), ramp: LEATHER }, { shape: ellipse(0, 16, 3.8, 3.8), ramp: GOLD }] },
+    greatsword: { box: [-20, -122, 20, 34], layers: [{ shape: poly([[-4, -2], [-4, -104], [0, -118], [4, -104], [4, -2]], [-0.35, -0.4]), ramp: STEEL }, { shape: capsule(-17, 0, 17, 0, 2.6), ramp: GOLD }, { shape: capsule(0, 2, 0, 25, 2.6), ramp: LEATHER }, { shape: ellipse(0, 29, 4.5, 4.5), ramp: GOLD }] },
+    rondel: { box: [-8, -42, 8, 20], layers: [{ shape: poly([[-2.2, -2], [-2.2, -30], [0, -37], [2.2, -30], [2.2, -2]], [-0.35, -0.4]), ramp: STEEL }, { shape: ellipse(0, -1, 5, 5), ramp: GOLD }, { shape: capsule(0, 2, 0, 11, 2.4), ramp: LEATHER }, { shape: ellipse(0, 13, 5, 5), ramp: GOLD }] },
+    mace: { box: [-16, -78, 16, 18], layers: [{ shape: capsule(0, 14, 0, -54, 2.6), ramp: WOOD }, { shape: ellipse(0, -62, 10, 10), ramp: STEEL }], detail: d => [[-12, -62], [12, -62], [0, -74], [-8, -70], [8, -70], [-8, -54], [8, -54]].forEach(([x, y]) => d.force(x, y, '#c3cbd1')) },
+    axe: { box: [-6, -74, 32, 18], layers: [{ shape: capsule(0, 14, 0, -66, 2.6), ramp: WOOD }, { shape: poly([[2, -68], [18, -74], [29, -64], [28, -44], [15, -48], [2, -46]], [-0.3, -0.45]), ramp: STEEL }], detail: d => d.line(28, -64, 27, -45, '#eef2f4') },
+    warhammer: { box: [-14, -116, 30, 36], layers: [{ shape: capsule(0, 32, 0, -92, 2.6), ramp: WOOD }, { shape: poly([[-10, -102], [10, -102], [10, -89], [-10, -89]], [-0.3, -0.45]), ramp: STEEL }, { shape: poly([[10, -100], [26, -95], [10, -91]]), ramp: STEEL }] },
+    cleaver: { box: [-10, -72, 56, 32], layers: [{ shape: capsule(0, -2, 0, 28, 4), ramp: WOOD }, { shape: poly([[-8, -2], [46, -2], [52, -66], [-6, -58]], [-0.25, -0.45]), ramp: STEEL }],
+      detail: d => { d.line(50, -62, 46, -4, '#eef2f4'); for (let k = 0; k < 9; k++) d.set(8 + k * 2.5, -30 + Math.sin(k) * 6, k % 2 ? '#6d120e' : '#8e1a10'); d.line(26, -16, 26, -2, '#6d120e'); d.set(40, -52, '#0b0c0e'); } },
+  };
+  const weapon = k => WSPEC[k] ? (cache['w' + k] ||= render(WSPEC[k])) : '';
+
+  // ---------- 屠宰者 ----------
+  const BUTCHER = {
+    torso: {
+      hurt: [12, -176, 18], box: [-84, -246, 92, -80],
+      layers: [
+        { shape: ellipse(2, -150, 64, 64), ramp: FLESH },
+        { shape: ellipse(0, -208, 56, 26), ramp: FLESH, bias: 0.05 },
+        { shape: poly([[-46, -154], [50, -154], [56, -82], [-50, -82]], [0, -0.1]), ramp: APRON, pattern: (i, j) => (j % 6 === 0 ? -1 : 0) },
+        { shape: ellipse(2, -88, 54, 8), ramp: LEATHER, bias: -0.1 },
+      ],
+      detail: d => {
+        d.line(-44, -154, -56, -206, '#1a100b'); d.line(48, -154, 58, -208, '#1a100b');
+        // 縫線與疤
+        for (let x = -20; x <= 14; x += 6) { d.line(x, -186, x, -176, '#2a140e'); d.line(x - 3, -181, x + 3, -181, '#2a140e'); }
+        d.line(-30, -200, 20, -196, '#6a3c2b');
+        // 圍裙上的血
+        [[6, -118, 14], [-26, -100, 9], [30, -136, 6], [-10, -140, 5]].forEach(([cx, cy, r]) => {
+          for (let y = -r; y <= r; y += 3) for (let x = -r * 1.3; x <= r * 1.3; x += 3) if (Math.hypot(x / 1.3, y) < r) d.set(cx + x, cy + y, (x + y) % 2 ? '#4a0805' : '#6a0e08');
+          for (let t = 0; t < r * 1.4; t += 3) d.set(cx, cy + r + t, '#4a0805');
+        });
+        d.line(-4, -91, 6, -91, '#b88a34');
+      },
+    },
+    head: {
+      hurt: [2, -268, 20, true], box: [-34, -282, 40, -210],
+      layers: [{ shape: ellipse(4, -246, 30, 30), ramp: BURLAP, pattern: (i, j) => ((i * 3 + j) % 4 === 0 ? -1 : 0) }, { shape: ellipse(4, -224, 32, 5), ramp: LEATHER.slice(0, 4) }],
+      detail: d => {
+        // 挖出的眼洞，裡面發紅光
+        [[16, -250], [-6, -252]].forEach(([x, y]) => { for (let a = -6; a <= 6; a += 3) for (let b = -6; b <= 6; b += 3) if (Math.hypot(a, b) < 7) d.set(x + a, y + b, '#0a0605'); d.set(x, y, '#ff6a4a'); d.set(x + 3, y, '#c0281e'); });
+        // 縫線、嘴的位置被血浸透
+        d.line(-6, -276, -6, -264, '#1a100a'); for (let y = -275; y < -264; y += 3) d.line(-9, y, -3, y, '#1a100a');
+        for (let x = -20; x <= 26; x += 3) d.set(x, -234 + Math.sin(x) * 2, '#5a1410');
+        for (let x = -18; x <= 24; x += 6) d.line(x, -236, x, -230, '#4a0a07');
+      },
+    },
+    armL: (() => { const pts = [[-42, -200], [-70, -150], [-64, -106]]; return { hurt: [-60, -164, 11], box: boxOf([...pts, [-80, -60], [-52, -60]], 22), layers: limb(pts, 15, 12, FLESH), detail: d => { d.line(-64, -100, -64, -84, '#30363c', d.force); for (let a = 0; a < 3.6; a += 0.2) d.force(-64 - Math.sin(a) * 11 + 0, -72 + Math.cos(a) * 11, a > 3 ? '#eef2f4' : '#97a2ab'); } }; })(),
+    armR: (() => { const pts = [[54, -204], [84, -212], [102, -246]]; return { hurt: [80, -214, 11], box: boxOf(pts, 22), layers: limb(pts, 15, 12.5, FLESH) }; })(),
+    legL: (() => { const pts = [[-26, -100], [-30, -50], [-28, -18]]; return { hurt: [-30, -60, 12], box: [-56, -122, 0, 2], layers: [...limb(pts, 17, 14, CLOTH), { shape: poly([[-48, -20], [-8, -20], [-4, 0], [-52, 0]], [0, -0.4]), ramp: LEATHER.slice(0, 4) }] }; })(),
+    legR: (() => { const pts = [[18, -100], [24, -50], [28, -18]]; return { hurt: [24, -60, 12], box: [-6, -122, 60, 2], layers: [...limb(pts, 17, 14, CLOTH), { shape: poly([[8, -20], [50, -20], [54, 0], [4, 0]], [0, -0.4]), ramp: LEATHER.slice(0, 4) }] }; })(),
+  };
+
+  const SPRITES = { ghoul: GHOUL, butcher: BUTCHER };
   const cache = {};
+  function knightPart(eq, id, damaged = false) {
+    const key = 'k' + id + [eq.head, eq.torso, eq.arms, eq.legs, eq.shield].join() + damaged;
+    if (cache[key]) return cache[key];
+    const spec = knightSpec(eq, id);
+    return cache[key] = render(spec, damaged && spec.hurt ? { hole: spec.hurt } : {});
+  }
   // damaged = true：在該部位預設的位置挖出破口（頭是真的缺一塊）
   function part(monster, id, damaged = false) {
     const key = monster + id + damaged, spec = SPRITES[monster][id];
@@ -204,5 +374,6 @@ const PIX = (() => {
   // 一組對齊像素格的方塊
   const snap = v => Math.round(v / PX) * PX;
   const blocks = list => list.map(([x, y, c, w = 1, h = 1]) => `<rect x="${snap(x)}" y="${snap(y)}" width="${PX * w}" height="${PX * h}" fill="${c}"/>`).join('');
-  return { PX, part, blocks, snap, has: m => !!SPRITES[m] };
+
+  return { PX, part, knightPart, weapon, blocks, snap, has: m => !!SPRITES[m] };
 })();
