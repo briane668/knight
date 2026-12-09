@@ -45,7 +45,7 @@ const LOAD_TIERS = [
 // critPen 暴擊時無視的護甲比例
 const WEAPONS = {
   longsword:  { name: '長劍',     weight: 1.4, base: 8, type: 'slash',  hands: 1, req: 8,  acc: 5,   crit: 5,  critPen: 0.5, note: '均衡可靠，對無甲目標致命' },
-  mace:       { name: '釘頭錘',   weight: 1.8, base: 6, type: 'blunt',  hands: 1, req: 9,  acc: 0,   crit: 0,  critPen: 0.5, note: '鈍擊穿透護甲，骨頭的剋星' },
+  mace:       { name: '釘頭錘',   weight: 1.8, base: 8, type: 'blunt',  hands: 1, req: 9,  acc: 0,   crit: 0,  critPen: 0.5, note: '鈍擊穿透護甲，骨頭的剋星' },
   axe:        { name: '戰斧',     weight: 1.9, base: 8, type: 'slash',  hands: 1, req: 10, acc: -5,  crit: 8,  critPen: 0.5, note: '劈砍沉重，容易造成大量出血' },
   rondel:     { name: '穿甲短劍', weight: 0.5, base: 7, type: 'pierce', hands: 1, req: 5,  acc: 10,  crit: 15, critPen: 1.0, note: '輕快精準，暴擊時完全無視護甲' },
   greatsword: { name: '雙手巨劍', weight: 3.2, base: 9, type: 'slash',  hands: 2, req: 13, acc: 0,   crit: 5,  critPen: 0.5, note: '巨大威力，但極耗體力且無法持盾' },

@@ -174,6 +174,30 @@ th{color:var(--mute);font-weight:600}
 @keyframes flick{50%{transform:scaleY(.86) scaleX(1.07)}100%{transform:scaleY(1.06) scaleX(.94)}}
 @media(prefers-reduced-motion:reduce){.shake,.pop,.flame,.flash.on{animation:none}.pop{opacity:0}}
 [hidden]{display:none!important}
+.go.alt{background:var(--panel2);border-color:var(--bone);color:var(--bone);margin-top:10px}
+.runbar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 16px;margin-bottom:14px}
+.runbar .meter{min-width:180px;flex:1}
+.runbar .it{font-size:15px;color:var(--mute)}.runbar .it b{color:var(--ink)}
+.runbar .rel{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.runbar .rel span{font-size:13px;border:1px solid var(--line);border-radius:2px;padding:2px 8px;color:var(--bone)}
+.rungrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px}
+@media(max-width:800px){.rungrid{grid-template-columns:1fr}}
+.map{display:flex;flex-direction:column-reverse;gap:8px}
+.map .row{display:flex;gap:8px;justify-content:center;align-items:center}
+.map .row .n{font-size:12px;color:var(--mute);width:28px;text-align:right}
+.node{flex:1;max-width:150px;min-height:48px;border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:6px;line-height:1.2;color:var(--mute)}
+.node b{display:block;font-size:16px;color:var(--ink)}
+.node.done{opacity:.45}.node.here{border-color:var(--bone);box-shadow:inset 0 0 0 1px var(--bone)}
+.node.next{border-color:var(--blood);color:var(--ink);cursor:pointer}.node.next:hover{background:#1d1210}
+.node.boss b{color:#e0483c}
+.room h3{margin:0 0 6px;font-size:22px}
+.room p{line-height:1.7}
+.offers{display:grid;gap:10px;margin-top:10px}
+.offer{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:10px 12px}
+.offer:hover:not(:disabled){border-color:var(--bone)}
+.offer b{font-size:17px}.offer small{display:block;color:var(--mute);font-size:13px;margin-top:2px}.offer span{display:block;font-size:14px;margin-top:4px;color:var(--bone)}
+.offer .pr{float:right;color:#e0b858;font-weight:700}
+.result{border-left:3px solid var(--bone);padding:6px 10px;background:var(--panel2)}
 </style>
 </head>
 <body>
@@ -203,11 +227,20 @@ th{color:var(--mute);font-weight:600}
     </section>
     <section class="foes">
       <div class="panel">
-        <h2>對手</h2>
+        <h2>下探地牢</h2>
         <div id="foes"></div>
-        <button class="go" id="go">步入黑暗</button>
+        <button class="go" id="go">開始新的一局</button>
+        <button class="go alt" id="cont" hidden>繼續這一局</button>
       </div>
     </section>
+  </main>
+
+  <main id="run" hidden>
+    <div class="runbar" id="runbar"></div>
+    <div class="rungrid">
+      <section class="panel"><h2>地牢</h2><div class="map" id="map"></div></section>
+      <section class="panel" id="room"></section>
+    </div>
   </main>
 
   <main id="fight" class="fightgrid" hidden>
@@ -224,6 +257,7 @@ th{color:var(--mute);font-weight:600}
 </div>
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/run.js"></script>
 <script src="js/pixel.js"></script>
 <script src="js/art.js"></script>
 <script src="js/ui.js"></script>

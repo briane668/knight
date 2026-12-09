@@ -1,0 +1,207 @@
+// 一局（roguelike）：地圖、怪物詞綴、戰利品、遺物、事件、營火、商人。
+// 與畫面無關；畫面在 ui.js。
+
+const RUN_ROWS = 8; // 第 0 列起點戰鬥 … 第 7 列首領
+
+// 遺物：整局有效的被動能力（效果寫在 engine.js 裡，用 id 判斷）
+const RELICS = {
+  apron:     { name: '屠夫的圍裙', note: '每打斷或打碎敵人一個部位，回復 6 生命' },
+  beads:     { name: '祈禱念珠',   note: '每場戰鬥開始時理智 +8' },
+  whetstone: { name: '磨刀石',     note: '斬擊武器傷害 +2' },
+  lead:      { name: '灌鉛握柄',   note: '鈍擊武器傷害 +2' },
+  fury:      { name: '狂戰士的牙', note: '重擊傷害 ×1.8（原本 ×1.5）' },
+  eye:       { name: '獵人之眼',   note: '瞄準軀幹以外的部位，命中 +10' },
+  stomach:   { name: '鐵胃',       note: '每回合出血量 -1' },
+  flask:     { name: '舊酒壺',     note: '每場戰鬥勝利後回復 8 生命' },
+};
+
+// 怪物詞綴：讓同一種怪每次都不太一樣
+const AFFIXES = {
+  rotten:   { name: '腐爛的', note: '更耐打，但動作遲緩', attrs: { con: 3, agi: -2 }, terror: 3 },
+  frenzied: { name: '狂暴的', note: '攻擊又狠又準，但不怎麼耐打', attrs: { str: 3, skl: 2, con: -2 } },
+  swift:    { name: '敏捷的', note: '很難打中', attrs: { agi: 3 } },
+  hide:     { name: '硬皮的', note: '皮膚像皮革一樣厚', hide: { slash: 2, pierce: 2, blunt: 1 } },
+  huge:     { name: '巨大的', note: '身形龐大，容易打中，但血量多', attrs: { con: 3, str: 1 }, big: true, terror: 4 },
+};
+
+// 護甲升級的順序
+const TIERS = {
+  head: ['none', 'cap', 'coif', 'helm'],
+  torso: ['gambeson', 'mail', 'plate'],
+  arms: ['none', 'leath', 'mail', 'plate'],
+  legs: ['none', 'leath', 'mail', 'plate'],
+  shield: ['none', 'round', 'kite'],
+};
+
+const ROOMS = {
+  fight: { name: '戰鬥', icon: '⚔', note: '一隻怪物。打贏了有戰利品。' },
+  elite: { name: '菁英', icon: '☠', note: '更強的怪物，更好的戰利品。' },
+  event: { name: '事件', icon: '?', note: '黑暗裡有什麼東西。' },
+  camp:  { name: '營火', icon: '▲', note: '休息，或是把骨頭接回去。' },
+  shop:  { name: '商人', icon: '$', note: '用錢幣換東西。' },
+  boss:  { name: '首領', icon: '♛', note: '這一層的主人。' },
+};
+
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wpick = (pairs) => { let r = Math.random() * pairs.reduce((s, [, w]) => s + w, 0); for (const [v, w] of pairs) if ((r -= w) < 0) return v; return pairs[0][0]; };
+
+function genMap() {
+  const map = [];
+  for (let r = 0; r < RUN_ROWS; r++) {
+    if (r === 0) { map.push([{ type: 'fight' }]); continue; }
+    if (r === RUN_ROWS - 1) { map.push([{ type: 'boss' }]); continue; }
+    const n = r === RUN_ROWS - 2 ? 2 : 2 + (Math.random() < 0.5 ? 1 : 0);
+    let types;
+    if (r === RUN_ROWS - 2) types = ['camp', pick(['shop', 'event'])]; // 首領前一定有營火可選
+    else {
+      const w = [['fight', 40], ['event', 25], ['elite', r >= 2 ? 14 : 0], ['shop', r >= 2 ? 10 : 0], ['camp', r >= 3 ? 12 : 0]];
+      types = [];
+      while (types.length < n) { const t = wpick(w); if (!types.includes(t) || t === 'fight') types.push(t); }
+      if (!types.includes('fight') && !types.includes('elite')) types[0] = 'fight'; // 每列至少有一場仗可打
+    }
+    map.push(shuffle(types).map(type => ({ type })));
+  }
+  return map;
+}
+
+// 依深度與詞綴做出一隻怪
+function makeMonster(id, row, nAffix) {
+  const m = JSON.parse(JSON.stringify(MONSTERS[id]));
+  const up = id === 'butcher' ? 0 : row < 2 ? -1 : Math.floor(row / 3);
+  for (const k in m.attrs) m.attrs[k] += up;
+  const keys = shuffle(Object.keys(AFFIXES)).slice(0, nAffix);
+  const names = [];
+  for (const k of keys) {
+    const a = AFFIXES[k];
+    for (const s in a.attrs || {}) m.attrs[s] = Math.max(3, m.attrs[s] + a.attrs[s]);
+    if (a.hide) { m.hide = m.hide || { slash: 0, pierce: 0, blunt: 0 }; for (const t in a.hide) m.hide[t] += a.hide[t]; }
+    if (a.big) m.traits = { ...m.traits, big: true };
+    m.terror += a.terror || 0;
+    names.push(a.name);
+  }
+  m.name = names.join('') + m.name;
+  m.affixes = keys.map(k => AFFIXES[k]);
+  return m;
+}
+
+function newRun(build) {
+  return {
+    v: 1, row: -1, map: genMap(), attrs: { ...build.attrs },
+    eq: { weapon: build.eq.weapon, shield: 'none', head: 'cap', torso: 'gambeson', arms: 'leath', legs: 'leath' },
+    hp: null, san: null, parts: {}, bandages: 3, potions: 1, gold: 10, relics: [], kills: 0, over: null,
+  };
+}
+
+// 目前這一局主角的上限值（用引擎算）
+function runStats(run) {
+  const f = makeFighter({ attrs: run.attrs, eq: run.eq }, true, run);
+  return { f, d: derive(f) };
+}
+
+// 戰後把狀態帶回這一局：骨折留著，其他部位的小傷癒合
+function absorbFight(run, c) {
+  run.hp = Math.max(1, Math.round(c.p.hp));
+  run.san = Math.round(c.p.san);
+  run.bandages = c.p.bandages;
+  run.parts = {};
+  for (const id in c.p.parts) if (c.p.parts[id].state === 'fractured') run.parts[id] = { state: 'fractured' };
+  // 戰後喘口氣、處理傷口：回復 20% 生命
+  const max = runStats(run).d.maxHP;
+  run.hp = Math.min(max, run.hp + Math.round(max * 0.2) + (run.relics.includes('flask') ? 8 : 0));
+}
+
+function heal(run, n) { const max = runStats(run).d.maxHP; const before = run.hp ?? max; run.hp = Math.min(max, before + n); return run.hp - before; }
+function calm(run, n) { const max = runStats(run).f.maxSan; const before = run.san ?? max; run.san = clamp(before + n, 0, max); return run.san - before; }
+const fractures = run => Object.keys(run.parts).filter(id => run.parts[id].state === 'fractured');
+
+// 戰利品：三選一
+function lootOffers(run, elite) {
+  const out = [];
+  const upg = Object.keys(TIERS).map(slot => {
+    const list = TIERS[slot], i = list.indexOf(run.eq[slot]);
+    if (slot === 'shield' && WEAPONS[run.eq.weapon].hands === 2) return null;
+    return i >= 0 && i < list.length - 1 ? { kind: 'armor', slot, id: list[Math.min(list.length - 1, i + (elite && i < list.length - 2 ? 2 : 1))] } : null;
+  }).filter(Boolean);
+  const relics = Object.keys(RELICS).filter(k => !run.relics.includes(k));
+  const weapons = Object.keys(WEAPONS).filter(k => k !== run.eq.weapon);
+  const pool = [
+    ...shuffle(upg).slice(0, 2),
+    { kind: 'weapon', id: pick(weapons) },
+    { kind: 'supply', bandages: 2, potions: 0 }, { kind: 'supply', bandages: 0, potions: 1 },
+  ];
+  if (relics.length && (elite || Math.random() < 0.35)) out.push({ kind: 'relic', id: pick(relics) });
+  for (const o of shuffle(pool)) if (out.length < 3) out.push(o);
+  return out;
+}
+
+function describe(o) {
+  if (o.kind === 'armor') {
+    const it = o.slot === 'shield' ? SHIELDS[o.id] : ARMOR[o.slot][o.id];
+    const where = { head: '頭部', torso: '軀幹', arms: '手臂', legs: '腿部', shield: '盾牌' }[o.slot];
+    return { title: it.name, sub: `${where}・${it.weight} kg`, note: o.slot === 'shield' ? `格擋 ${it.block}%` : `防護 斬${it.prot.slash}/刺${it.prot.pierce}/鈍${it.prot.blunt}${it.acc ? '・命中 ' + it.acc : ''}` };
+  }
+  if (o.kind === 'weapon') { const w = WEAPONS[o.id]; return { title: w.name, sub: `武器・${w.weight} kg・${DMG[w.type]} ${w.base}${w.hands === 2 ? '・雙手' : ''}・力量 ${w.req}`, note: w.note + '（替換現在的武器）' }; }
+  if (o.kind === 'relic') return { title: RELICS[o.id].name, sub: '遺物', note: RELICS[o.id].note };
+  if (o.kind === 'supply') return o.potions ? { title: '療傷藥水', sub: '補給', note: '在地圖上喝，回復 40% 生命' } : { title: `繃帶 ×${o.bandages}`, sub: '補給', note: '戰鬥中止血' };
+  return { title: '?', sub: '', note: '' };
+}
+
+function take(run, o) {
+  if (o.kind === 'armor') { run.eq[o.slot] = o.id; if (o.slot === 'shield') { /* 雙手武器已排除 */ } }
+  if (o.kind === 'weapon') { run.eq.weapon = o.id; if (WEAPONS[o.id].hands === 2) run.eq.shield = 'none'; }
+  if (o.kind === 'relic') run.relics.push(o.id);
+  if (o.kind === 'supply') { run.bandages += o.bandages || 0; run.potions += o.potions || 0; }
+  // 換了護甲，生命上限不變，但目前生命不能超過上限
+  run.hp = Math.min(run.hp ?? 1e9, runStats(run).d.maxHP);
+}
+
+function shopStock(run) {
+  const offers = lootOffers(run, false).concat(lootOffers(run, true)).filter((o, i, a) => a.findIndex(x => JSON.stringify(x) === JSON.stringify(o)) === i).slice(0, 4);
+  const price = o => o.kind === 'relic' ? 40 : o.kind === 'weapon' ? 25 : o.kind === 'armor' ? 20 + 8 * TIERS[o.slot].indexOf(o.id) : o.potions ? 15 : 10;
+  return [...offers.map(o => ({ ...o, price: price(o) })), { kind: 'setbone', price: 20 }];
+}
+
+// 事件：每個選項回傳一段結果文字；可能改變這一局的狀態
+const EVENTS = [
+  {
+    title: '血跡斑斑的祭壇', text: '一座石祭壇，凹槽裡的血還沒乾。上面擺著一樣東西，像是在等人用血來換。',
+    choices: [
+      { label: '割開手掌，獻上鮮血（生命 -12）', go: run => { run.hp = Math.max(1, (run.hp ?? runStats(run).d.maxHP) - 12); const r = Object.keys(RELICS).filter(k => !run.relics.includes(k)); if (!r.length) return '祭壇喝下了你的血，什麼也沒給你。'; const k = pick(r); run.relics.push(k); return `血滲進石頭裡。你拿起了「${RELICS[k].name}」：${RELICS[k].note}。`; } },
+      { label: '離開', go: () => '你轉身走開，背後好像有什麼東西嘆了口氣。' },
+    ],
+  },
+  {
+    title: '一具新鮮的屍體', text: '一個冒險者倒在牆邊，背包還在。他的手指好像動了一下。',
+    choices: [
+      { label: '翻找他的背包', go: run => { if (Math.random() < 0.6) { const g = 10 + Math.floor(Math.random() * 15); run.gold += g; run.bandages += 1; return `你找到 ${g} 枚錢幣和一卷繃帶。`; } run.hp = Math.max(1, (run.hp ?? runStats(run).d.maxHP) - 10); calm(run, -10); return '屍體猛地抓住你的手腕，指甲陷進肉裡。你掙脫了，但手在發抖。（生命 -10、理智 -10）'; } },
+      { label: '替他闔上雙眼', go: run => { calm(run, 12); return '你替他闔上眼睛，低聲說了幾句。心裡踏實了一點。（理智 +12）'; } },
+    ],
+  },
+  {
+    title: '可疑的藥水', text: '架上有一瓶冒著泡的暗紅色藥水，瓶口還溫溫的。',
+    choices: [
+      { label: '喝下去', go: run => { if (Math.random() < 0.55) { const h = heal(run, Math.round(runStats(run).d.maxHP * 0.5)); return `一股熱流湧遍全身，傷口在發癢。（生命 +${h}）`; } calm(run, -18); return '味道像鐵鏽。接下來幾分鐘，你一直聽見有人在笑。（理智 -18）'; } },
+      { label: '收起來帶走', go: run => { if (Math.random() < 0.5) { run.potions += 1; return '你小心地塞好瓶口，收進背包。（藥水 +1）'; } return '瓶子在你手裡裂開，藥水流了一地。'; } },
+      { label: '不碰', go: () => '你決定不冒這個險。' },
+    ],
+  },
+  {
+    title: '低語的井', text: '井底傳來低語，像是在叫你的名字。井邊有一堆生鏽的錢幣。',
+    choices: [
+      { label: '投下 10 枚錢幣', ok: run => run.gold >= 10, go: run => { run.gold -= 10; calm(run, 25); return '低語停了。你第一次覺得這裡很安靜。（理智 +25）'; } },
+      { label: '把手伸進井裡', go: run => { if (Math.random() < 0.5) { const k = pick(ATTRS).id; run.attrs[k] += 1; return `冰冷的手握住了你。等你抽回來，你覺得自己變了。（${ATTRS.find(a => a.id === k).name} +1）`; } calm(run, -15); run.hp = Math.max(1, (run.hp ?? runStats(run).d.maxHP) - 6); return '有東西咬了你一口。（生命 -6、理智 -15）'; } },
+      { label: '離開', go: () => '你捂住耳朵快步走過。' },
+    ],
+  },
+  {
+    title: '垂死的同袍', text: '一個和你一樣的騎士靠在牆上，盔甲被撕開了。「拜託……給我一卷繃帶……」',
+    choices: [
+      { label: '給他一卷繃帶', ok: run => run.bandages > 0, go: run => { run.bandages -= 1; calm(run, 10); if (Math.random() < 0.5) { const g = 20; run.gold += g; return `他塞給你一袋錢幣。「拿著……我用不到了。」（錢幣 +${g}、理智 +10）`; } return '他握了握你的手，閉上了眼睛。（理智 +10）'; } },
+      { label: '拿走他的裝備', go: run => { calm(run, -12); const up = lootOffers(run, false).find(o => o.kind === 'armor'); if (up) { take(run, up); return `你扯下他的${describe(up).title}，他看著你，什麼也沒說。（理智 -12）`; } run.gold += 15; return '他的裝備對你沒用，你拿走了他的錢袋。（理智 -12、錢幣 +15）'; } },
+      { label: '離開', go: () => '你沒有回頭。' },
+    ],
+  },
+];
+const pickEvent = () => pick(EVENTS);
+
+if (typeof module !== 'undefined') module.exports = { genMap, makeMonster, newRun, lootOffers, take, EVENTS };
