@@ -273,6 +273,7 @@
     addBlood();
     renderScene();
     if (combat.grab) { hold = holdPose(combat.grab.part); applyHold(hold, 1); } else hold = null;
+    momentPose(combat.moment);
     $('pp').innerHTML = playerPlate(p);
     $('pe').innerHTML = enemyPlate(e, p);
     renderLog();
@@ -283,6 +284,13 @@
       playEvents();
       return;
     }
+    if (combat.moment) {
+      const M = { bind: ['刀劍相抵！', '你們的武器卡在一起，誰先鬆手誰就輸。'], down: ['牠倒下了！', '牠還沒爬起來之前，你有一次機會：'] }[combat.moment.type];
+      $('controls').innerHTML = `<div class="grab"><b>${M[0]}</b><p>${M[1]}</p>
+        <div class="acts">${combat.momentOptions().map((o, i) => `<button class="act on" data-moment="${o.id}"><span class="k">${i + 1}</span>${esc(o.label)}<small>${esc(o.note)}</small></button>`).join('')}</div></div>`;
+      playEvents();
+      return;
+    }
     if (combat.grab) {
       $('controls').innerHTML = `<div class="grab"><b>擒拿！你抓住了${esc(bare(e.parts[combat.grab.part].name))}</b><p>牠掙脫之前，你只有一次機會：</p>
         <div class="acts">${combat.grabOptions().map((o, i) => `<button class="act on" data-grab="${o.id}"><span class="k">${i + 1}</span>${esc(o.label)}<small>${esc(o.note)}</small></button>`).join('')}</div></div>`;
@@ -290,16 +298,18 @@
       return;
     }
     const c1 = attackCost(p, 'attack'), c2 = attackCost(p, 'power');
-    $('controls').innerHTML = `<div class="acts">
+    const it = combat.intentInfo();
+    $('controls').innerHTML = `<div class="intent ${it.kind}"><b>${esc(it.title)}</b>${it.hint ? `<span>${esc(it.hint)}</span>` : ''}</div><div class="acts">
       <div class="seg" role="group" aria-label="攻擊方式">
         <button class="act${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}">攻擊<small>耗耐 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}</small></button>
         <button class="act${power ? ' on' : ''}" data-mode="1" aria-pressed="${power}">重擊<small>傷害×1.5・耗耐 ${Math.round(c2)}</small></button>
       </div>
       <button class="act" data-act="guard">防禦<small>${mods(p).canBlock ? '閃避＋格擋 +20' : '閃避 +20'}</small></button>
+      <button class="act" data-act="evade">閃身<small>閃避 +35・讓蓄力落空</small></button>
       <button class="act" data-act="rest">喘息<small>回耐力・理智 +5</small></button>
       <button class="act" data-act="bandage" ${!p.bandages || !p.bleed ? 'disabled' : ''}>包紮<small>${p.bleed ? '止血' : '未流血'}・剩 ${p.bandages}</small></button>
     </div>
-    <p class="keys">點畫面上的怪物部位，或右邊清單攻擊。鍵盤：1–6 攻擊部位、空白鍵 切換重擊、G 防禦、R 喘息、B 包紮</p>`;
+    <p class="keys">點畫面上的怪物部位，或右邊清單攻擊。鍵盤：1–6 攻擊部位、空白鍵 切換重擊、G 防禦、E 閃身、R 喘息、B 包紮</p>`;
     playEvents();
   }
 
@@ -666,8 +676,19 @@
   }
 
   let pending = [];
+  // 情境時刻的姿勢：相抵時兩人往中間靠，倒地時怪物躺下去
+  function momentPose(m) {
+    const kb = bodyOf('p'), mb = bodyOf('e');
+    if (!kb || !mb) return;
+    if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(46 0)'); mb.setAttribute('transform', 'translate(40 0)'); }
+    else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
+  }
+  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'] };
+  const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true), 200 + i * 250));
   async function playRound(evs) {
     pending = [];
+    const first = evs.findIndex(x => x.kind === 'swing');
+    popEvents(first < 0 ? evs : evs.slice(0, first));
     // 依 swing 事件把本回合切成一次次出手
     const segs = [];
     for (const ev of evs) {
@@ -686,6 +707,7 @@
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
         if (grab) setTimeout(() => popText(ev.who, '擒住！', '#e0b858', grab.part), 250);
+        popEvents(rest);
         if (hits.length) {
           const sev = hits.some(x => x.kind === 'severed');
           hurt(def);
@@ -724,7 +746,8 @@
   async function act(a) {
     if (!combat || combat.over || busy) return;
     if (a.type === 'grab') combat.doGrab(a.id);
-    else if (combat.grab) return;
+    else if (a.type === 'moment') combat.doMoment(a.id);
+    else if (combat.grab || combat.moment) return;
     else combat.doRound(a);
     const evs = combat.events;
     if (document.getElementById('knb')) {
@@ -736,7 +759,7 @@
     renderFight();
   }
   function strike(part) {
-    if (!combat || combat.over || busy || combat.grab || combat.e.parts[part].state === 'severed') return;
+    if (!combat || combat.over || busy || combat.grab || combat.moment || combat.e.parts[part].state === 'severed') return;
     act({ type: power ? 'power' : 'attack', part });
   }
 
@@ -749,6 +772,7 @@
     else if (b.dataset.mode) { power = b.dataset.mode === '1'; renderFight(); }
     else if (b.dataset.act) act({ type: b.dataset.act });
     else if (b.dataset.grab) act({ type: 'grab', id: b.dataset.grab });
+    else if (b.dataset.moment) act({ type: 'moment', id: b.dataset.moment });
     else if (b.id === 'onward') afterFight();
   });
 
@@ -766,11 +790,13 @@
     if (!combat || combat.over || e.metaKey || e.ctrlKey || e.altKey) return;
     const i = KEYS_ATTACK.indexOf(e.key);
     if (combat.grab) { const o = combat.grabOptions()[i]; if (o) act({ type: 'grab', id: o.id }); return; }
+    if (combat.moment) { const o = combat.momentOptions()[i]; if (o) act({ type: 'moment', id: o.id }); return; }
     if (i >= 0) return strike(PARTS[i].id);
     if (e.key === ' ') { e.preventDefault(); power = !power; return renderFight(); }
     const k = e.key.toLowerCase();
     if (k === 'g') act({ type: 'guard' });
     else if (k === 'r') act({ type: 'rest' });
+    else if (k === 'e') act({ type: 'evade' });
     else if (k === 'b' && combat.p.bandages && combat.p.bleed) act({ type: 'bandage' });
   });
 
