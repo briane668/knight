@@ -189,6 +189,24 @@ const MONSTERS = {
   },
 };
 
+// 天賦：開局選一個，之後每升 3 級（4、7、10…級）從三個裡挑一個。效果寫在 engine.js，用 id 判斷
+const TALENTS = {
+  grapple: { name: '角力大師', note: '刀劍相抵時「壓過去」成功率 +25%；擒拿機率 +8%' },
+  exec:    { name: '劊子手',   note: '對失去平衡或倒地的敵人必定暴擊' },
+  knee:    { name: '鐵膝',     note: '膝撞不耗耐力、傷害加倍，而且讓牠的耐力大減' },
+  counter: { name: '反擊架勢', note: '閃身讓蓄力落空時，立刻還手砍牠一刀' },
+  parry:   { name: '格擋大師', note: '防禦時閃避再 +10，架住攻擊（刀劍相抵）的機率 +20%' },
+  brute:   { name: '蠻力',     note: '重擊傷害再 +25%' },
+  limbs:   { name: '斷肢者',   note: '攻擊手腳時傷害 +20%' },
+  butcher: { name: '屠夫之手', note: '每砍斷或打廢敵人一條肢體，回復 8 生命' },
+  grip:    { name: '鐵握',     note: '擒拿機率 +12%；擒拿後割斷肢體的傷害 ×1.7（原本 ×1.4）' },
+  quick:   { name: '迅捷',     note: '先攻 +4；閃身不耗耐力' },
+  cold:    { name: '冷血',     note: '所有理智損失減半' },
+  thick:   { name: '皮糙肉厚', note: '生命上限 +15%' },
+  medic:   { name: '戰地醫護', note: '包紮時同時回復 10 生命' },
+  thirst:  { name: '嗜血',     note: '每打贏一場戰鬥，回復 15% 生命' },
+};
+
 const DEFAULT_BUILD = {
   attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 },
   eq: { weapon: 'longsword', shield: 'none', head: 'coif', torso: 'mail', arms: 'mail', legs: 'mail' },

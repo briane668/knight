@@ -87,13 +87,14 @@ function makeMonster(id, row, nAffix, opt = {}) {
 }
 
 // ---------- 騎士本人（跨越每一趟出征）----------
-const HERO_KEYS = ['attrs', 'eq', 'bag', 'lvl', 'xp', 'points', 'bandages', 'potions', 'gold', 'parts', 'san'];
+const HERO_KEYS = ['attrs', 'eq', 'bag', 'lvl', 'xp', 'points', 'bandages', 'potions', 'gold', 'parts', 'san', 'talents', 'talentPicks', 'talentOffer'];
 const clone = o => JSON.parse(JSON.stringify(o));
 function newHero(build) {
   return {
     attrs: { ...build.attrs },
     eq: { weapon: build.eq.weapon, shield: 'none', head: 'cap', torso: 'gambeson', arms: 'leath', legs: 'leath' },
     bag: [], lvl: 1, xp: 0, points: 0, bandages: 3, potions: 1, gold: 20, parts: {}, san: null, relics: [],
+    talents: build.talent && TALENTS[build.talent] ? [build.talent] : [], talentPicks: 0, talentOffer: null,
   };
 }
 
@@ -303,10 +304,24 @@ function gainXP(run, n) {
   let ups = 0;
   while (run.xp >= xpNeed(run.lvl)) {
     run.xp -= xpNeed(run.lvl); run.lvl++; run.points += 2; ups++;
+    if ((run.lvl - 1) % 3 === 0) run.talentPicks = (run.talentPicks || 0) + 1; // 4、7、10…級多一個天賦
     const max = runStats(run).d.maxHP;
     run.hp = Math.min(max, (run.hp ?? max) + Math.round(max * 0.3));
   }
   return ups;
+}
+// 天賦：要選的時候才擲出三個（存起來，重新整理也不會換）
+function talentOffer(h) {
+  h.talents ||= [];
+  if (!h.talentPicks) return null;
+  if (!h.talentOffer) h.talentOffer = shuffle(Object.keys(TALENTS).filter(k => !h.talents.includes(k))).slice(0, 3);
+  return h.talentOffer;
+}
+function learn(h, id) {
+  if (!h.talentPicks || !(h.talentOffer || []).includes(id)) return;
+  const before = runStats(h).d.maxHP;
+  h.talents.push(id); h.talentPicks--; h.talentOffer = null;
+  if (h.hp != null) h.hp += runStats(h).d.maxHP - before;
 }
 function raise(run, id) {
   if (run.points <= 0 || run.attrs[id] >= ATTR_CAP) return;

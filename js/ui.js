@@ -11,6 +11,7 @@
 
   function loadBuild(saved) {
     const b = JSON.parse(JSON.stringify(DEFAULT_BUILD));
+    b.talent = 'grapple';
     try {
       const s = saved || JSON.parse(localStorage.getItem(KEY) || 'null');
       if (s && s.attrs && s.eq) {
@@ -21,6 +22,7 @@
         if (pointsLeft(b) < 0) b.attrs = { ...DEFAULT_BUILD.attrs };
       }
       if (s && OPEN_FOES.includes(s.foe)) foe = s.foe;
+      if (s && TALENTS[s.talent]) b.talent = s.talent;
     } catch (e) { /* 沒有儲存也沒關係 */ }
     return b;
   }
@@ -33,7 +35,7 @@
   const RUN_KEY = 'knight.run.v1';
   const TOWN_KEY = 'knight.town.v1';
   const saveTown = () => { try { town ? localStorage.setItem(TOWN_KEY, JSON.stringify(town)) : localStorage.removeItem(TOWN_KEY); } catch (e) {} };
-  const loadTown = () => { try { const t = JSON.parse(localStorage.getItem(TOWN_KEY) || 'null'); return t && t.v === 1 && t.hero ? t : null; } catch (e) { return null; } };
+  const loadTown = () => { try { const t = JSON.parse(localStorage.getItem(TOWN_KEY) || 'null'); if (t && t.hero) { t.hero.talents ||= []; t.hero.talentPicks ||= 0; } return t && t.v === 1 && t.hero ? t : null; } catch (e) { return null; } };
   const saveRun = () => { try { run ? localStorage.setItem(RUN_KEY, JSON.stringify({ run, room })) : localStorage.removeItem(RUN_KEY); } catch (e) {} };
   const loadRun = () => { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); if (!(s && s.run && s.run.v === 2)) return null;
     Object.assign(s.run, { bag: s.run.bag || [], lvl: s.run.lvl || 1, xp: s.run.xp || 0, points: s.run.points || 0 }); // 舊存檔補欄位
@@ -62,7 +64,9 @@
     $('slots').innerHTML = SLOTS.map(s => `
       <div class="slot"><h3>${s.name}${s.id === 'weapon' || s.id === 'shield' ? '' : '　<span>斬/刺/鈍</span>'}</h3><div class="chips">
       ${Object.entries(s.list()).map(([k, it]) => `<button class="chip" data-s="${s.id}" data-k="${k}" aria-pressed="${build.eq[s.id] === k}" ${s.id === 'shield' && twoH && k !== 'none' ? 'disabled' : ''}>${it.name}<small>${s.sub(it)}</small></button>`).join('')}
-      </div>${s.id === 'weapon' ? `<p class="wnote">${WEAPONS[build.eq.weapon].note}</p>` : ''}${s.id === 'shield' && twoH ? '<p class="wnote">雙手武器無法持盾。</p>' : ''}</div>`).join('');
+      </div>${s.id === 'weapon' ? `<p class="wnote">${WEAPONS[build.eq.weapon].note}</p>` : ''}${s.id === 'shield' && twoH ? '<p class="wnote">雙手武器無法持盾。</p>' : ''}</div>`).join('')
+      + `<div class="slot"><h3>起始天賦</h3><div class="chips">${Object.entries(TALENTS).map(([k, t]) => `<button class="chip" data-tal="${k}" aria-pressed="${build.talent === k}">${t.name}<small>${t.note}</small></button>`).join('')}</div>
+        <p class="wnote">之後每升 3 級（第 4、7、10… 級）可以再從三個裡選一個。</p></div>`;
 
     const pe = startEq();
     const f = makeFighter({ attrs: build.attrs, eq: pe }, true), d = derive(f), w = f.weapon;
@@ -115,6 +119,8 @@
       build.attrs[b.dataset.a] = v;
     } else if (b.dataset.s) {
       build.eq[b.dataset.s] = b.dataset.k;
+    } else if (b.dataset.tal) {
+      build.talent = b.dataset.tal;
     } else if (b.dataset.f) {
       foe = b.dataset.f;
     } else if (b.id === 'go') {
@@ -861,9 +867,13 @@
     const shop = sell;
     const bag = run.bag.map((it, i) => { const t = describe(it); return `<div class="bi"><div><b>${esc(t.title)}</b> ${compare(it, run)}<small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>
       ${run.over ? '' : `<button class="eq" data-eq="${i}">裝備</button>${shop ? `<button data-sell="${i}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${i}">丟掉</button>`}`}</div>`; }).join('');
+    const offer = !run.over && talentOffer(run);
+    const tal = offer ? `<p>新的天賦！選一個：</p><div class="ups">${offer.map(k => `<button data-tal="${k}">${TALENTS[k].name}<small>${TALENTS[k].note}</small></button>`).join('')}</div>` : '';
+    const owned = (run.talents || []).map(k => `<span class="tal" title="${esc(TALENTS[k].note)}"><b>${TALENTS[k].name}</b>${esc(TALENTS[k].note)}</span>`).join('');
     return `<h2>角色</h2>
       <div class="lvl"><b>等級 ${run.lvl}</b><span class="xp"><i style="width:${run.xp / need * 100}%"></i></span><span class="it">經驗 ${run.xp} / ${need}</span></div>
-      ${ups}
+      ${ups}${tal}
+      <div class="tals">${owned || '<span class="it">還沒有天賦</span>'}</div>
       <p class="it">${ATTRS.map(a => `${a.name} <b>${run.attrs[a.id]}</b>`).join('　')}　｜　命中 <b>${Math.round(d.acc)}</b>　閃避 <b>${Math.round(d.eva)}</b>　負重 <b>${d.tier.name}</b></p>
       <div class="eqgrid">${slots}</div>
       <h3 style="margin:14px 0 0">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
@@ -937,6 +947,7 @@
     if (b.id === 'drink') { run.potions--; heal(run, Math.round(runStats(run).d.maxHP * 0.4)); }
     else if (room && room.type === 'loot' && d.o) { if (!take(run, room.offers[+d.o])) { room.result = '背包滿了。先丟掉或裝備一些東西。'; } else { room.result = `你帶走了${describe(room.offers[+d.o]).title}。`; room.done = true; } }
     else if (d.up) raise(run, d.up);
+    else if (d.tal) learn(run, d.tal);
     else if (d.eq) { const m = equip(run, +d.eq); if (room) room.note = m; }
     else if (d.off) unequip(run, d.off);
     else if (d.drop) run.bag.splice(+d.drop, 1);
@@ -1035,6 +1046,7 @@
     else if (d.eq) town.result = equip(h, +d.eq);
     else if (d.off) unequip(h, d.off);
     else if (d.up) raise(h, d.up);
+    else if (d.tal) learn(h, d.tal);
     else if (d.bone !== undefined) { const n = fractures(h); h.gold -= BONE_PRICE * n.length; h.parts = {}; town.result = `醫師把你的${n.map(id => PNAME[id]).join('、')}接了回去。你差點咬斷皮帶。`; }
     else if (d.pray !== undefined) { h.gold -= CALM_PRICE; h.san = null; town.result = '你走出教堂時，手不再發抖了。'; }
     else if (b.id === 'newhero') { if (!confirm('放棄這個騎士，從頭開始？')) return; town = null; saveTown(); $('town').hidden = true; $('prep').hidden = false; return renderPrep(); }
