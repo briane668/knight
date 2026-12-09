@@ -228,7 +228,7 @@
   }
 
   function renderScene() {
-    $('scenesvg').innerHTML = ART.scene(drawEq(gear), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds);
+    $('scenesvg').innerHTML = ART.scene(drawEq(gear), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds, run && run.region);
     const p = combat.p;
     $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
     if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));

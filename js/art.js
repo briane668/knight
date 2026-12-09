@@ -49,6 +49,16 @@ const ART = (() => {
     <pattern id="stones" width="64" height="36" patternUnits="userSpaceOnUse"><rect width="64" height="36" fill="#211d17"/><rect x="2" y="2" width="28" height="14" rx="2" fill="#2a251e"/><rect x="34" y="2" width="28" height="14" rx="2" fill="#27221b"/><rect x="-14" y="20" width="28" height="14" rx="2" fill="#26211a"/><rect x="18" y="20" width="28" height="14" rx="2" fill="#2c261f"/><rect x="50" y="20" width="28" height="14" rx="2" fill="#26211a"/><path d="M4 3h24M36 3h24M20 21h24" stroke="#3a332a" stroke-width="1"/><path d="M8 9l5 3M44 27l-4 4" stroke="#15120e" stroke-width="1"/></pattern>
     <pattern id="etch" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#4a4436"/><path d="M0 3q1.5-2.5 3 0t3 0" stroke="#d9b866" stroke-width=".9" fill="none"/><circle cx="1.5" cy="1" r=".6" fill="#e8cf8a"/></pattern>
     <pattern id="etchD" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#141414"/><path d="M0 3q1.5-2.5 3 0t3 0" stroke="#6a2a1e" stroke-width=".9" fill="none"/></pattern>
+    <radialGradient id="glowC"><stop offset="0" stop-color="#ffe0a0" stop-opacity=".3"/><stop offset="1" stop-color="#ffe0a0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowA"><stop offset="0" stop-color="#ffb070" stop-opacity=".3"/><stop offset=".5" stop-color="#b04020" stop-opacity=".1"/><stop offset="1" stop-color="#b04020" stop-opacity="0"/></radialGradient>
+    <radialGradient id="floorLightC" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#2a3226" stop-opacity=".7"/><stop offset="1" stop-color="#2a3226" stop-opacity="0"/></radialGradient>
+    <radialGradient id="floorLightA" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#4a2a1e" stop-opacity=".7"/><stop offset="1" stop-color="#4a2a1e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cryptS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14302a" stop-opacity=".6"/><stop offset=".6" stop-color="#1a2e2a" stop-opacity=".2"/><stop offset="1" stop-color="#102420" stop-opacity=".45"/></linearGradient>
+    <radialGradient id="candleL" gradientUnits="userSpaceOnUse" cx="400" cy="90" r="460"><stop offset="0" stop-color="#d8e0b0" stop-opacity=".1"/><stop offset="1" stop-color="#d8e0b0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="abS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1410" stop-opacity=".55"/><stop offset=".6" stop-color="#2a1210" stop-opacity=".15"/><stop offset="1" stop-color="#200c0a" stop-opacity=".4"/></linearGradient>
+    <radialGradient id="lampL" gradientUnits="userSpaceOnUse" cx="400" cy="74" r="440"><stop offset="0" stop-color="#ffa060" stop-opacity=".16"/><stop offset=".5" stop-color="#c04020" stop-opacity=".05"/><stop offset="1" stop-color="#c04020" stop-opacity="0"/></radialGradient>
+    <pattern id="cryptStones" width="90" height="44" patternUnits="userSpaceOnUse"><rect width="90" height="44" fill="#1a1c17"/><rect x="2" y="2" width="42" height="18" rx="1" fill="#22251e"/><rect x="47" y="2" width="41" height="18" rx="1" fill="#1f221b"/><rect x="-22" y="24" width="42" height="18" rx="1" fill="#20231c"/><rect x="24" y="24" width="42" height="18" rx="1" fill="#252820"/><rect x="69" y="24" width="42" height="18" rx="1" fill="#20231c"/><path d="M4 19h20M50 19h10M28 41h16" stroke="#2e3a22" stroke-width="2" opacity=".6"/><path d="M12 8l6 4M60 30l-3 5" stroke="#0f100d" stroke-width="1"/></pattern>
+    <pattern id="tiles" width="32" height="24" patternUnits="userSpaceOnUse"><rect width="32" height="24" fill="#1c1a16"/><rect x="1" y="1" width="30" height="22" fill="#4a463c"/><rect x="1" y="1" width="30" height="3" fill="#57524a"/><path d="M4 18q8 3 16-2" stroke="#3a3228" stroke-width="2" fill="none" opacity=".5"/></pattern>
     <filter id="toWhite" x="-50%" y="-50%" width="200%" height="200%"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
     <filter id="glowF" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
   </defs>`;
@@ -387,14 +397,18 @@ const ART = (() => {
 
   function knightDef(eq) { return knight(eq, eq.weapon); }
 
-  // 戰鬥場景
-  function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }) {
-    const k = body(knightDef(eq), pStates, false, wounds.p);
-    const m = body(MON[monsterId](), eStates, true, wounds.e);
-    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0 }[monsterId] || 1.0;
-    const fall = (d, dir) => d ? ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"` : '';
-    return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
-      <rect width="800" height="340" fill="url(#stones)"/>
+
+  // ── 區域背景 ──────────────────────────────────────────
+  // 每個區域給兩層：back 畫在角色後面（牆、地板、擺設），light 疊在最上面（光源與色調）
+  const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const bgSkull = (x, y, k = 1, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M-8 0q0-13 8-13t8 13v4h-3v4h-10v-4h-3z" fill="#b9ac92" stroke="${INK}" stroke-width="1.6"/><path d="M-6-4q0-7 6-8" stroke="#ded3bb" stroke-width="1.4" fill="none"/><circle cx="-3.5" cy="-2" r="2.5" fill="#120e0b"/><circle cx="3.5" cy="-2" r="2.5" fill="#120e0b"/><path d="M0 1l-1.4 2.4h2.8z" fill="#120e0b"/><path d="M-3 6.5v1.5M0 6.5v1.5M3 6.5v1.5" stroke="#120e0b" stroke-width=".9"/></g>`;
+  const bgBone = (x, y, len, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0H${len}" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/><path d="M0 0H${len}" stroke="#a89c84" stroke-width="3" stroke-linecap="round"/>${[[0, -2], [0, 2], [len, -2], [len, 2]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="2.4" fill="#a89c84" stroke="${INK}" stroke-width="1"/>`).join('')}</g>`;
+  const candle = (x, y, h = 12) => `<circle cx="${x}" cy="${y - h - 6}" r="26" fill="url(#glowC)"/><rect x="${x - 2.5}" y="${y - h}" width="5" height="${h}" fill="#cfc2a0" stroke="${INK}" stroke-width="1"/><path d="M${x - 3} ${y - h}q3 3 6 0" stroke="#e8dcc0" stroke-width="1.5" fill="none"/>
+    <path class="flame" d="M${x} ${y - h - 11}Q${x + 4} ${y - h - 5} ${x + 2} ${y - h - 1}Q${x} ${y - h + 1} ${x - 2} ${y - h - 1}Q${x - 4} ${y - h - 5} ${x} ${y - h - 11}Z" fill="#ffd890"/>`;
+  const vig = `<rect width="800" height="340" fill="url(#fog)" pointer-events="none"/><rect width="800" height="340" fill="url(#vig)" pointer-events="none"/>`;
+
+  const BG = {
+    dungeon: () => ({ back: `<rect width="800" height="340" fill="url(#stones)"/>
       ${[[300, '#16120e'], [220, '#100d0b'], [150, '#0a0807'], [90, '#040303']].map(([w, c]) => `<path d="M${400 - w} 292V${210 - w * 0.55}Q400 ${30 - w * 0.6} ${400 + w} ${210 - w * 0.55}V292Z" fill="${c}" stroke="#2c2620" stroke-width="${w > 200 ? 6 : 3}"/>`).join('')}
       <path d="M330 150v142M470 150v142M352 120v172M448 120v172" stroke="#1a1410" stroke-width="3" opacity=".6"/>
       ${[[96, 40], [728, 60], [36, 210], [770, 200]].map(([x, y]) => `<path d="M${x} ${y}q4 26-2 50q6-24 10-50" stroke="#16120e" stroke-width="2" fill="none"/>`).join('')}
@@ -404,12 +418,89 @@ const ART = (() => {
         <path class="flame" d="M${x} 80Q${x + 13} 100 ${x + 8} 114Q${x} 121 ${x - 8} 114Q${x - 13} 100 ${x} 80Z" fill="#e08a3a"/>
         <path class="flame" d="M${x} 95Q${x + 6} 105 ${x + 3} 113Q${x} 116 ${x - 3} 113Q${x - 6} 105 ${x} 95Z" fill="#ffe2a0"/>`).join('')}
       <path d="M0 292H800V340H0Z" fill="#14110e"/><ellipse cx="400" cy="292" rx="420" ry="40" fill="url(#floorLight)"/>
-      <path d="M0 292.5H800M0 312H800M120 292L60 340M280 292L250 340M400 292V340M520 292L550 340M680 292L740 340" stroke="#080706" stroke-width="2"/>
+      <path d="M0 292.5H800M0 312H800M120 292L60 340M280 292L250 340M400 292V340M520 292L550 340M680 292L740 340" stroke="#080706" stroke-width="2"/>`, light: `<g pointer-events="none"><rect width="800" height="340" fill="url(#coldS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#torchL)" style="mix-blend-mode:screen"/><rect width="800" height="340" fill="url(#torchR)" style="mix-blend-mode:screen"/></g>${vig}` }),
+
+    // 墓園地窖：兩側是一格格的壁龕，裡面塞著頭骨和骨頭；蠟燭、蜘蛛網、石棺；冷綠的光
+    crypt: () => {
+      let niches = '';
+      [[14, 230], [570, 786]].forEach(([x0, x1], side) => {
+        const cols = 4, w = (x1 - x0) / cols;
+        for (let r = 0; r < 3; r++) for (let c = 0; c < cols; c++) {
+          const i = side * 40 + r * 10 + c, x = x0 + c * w + 6, y = 30 + r * 76, nw = w - 12, nh = 52, cx = x + nw / 2, h = hash(i);
+          niches += `<path d="M${x} ${y + nh}V${y + 14}Q${cx} ${y - 8} ${x + nw} ${y + 14}V${y + nh}Z" fill="#0a0908" stroke="#3b3a30" stroke-width="3"/><path d="M${x - 4} ${y + nh + 2}h${nw + 8}" stroke="#2e2c24" stroke-width="5"/>`;
+          if (h < 0.55) niches += bgSkull(cx + (h - 0.3) * 20, y + nh - 8, 0.9 + h * 0.4, (h - 0.3) * 30);
+          if (h > 0.3) niches += bgBone(x + 6, y + nh - 4, nw - 14, -4 + h * 8);
+          if (h > 0.8) niches += bgSkull(cx - 10, y + nh - 6, 0.8, -20) + bgSkull(cx + 9, y + nh - 6, 0.8, 15);
+          if (r < 2 && hash(i + 7) > 0.78) niches += candle(cx + 12, y + nh);
+        }
+      });
+      const webs = `<path d="M0 0L70 0M0 0L0 60M0 0L60 44M0 0L34 66M12 0Q14 14 0 16M30 0Q30 30 0 36M52 0Q50 42 0 54" stroke="#9a968a" stroke-width=".9" fill="none" opacity=".35"/>`;
+      return {
+        back: `<rect width="800" height="340" fill="url(#cryptStones)"/>
+      ${[[300, '#121410'], [220, '#0d0f0c'], [150, '#080908'], [90, '#030303']].map(([w, c]) => `<path d="M${400 - w} 292V${210 - w * 0.55}Q400 ${30 - w * 0.6} ${400 + w} ${210 - w * 0.55}V292Z" fill="${c}" stroke="#2b2d25" stroke-width="${w > 200 ? 6 : 3}"/>`).join('')}
+      <path d="M352 292V150M448 292V150" stroke="#1a1c16" stroke-width="3" opacity=".6"/>
+      ${niches}
+      ${webs}<g transform="translate(800 0) scale(-1 1)">${webs}</g>
+      ${[[170, 70, 50], [630, 80, 40], [200, 0, 90]].map(([x, y, h]) => `<path d="M${x} ${y}v${h}" stroke="#2a3a1e" stroke-width="3" opacity=".7"/><path d="M${x} ${y + h}q-4 8 0 14" stroke="#3a4e26" stroke-width="2" fill="none" opacity=".6"/>`).join('')}
+      <path d="M0 292H800V340H0Z" fill="#12130f"/><ellipse cx="400" cy="292" rx="420" ry="40" fill="url(#floorLightC)"/>
+      <path d="M0 292.5H800" stroke="#060605" stroke-width="2"/>
+      ${[[40, 318, 0.9, -10], [150, 330, 0.8, 30], [690, 326, 0.9, -25], [760, 314, 1, 12]].map(([x, y, k, r]) => bgSkull(x, y, k, r)).join('')}
+      ${[[70, 324, 26, 14], [120, 314, 22, -30], [640, 318, 28, 170], [720, 334, 22, -8]].map(([x, y, l, r]) => bgBone(x, y, l, r)).join('')}
+      <g><path d="M-10 292V248h104l8 44Z" fill="#2c2b24" stroke="${INK}" stroke-width="2"/><path d="M-14 250h112l-4-12H-10Z" fill="#3a382f" stroke="${INK}" stroke-width="2"/><path d="M20 262h50M45 254v30" stroke="#1a1915" stroke-width="3"/></g>
+      <g transform="translate(726 292) rotate(-8)"><path d="M0 0L-8-120H40L56 0Z" fill="#2a1e14" stroke="${INK}" stroke-width="2"/><path d="M-4-60h52M0-30h52" stroke="#1a120c" stroke-width="2"/><path d="M38-120L60-70L48-60" fill="#1e150e" stroke="${INK}" stroke-width="2"/>${bgBone(6, -20, 26, -60)}</g>
+      ${candle(56, 248, 16)}${candle(68, 248, 10)}${candle(30, 248, 12)}`,
+        light: `<g pointer-events="none"><rect width="800" height="340" fill="url(#cryptS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#candleL)" style="mix-blend-mode:screen"/></g>${vig}`,
+      };
+    },
+
+    // 廢棄屠宰場：髒白磁磚牆、一路掛著豬屍的吊軌、排水溝、剁肉檯；吊燈偏紅的光
+    abattoir: () => {
+      const carcass = (x, top, len, k) => `<g class="sway" style="transform-origin:${x}px 30px;animation-delay:-${(hash(x) * 4).toFixed(2)}s">
+        <path d="M${x} 30V${top - 12}" stroke="#2a2622" stroke-width="3" stroke-dasharray="4 2"/>
+        <path d="M${x - 22} ${top - 12}H${x + 22}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M${x - 22} ${top - 12}H${x + 22}" stroke="#5e574e" stroke-width="2.5" stroke-linecap="round"/>
+        ${[-1, 1].map(d => `<path d="M${x + d * 9 * k} ${top + 8}L${x + d * 18} ${top - 10}" stroke="${INK}" stroke-width="${11 * k}" stroke-linecap="round"/><path d="M${x + d * 9 * k} ${top + 8}L${x + d * 18} ${top - 10}" stroke="#6a2620" stroke-width="${7 * k}" stroke-linecap="round"/><circle cx="${x + d * 18}" cy="${top - 11}" r="3.5" fill="#3a2a22" stroke="${INK}" stroke-width="1.2"/>`).join('')}
+        <path d="M${x - 14 * k} ${top}Q${x - 30 * k} ${top + len * 0.45} ${x - 14 * k} ${top + len}Q${x} ${top + len + 12} ${x + 12 * k} ${top + len}Q${x + 24 * k} ${top + len * 0.5} ${x + 14 * k} ${top}Q${x} ${top - 8} ${x - 14 * k} ${top}Z" fill="#5a1c16" stroke="${INK}" stroke-width="2.2"/>
+        <path d="M${x - 10 * k} ${top + 4}Q${x - 22 * k} ${top + len * 0.45} ${x - 10 * k} ${top + len - 4}" stroke="#c4a088" stroke-width="${5 * k}" fill="none" opacity=".75"/>
+        ${Array.from({ length: 6 }, (_, i) => `<path d="M${x - 6 * k} ${top + 14 + i * len / 8}q${12 * k} 4 ${18 * k} 0" stroke="#d8c4b0" stroke-width="2" fill="none" opacity=".7"/>`).join('')}
+        <path d="M${x + 2} ${top + len + 6}v${8 + hash(x + 1) * 14}" stroke="#4a0a08" stroke-width="2"/></g>`;
+      const hook = x => `<g class="sway" style="transform-origin:${x}px 30px;animation-delay:-${(hash(x) * 4).toFixed(2)}s"><path d="M${x} 30v${30 + hash(x) * 30}" stroke="#2a2622" stroke-width="2.5" stroke-dasharray="4 2"/><path d="M${x} ${60 + hash(x) * 30}v8q0 9-8 8q-6-1-5-8" stroke="${INK}" stroke-width="3.5" fill="none"/><path d="M${x} ${60 + hash(x) * 30}v8q0 9-8 8q-6-1-5-8" stroke="#7a6e60" stroke-width="1.6" fill="none"/></g>`;
+      const lamp = x => `<path d="M${x} 30v28" stroke="#1a1714" stroke-width="2"/><circle cx="${x}" cy="74" r="150" fill="url(#glowA)"/><path d="M${x - 22} 72L${x - 8} 58H${x + 8}L${x + 22} 72Z" fill="#2a2a26" stroke="${INK}" stroke-width="2"/><ellipse class="flame" cx="${x}" cy="74" rx="8" ry="4" fill="#ffcf80"/>`;
+      return {
+        back: `<rect width="800" height="340" fill="url(#tiles)"/>
+      <path d="M0 178H800V292H0Z" fill="#2a1d18"/><path d="M0 178H800" stroke="#14100d" stroke-width="5"/>
+      ${[[60, 150, 70], [230, 160, 40], [330, 150, 90], [470, 156, 60], [600, 150, 80], [760, 160, 50]].map(([x, y, h], i) => `<path d="M${x} ${y}q${8 + i * 3} -10 ${20 + i * 4} 2v${h}q-3 6-6 0l-2-${h - 20}q-3 ${h - 12}-6 ${h - 6}q-3 5-5-2Z" fill="#3e0a07" opacity=".75"/>`).join('')}
+      <path d="M340 292V120H460V292Z" fill="#0a0807" stroke="#2e2822" stroke-width="5"/><path d="M340 120L460 120M360 292V140M440 292V140" stroke="#1c1814" stroke-width="3"/>
+      ${Array.from({ length: 8 }, (_, i) => `<path d="M346 ${136 + i * 20}H454" stroke="#16120f" stroke-width="7"/>`).join('')}
+      <path d="M0 26H800" stroke="${INK}" stroke-width="9"/><path d="M0 25H800" stroke="#4a4038" stroke-width="4"/>
+      ${[40, 280, 520, 790].map(x => `<path d="M${x} 0V24" stroke="#2a2622" stroke-width="5"/>`).join('')}
+      ${hook(300)}${hook(380)}${hook(500)}${lamp(220)}${lamp(580)}
+      ${carcass(60, 70, 150, 1)}${carcass(140, 80, 130, 0.9)}${carcass(660, 76, 140, 0.95)}${carcass(748, 66, 156, 1.05)}
+      <path d="M0 292H800V340H0Z" fill="#1d1714"/><ellipse cx="400" cy="292" rx="420" ry="40" fill="url(#floorLightA)"/>
+      <path d="M0 292.5H800M0 306H800M0 322H800" stroke="#0c0908" stroke-width="2"/>${Array.from({ length: 14 }, (_, i) => `<path d="M${i * 60 + (i % 2) * 30} 292V340" stroke="#0c0908" stroke-width="1.5"/>`).join('')}
+      <path d="M380 318h40v12h-40Z" fill="#070605" stroke="#3a322a" stroke-width="2"/>${[386, 394, 402, 410].map(x => `<path d="M${x} 319v10" stroke="#3a322a" stroke-width="2"/>`).join('')}
+      <path d="M120 312Q260 300 384 322M690 314Q560 302 418 324" stroke="#3a0806" stroke-width="5" fill="none" opacity=".8"/>
+      <g><path d="M-6 230H110L104 292H96L92 244H14L10 292H2Z" fill="#3a2a1c" stroke="${INK}" stroke-width="2"/><path d="M-6 230H110V244H-6Z" fill="#4e3826" stroke="${INK}" stroke-width="2"/><path d="M10 232H96" stroke="#5a0e0a" stroke-width="3" opacity=".8"/>
+        <g transform="translate(66 228) rotate(-14)"><path d="M0 0H30V-18H4Z" fill="#8a8a86" stroke="${INK}" stroke-width="1.6"/><path d="M-22-4H0" stroke="#3b2a1d" stroke-width="5" stroke-linecap="round"/></g></g>
+      <g transform="translate(690 292)"><path d="M0 0V-40H60V0Z" fill="#2c2620" stroke="${INK}" stroke-width="2"/><path d="M-4-40H64V-46H-4Z" fill="#3a332b" stroke="${INK}" stroke-width="2"/><path d="M6-44Q30-62 54-44" fill="#4a0e0a" stroke="${INK}" stroke-width="1.5"/></g>`,
+        light: `<g pointer-events="none"><rect width="800" height="340" fill="url(#abS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#lampL)" style="mix-blend-mode:screen"/></g>${vig}`,
+      };
+    },
+  };
+
+  // 戰鬥場景
+  function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '') {
+    const bg = (BG[region] || BG.dungeon)();
+    const k = body(knightDef(eq), pStates, false, wounds.p);
+    const m = body(MON[monsterId](), eStates, true, wounds.e);
+    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0 }[monsterId] || 1.0;
+    const fall = (d, dir) => d ? ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"` : '';
+    return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
+      ${bg.back}
       <g>${blood.map(b => `<ellipse cx="${b.x}" cy="${b.y}" rx="${b.r}" ry="${b.r * 0.28}" fill="#4a0a08" opacity="${b.o}"/>`).join('')}</g>
       <ellipse cx="262" cy="300" rx="60" ry="10" fill="url(#shadow)"/><ellipse cx="540" cy="300" rx="${70 * ms}" ry="11" fill="url(#shadow)"/>
       <g transform="translate(262 300) scale(.74)"><g id="kn">${k.floor}<g${fall(dead.p, -1)}><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g></g>
       <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
-      <g pointer-events="none"><rect width="800" height="340" fill="url(#coldS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#torchL)" style="mix-blend-mode:screen"/><rect width="800" height="340" fill="url(#torchR)" style="mix-blend-mode:screen"/></g><rect width="800" height="340" fill="url(#fog)" pointer-events="none"/><rect width="800" height="340" fill="url(#vig)" pointer-events="none"/>
+      ${bg.light}
       <g id="pops"></g>
     </svg>`;
   }
