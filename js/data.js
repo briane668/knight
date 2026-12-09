@@ -134,6 +134,32 @@ const MONSTERS = {
       { name: '踢擊', part: ['legR', 'legL'], w: 1, say: '{A}一腳踹來', hit: '{A}的鐵靴踹中{D}的{L}', target: ['legR', 'legL', 'torso'], weapon: { name: '鐵靴', weight: 2, base: 4, type: 'blunt', acc: 0, crit: 0, critPen: 0 } },
     ],
   },
+  goblin: {
+    name: '哥布林', level: '易', terror: 4,
+    desc: '只到你腰那麼高，綠皮、尖耳朵、一嘴爛牙。單打獨鬥很弱，但牠快，而且專挑你看不到的地方捅。',
+    hint: '牠的刀很容易暴擊，但身體很脆。砍掉持刀的手，牠就只能用咬的。',
+    attrs: { str: 6, con: 6, agi: 14, skl: 11, wil: 5 },
+    armor: {}, hide: null, traits: {}, ai: 'feral',
+    parts: { armR: { name: '持刀手' }, armL: { name: '左手' }, head: { hp: 0.55 } },
+    attacks: [
+      { name: '捅刺', part: 'armR', w: 4, say: '{A}壓低身子，小刀往你的{L}捅過來', target: ['legR', 'legL', 'torso', 'armL'], weapon: { name: '生鏽小刀', weight: 0.4, base: 6, type: 'pierce', acc: 5, crit: 20, critPen: 0.75 } },
+      { name: '抓撓', part: 'armL', w: 1, say: '{A}伸出指甲往你臉上抓', fx: { sanity: -2, why: '指甲差點挖到你的眼睛。' }, target: ['head'], weapon: { name: '指甲', weight: 0.2, base: 3, type: 'slash', acc: 0, crit: 5, critPen: 0.5 } },
+      { name: '撕咬', part: 'head', w: 1, say: '{A}跳到你身上張嘴就咬', weapon: { name: '爛牙', weight: 0.2, base: 4, type: 'pierce', acc: -5, crit: 10, critPen: 0.5 } },
+    ],
+  },
+  orc: {
+    name: '獸人', level: '中', terror: 9,
+    desc: '比你高一個頭，肩膀寬得像門板。灰綠色的皮膚上全是刀疤，下巴伸出兩根獠牙，手裡是一把缺口的戰斧。',
+    hint: '皮厚、力氣大，一斧下來很痛，但動作慢。廢掉持斧的手臂，牠就只剩拳頭。',
+    attrs: { str: 15, con: 14, agi: 7, skl: 9, wil: 10 },
+    armor: { head: 'cap', arms: 'leath' }, hide: { slash: 1, pierce: 1, blunt: 0 }, traits: {}, ai: 'steady',
+    parts: { armR: { name: '持斧臂' }, armL: { name: '左臂' } },
+    attacks: [
+      { name: '斧劈', part: 'armR', w: 4, say: '{A}雙腳一沉，戰斧從頭頂劈向你的{L}', weapon: { name: '缺口戰斧', weight: 2.4, base: 8, type: 'slash', acc: -5, crit: 8, critPen: 0.5 } },
+      { name: '重拳', part: 'armL', w: 2, say: '{A}一拳往你臉上砸', hit: '{A}的拳頭砸在{D}的{L}上', target: ['head', 'torso'], weapon: { name: '拳頭', weight: 1.2, base: 5, type: 'blunt', acc: 5, crit: 5, critPen: 0.5 } },
+      { name: '頭槌', part: 'head', w: 0.6, say: '{A}低頭撞了過來', hit: '{A}的額頭撞在{D}的{L}上', target: ['head', 'torso'], weapon: { name: '額頭', weight: 1.5, base: 4, type: 'blunt', acc: 0, crit: 10, critPen: 0.5 }, fx: { sanity: -2, why: '眼前一陣發白。' } },
+    ],
+  },
   butcher: {
     name: '屠宰者', level: '極難', terror: 18,
     desc: '頭上套著浸透血的麻袋，一手是剁骨刀，一手是穿過手腕的肉鉤。它不想殺你，它想把你分成好幾塊。',

@@ -23,8 +23,7 @@ function playRun(build) {
     const node = row.slice().sort((a, b) => pref(b.type) - pref(a.type))[0];
     run.row = r;
     if (['fight', 'elite', 'boss'].includes(node.type)) {
-      const id = node.type === 'boss' ? REGIONS[run.region].boss.id : 'ghoul';
-      const mon = runMonster(run, node);
+      const mon = runMonster(run, node), id = mon.id;
       const c = new Combat({ attrs: run.attrs, eq: run.eq }, id, mon, run); let g = 0;
       while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.doRound(skilled(c));
       if (c.over !== 'win') return { dead: r, run };

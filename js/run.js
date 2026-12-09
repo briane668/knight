@@ -82,6 +82,7 @@ function makeMonster(id, row, nAffix, opt = {}) {
   }
   m.name = opt.name || names.join('') + m.name;
   m.affixes = keys.map(k => AFFIXES[k]);
+  m.id = id;
   return m;
 }
 
@@ -99,11 +100,13 @@ function newHero(build) {
 // ---------- 區域 ----------
 const REGIONS = {
   crypt: {
-    name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢。', up: 0, extra: 0,
+    name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢，哥布林跟著來撿剩的。', up: 0, extra: 0,
+    foes: [['ghoul', 60], ['goblin', 40]],
     boss: { id: 'ghoul', name: '食屍鬼之母', force: ['huge', 'rotten', 'frenzied'], up: 1, say: '巢穴最深處，一個腫脹的身影從骨堆裡站了起來。' },
   },
   abattoir: {
-    name: '廢棄屠宰場', note: '鎮上的舊屠宰場，十年前就關了。最近夜裡又傳出剁肉的聲音。', up: 2, extra: 1, needs: 'crypt',
+    name: '廢棄屠宰場', note: '鎮上的舊屠宰場，十年前就關了。最近夜裡又傳出剁肉的聲音，還有獸人在門口站崗。', up: 1, extra: 1, needs: 'crypt',
+    foes: [['orc', 45], ['ghoul', 35], ['goblin', 20]],
     boss: { id: 'butcher', name: '屠宰者', force: [], up: 0, say: '鐵鉤上掛滿了東西。最大的那個轉過身來。' },
   },
 };
@@ -123,7 +126,7 @@ function runMonster(run, node) {
   const R = REGIONS[run.region || 'crypt'];
   if (node.type === 'boss') return makeMonster(R.boss.id, run.row, 0, { force: R.boss.force, up: R.boss.up, name: R.boss.name });
   const n = node.type === 'elite' ? 2 : (Math.random() < 0.6 ? 1 : 0) + (R.extra && Math.random() < 0.5 ? 1 : 0);
-  return makeMonster('ghoul', run.row, Math.min(3, n), { up: R.up });
+  return makeMonster(wpick(R.foes), run.row, Math.min(3, n), { up: R.up });
 }
 // 一場仗打完，記下委託要的數字
 function tallyFight(run, c) {

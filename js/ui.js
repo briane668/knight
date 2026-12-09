@@ -6,7 +6,7 @@
   const KEY = 'knight.build.v1';
 
   // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
-  const OPEN_FOES = ['ghoul', 'butcher'];
+  const OPEN_FOES = ['ghoul', 'goblin', 'orc', 'butcher'];
   let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
 
   function loadBuild(saved) {
@@ -132,8 +132,7 @@
   const KEYS_ATTACK = ['1', '2', '3', '4', '5', '6'];
 
   function startFight(node) {
-    const id = node.type === 'boss' ? REGIONS[run.region].boss.id : 'ghoul';
-    const mon = runMonster(run, node);
+    const mon = runMonster(run, node), id = mon.id;
     gear = run.eq;
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;

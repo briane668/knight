@@ -456,7 +456,86 @@ const PIX = (() => {
     legR: (() => { const pts = [[18, -100], [24, -50], [28, -18]]; return { hurt: [24, -60, 12], box: [-6, -122, 60, 2], layers: [...limb(pts, 17, 14, CLOTH), { shape: poly([[8, -20], [50, -20], [54, 0], [4, 0]], [0, -0.4]), ramp: LEATHER.slice(0, 4) }] }; })(),
   };
 
-  const SPRITES = { ghoul: GHOUL, butcher: BUTCHER };
+  // ---------- 獸人 ----------
+  // 灰綠色的厚皮、獠牙、皮帶、一邊鐵護肩。站得直，比騎士高一個頭
+  const ORC = ['#0b0d08', '#171c10', '#25301a', '#344526', '#465c32', '#5b7440', '#728d50', '#8fa866'];
+  const TROUSER = ['#0d0b09', '#1b1713', '#2b241d', '#3c3228', '#4f4234'];
+  const ORCS = {
+    torso: {
+      hurt: [10, -150, 16], box: [-56, -206, 60, -70],
+      layers: [
+        { shape: ellipse(-4, -180, 42, 20), ramp: ORC },                                   // 肩
+        { shape: ellipse(4, -146, 40, 40), ramp: ORC, bias: 0.04 },                        // 胸
+        { shape: ellipse(4, -112, 34, 26), ramp: ORC, bias: -0.02 },                       // 肚子
+        { shape: poly([[-30, -98], [36, -98], [40, -74], [8, -66], [-34, -74]], [0, -0.1]), ramp: TROUSER, pattern: (i, j) => (i % 5 === 0 ? -1 : 0) }, // 腰布
+        { shape: ellipse(3, -98, 36, 6), ramp: LEATHER, bias: -0.1 },
+        { shape: poly([[-30, -186], [-22, -192], [36, -108], [28, -102]], [0.1, -0.3]), ramp: LEATHER, bias: -0.05 }, // 斜背帶
+      ],
+      detail: d => {
+        d.line(-2, -98, 8, -98, '#b88a34');
+        [[-16, -150], [-6, -134], [20, -166]].forEach(([x, y]) => d.line(x, y, x + 12, y + 6, '#2a1a10'));  // 刀疤
+        d.line(-4, -158, 22, -156, '#25301a'); d.line(6, -126, 12, -112, '#25301a');                    // 胸肌、腹線
+        for (let t = 0; t < 1; t += 0.2) d.set(-26 + t * 60, -186 + t * 82, '#8a6420');                 // 背帶鉚釘
+      },
+    },
+    head: {
+      hurt: [20, -216, 13, true], box: [-10, -240, 52, -180],
+      layers: [
+        { shape: ellipse(16, -212, 20, 19), ramp: ORC },
+        { shape: poly([[14, -206], [40, -204], [46, -194], [40, -184], [12, -186]], [0.5, -0.1]), ramp: ORC, bias: 0.05 }, // 下巴往前突
+        { shape: poly([[-4, -220], [-14, -226], [-6, -210]], [-0.5, -0.2]), ramp: ORC, bias: -0.05 },                   // 耳朵往後
+      ],
+      detail: d => {
+        d.line(20, -220, 38, -216, '#0b0d08'); d.line(20, -221, 36, -218, '#25301a');       // 眉骨
+        d.set(30, -214, '#ff5a3a'); d.set(33, -214, '#a01c10');                              // 眼
+        d.line(26, -192, 44, -194, '#0b0806');                                               // 嘴
+        d.force(30, -195, '#e9e0c4'); d.force(30, -198, '#e9e0c4'); d.force(30, -201, '#c4b996'); // 獠牙
+        d.force(40, -196, '#e9e0c4'); d.force(40, -199, '#c4b996');
+        d.line(6, -230, 22, -232, '#171c10'); d.line(4, -226, 8, -206, '#2a1a10');           // 剃了一半的頭、疤
+      },
+    },
+    armR: (() => { const pts = [[34, -178], [62, -150], [80, -172]]; return { hurt: [62, -156, 11], box: boxOf(pts, 20), layers: [...limb(pts, 15, 12, ORC), { shape: ellipse(...pts[1], 13, 10), ramp: LEATHER.slice(0, 5) }, { shape: ellipse(...pts[2], 10, 9), ramp: ORC, bias: 0.06 }] }; })(),
+    armL: (() => { const pts = [[-34, -178], [-50, -138], [-38, -106]]; return { hurt: [-48, -140, 11], box: boxOf([...pts, [-50, -196]], 22), layers: [...limb(pts, 14, 11, ORC), { shape: ellipse(...pts[1], 12, 10), ramp: LEATHER.slice(0, 5) }, { shape: ellipse(...pts[2], 10, 9), ramp: ORC, bias: 0.06 }, { shape: ellipse(-36, -184, 22, 14, -15), ramp: STEEL, bias: -0.05 }],
+      detail: d => { d.line(-54, -186, -18, -192, '#97a2ab'); [-48, -36, -24].forEach(x => d.set(x, -180, '#0b0c0e')); } }; })(),
+    legL: (() => { const pts = [[-18, -96], [-22, -50], [-20, -14]]; return { hurt: [-22, -58, 12], box: [-50, -116, 6, 2], layers: [...limb(pts, 16, 13, TROUSER), { shape: capsule(-21, -40, -20, -12, 13, 12), ramp: LEATHER.slice(0, 5) }, { shape: poly([[-40, -16], [-4, -16], [2, 0], [-44, 0]], [0, -0.4]), ramp: LEATHER.slice(0, 4) }] }; })(),
+    legR: (() => { const pts = [[16, -96], [22, -50], [26, -14]]; return { hurt: [22, -58, 12], box: [-8, -116, 58, 2], layers: [...limb(pts, 16, 13, TROUSER), { shape: capsule(23, -40, 26, -12, 13, 12), ramp: LEATHER.slice(0, 5) }, { shape: poly([[8, -16], [44, -16], [50, 0], [4, 0]], [0, -0.4]), ramp: LEATHER.slice(0, 4) }] }; })(),
+  };
+
+  // ---------- 哥布林 ----------
+  // 矮小、駝背、大耳朵、長鼻子，披著破麻布
+  const GOB = ['#0c0d07', '#1a1d0e', '#2c3315', '#43501d', '#5d6d27', '#7a8b34', '#9cab47', '#c0c869'];
+  const GOBLIN = {
+    torso: {
+      hurt: [4, -80, 10], box: [-28, -110, 32, -46],
+      layers: [
+        { shape: ellipse(2, -78, 20, 23, -15), ramp: GOB },
+        { shape: poly([[-20, -96], [18, -100], [24, -62], [10, -50], [-4, -58], [-22, -52]], [0, -0.15]), ramp: BURLAP, pattern: (i, j) => ((i * 3 + j) % 4 === 0 ? -1 : 0) },
+        { shape: ellipse(1, -64, 20, 4), ramp: LEATHER.slice(0, 4) },
+      ],
+      detail: d => { d.line(-18, -96, 16, -98, '#271b0f'); d.set(-2, -64, '#b88a34'); [[-8, -54], [4, -52], [16, -56]].forEach(([x, y]) => d.line(x, y, x, y + 4, '#3f2e1a')); },
+    },
+    head: {
+      hurt: [14, -114, 10, true], box: [-34, -140, 50, -90],
+      layers: [
+        { shape: poly([[2, -120], [-36, -128], [-30, -118], [-2, -108]], [-0.4, -0.3]), ramp: GOB, bias: -0.08 },      // 後面的耳朵
+        { shape: ellipse(12, -114, 19, 16), ramp: GOB },
+        { shape: poly([[24, -120], [48, -110], [46, -104], [26, -106]], [0.5, -0.2]), ramp: GOB, bias: 0.08 },        // 長鼻子
+        { shape: poly([[6, -118], [-28, -122], [-24, -112], [4, -106]], [-0.3, -0.4]), ramp: GOB, bias: 0.12 },         // 前面的耳朵
+      ],
+      detail: d => {
+        d.set(22, -118, '#ffe25a'); d.set(25, -118, '#0b0806'); d.line(18, -123, 28, -121, '#1a1d0e');   // 眼、眉
+        d.line(18, -102, 36, -102, '#0b0806');
+        [20, 26, 32].forEach((x, i) => d.force(x, -105 + (i % 2) * 3, '#d6cdb0'));                       // 爛牙
+        d.line(-20, -117, -2, -114, '#2c3315');
+      },
+    },
+    armR: (() => { const pts = [[14, -96], [30, -78], [44, -90]]; return { hurt: [30, -80, 7], box: boxOf(pts, 12), layers: [...limb(pts, 6.5, 5.5, GOB), { shape: ellipse(...pts[2], 6, 6), ramp: GOB, bias: 0.06 }] }; })(),
+    armL: (() => { const pts = [[-10, -96], [-22, -74], [-14, -56]]; return { hurt: [-22, -76, 7], box: boxOf(pts, 12), layers: [...limb(pts, 6.5, 5.5, GOB), { shape: ellipse(...pts[2], 6, 6), ramp: GOB, bias: 0.06 }], detail: claws(-14, -54, [[-4, 10], [2, 11], [6, 8]]) }; })(),
+    legL: (() => { const pts = [[-10, -56], [-18, -30], [-10, -8]]; return { hurt: [-16, -32, 7], box: [-34, -66, 8, 2], layers: [...limb(pts, 8, 6.5, GOB), { shape: poly([[-20, -10], [0, -10], [4, 0], [-22, 0]], [0, -0.4]), ramp: GOB, bias: -0.05 }] }; })(),
+    legR: (() => { const pts = [[8, -56], [18, -30], [14, -8]]; return { hurt: [16, -32, 7], box: [-6, -66, 40, 2], layers: [...limb(pts, 8, 6.5, GOB), { shape: poly([[4, -10], [26, -10], [32, 0], [2, 0]], [0, -0.4]), ramp: GOB, bias: -0.05 }] }; })(),
+  };
+
+  const SPRITES = { ghoul: GHOUL, butcher: BUTCHER, orc: ORCS, goblin: GOBLIN };
   const cache = {};
   function knightPart(eq, id, damaged = false) {
     const key = 'k' + id + [eq.head, eq.torso, eq.arms, eq.legs, eq.shield].join() + damaged;

@@ -271,6 +271,38 @@ const ART = (() => {
       },
     }),
     fallen: () => knight({ head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail', shield: 'none' }, 'greatsword', true),
+    orc: () => {
+      const ax = `<g transform="translate(80 -172) rotate(18) scale(1.3)">${PIX.weapon('axe')}${marks(0, 0, TIP.axe[0], -TIP.axe[1])}</g>`;
+      const P = id => ({ svg: PIX.part('orc', id), px: d => PIX.part('orc', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-18, -96], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [-34, -178], droop: 20, lay: [-100, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [16, -96], droop: 0, lay: [70, -90], ...P('legR') },
+          head: { pivot: [14, -192], droop: 0, lay: [120, 40], ...P('head') },
+          armR: { pivot: [34, -178], droop: 120, lay: [100, 150], svg: ax + PIX.part('orc', 'armR'), px: d => ax + PIX.part('orc', 'armR', d) },
+        },
+      };
+    },
+    goblin: () => {
+      const kn = `<g transform="translate(44 -90) rotate(60) scale(1.1)">${PIX.weapon('rondel')}${marks(0, 0, TIP.rondel[0], -TIP.rondel[1])}</g>`;
+      const P = id => ({ svg: PIX.part('goblin', id), px: d => PIX.part('goblin', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-10, -56], droop: 0, lay: [-40, 90], ...P('legL') },
+          armL: { pivot: [-10, -96], droop: 25, lay: [-60, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [8, -56], droop: 0, lay: [44, -90], ...P('legR') },
+          head: { pivot: [6, -100], bite: [14, -118, 10], droop: 0, lay: [80, 40], ...P('head') },
+          armR: { pivot: [14, -96], droop: 90, lay: [70, 120], svg: kn + PIX.part('goblin', 'armR'), px: d => kn + PIX.part('goblin', 'armR', d) },
+        },
+      };
+    },
     // 像素版屠宰者
     butcher: () => {
       const cl = `<g transform="translate(104 -254) rotate(-12)">${PIX.weapon('cleaver')}${marks(0, 0, TIP.cleaver[0], -TIP.cleaver[1])}</g>`;
@@ -344,7 +376,7 @@ const ART = (() => {
   function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }) {
     const k = body(knightDef(eq), pStates, false, wounds.p);
     const m = body(MON[monsterId](), eStates, true, wounds.e);
-    const ms = monsterId === 'butcher' ? 0.86 : monsterId === 'ghoul' ? 1.25 : 1.0;
+    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05 }[monsterId] || 1.0;
     const fall = (d, dir) => d ? ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"` : '';
     return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
       <rect width="800" height="340" fill="url(#stones)"/>
