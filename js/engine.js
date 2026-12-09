@@ -137,6 +137,9 @@ function mods(f) {
   return { tired, evaMult, evaFlat, acc, dmgMult, init, canBlock, weapon, grip, downed: !f.isPlayer && legs === 0, arms, legs };
 }
 
+// 測試用：true 時只要閃過怪物的攻擊就一定擒拿成功，正式版記得改回 false
+const GRAB_TEST = true;
+
 const KIND = {
   attack: { name: '攻擊', cost: 1,   acc: 0,   dmg: 1 },
   power:  { name: '重擊', cost: 1.8, acc: -10, dmg: 1.5 },
@@ -375,7 +378,7 @@ class Combat {
       this.fx(d, 'dodge');
       // 擒拿：主角閃過怪物的攻擊，有機會抓住出招的那條肢體
       const limb = atk && atk.part.find(id => ok(a, id));
-      if (d.isPlayer && limb && !this.grab && d.parts.armL.state === 'ok' && roll(clamp(20 + d.attrs.agi * 1.5 + d.attrs.skl * 0.5, 0, 60))) {
+      if (d.isPlayer && limb && !this.grab && d.parts.armL.state === 'ok' && roll(GRAB_TEST ? 100 : clamp(20 + d.attrs.agi * 1.5 + d.attrs.skl * 0.5, 0, 60))) {
         this.grab = { part: limb };
         this.say(`你側身讓過，左手一把扣住了${nm(a)}的${bare(a.parts[limb].name)}！`, 'good');
         this.fx(a, 'grab', { part: limb });
