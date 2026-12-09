@@ -51,7 +51,8 @@ const PIX = (() => {
         if (!n) continue;
         const [nx, ny] = n, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
         let b = nx * L[0] + ny * L[1] + nz * L[2];
-        b = 0.04 + 0.96 * Math.pow(Math.max(0, b), 1.35);
+        const amb = spec.amb || 0.04;
+        b = amb + (1 - amb) * Math.pow(Math.max(0, b), 1.35);
         b = Math.max(0, Math.min(0.999, b + BAYER[(j % 4) * 4 + (i % 4)] / ramp.length * 1.1 + (ly_.bias || 0)));
         let idx = Math.floor(b * ramp.length);
         if (ly_.pattern) idx = Math.max(0, Math.min(ramp.length - 1, idx + ly_.pattern(i, j)));
@@ -202,7 +203,7 @@ const PIX = (() => {
   const LEATHER = ['#100906', '#22150c', '#382314', '#52351e', '#6e4a2a', '#8e6339', '#b0834e'];
   const CLOTH = ['#0c0a08', '#1a1511', '#2a221b', '#3b3027', '#4e4135', '#655546'];
   const QUILT = ['#120e09', '#262014', '#3a3020', '#50432d', '#685838', '#827048'];
-  const HSKIN = ['#170c08', '#341e15', '#553424', '#784d34', '#9a6a4a', '#bc8b66', '#d9ad88'];
+  const HSKIN = ['#3a2218', '#5c3826', '#7e5036', '#a06a4a', '#bf8a64', '#d9a982', '#efc8a2'];
   const RED = ['#120303', '#2a0705', '#460c09', '#68130e', '#8c1b14', '#b02a1d', '#cc4430'];
   const GOLD = ['#2a1a06', '#5a3e12', '#8a6420', '#b88a34', '#e0b858', '#f6dc90'];
   const WOOD = ['#100905', '#22150a', '#382312', '#50341b', '#6a4826', '#865e33'];
@@ -228,13 +229,13 @@ const PIX = (() => {
         L.push({ shape: ellipse(1, -171, 19, 5), ramp: STEEL, bias: -0.1 });
       } else if (Hd === 'coif') {
         L.push({ shape: ellipse(0, -190, 20, 22), ...mat('coif') });
-        L.push({ shape: ellipse(10, -188, 8, 11), ramp: HSKIN, line: false });
+        L.push({ shape: ellipse(10, -188, 9, 12), ramp: HSKIN, line: false, bias: 0.2 });
       } else {
-        L.push({ shape: ellipse(2, -190, 14, 16), ramp: HSKIN });
+        L.push({ shape: ellipse(2, -190, 16, 18), ramp: HSKIN, bias: 0.15 });
         L.push({ shape: ellipse(-2, -201, 15, 8, -10), ramp: Hd === 'cap' ? LEATHER : CLOTH.slice(0, 3) });
       }
       return {
-        hurt: [0, -212, 13, true], box: [-24, -220, 32, -162], layers: L,
+        amb: 0.3, hurt: [0, -212, 13, true], box: [-26, -222, 34, -160], layers: L,
         detail: d => {
           if (Hd === 'helm') {
             d.line(6, -195, 24, -194, '#050404'); d.line(6, -198, 22, -197, '#c3cbd1');
@@ -249,12 +250,13 @@ const PIX = (() => {
     if (id === 'torso') {
       const L = [
         { shape: ellipse(-1, -84, 28, 9), ...mat(G === 'plate' ? 'plate' : G) },
-        { shape: ellipse(0, -130, 29, 38), ...mat(T) },
+        { shape: ellipse(0, -130, 33, 40), ...mat(T) },
+        ...(T === 'plate' ? [{ shape: ellipse(2, -136, 22, 24), ramp: STEEL, bias: 0.12 }] : []),
         { shape: ellipse(0, -97, 26, 9), ramp: LEATHER, bias: -0.15 },
       ];
       if (T === 'mail') L.push({ shape: poly([[-13, -160], [13, -160], [17, -100], [-17, -100]]), ramp: RED });
       return {
-        hurt: [6, -132, 13], box: [-34, -172, 34, -72], layers: L,
+        amb: 0.3, hurt: [6, -132, 13], box: [-38, -174, 38, -72], layers: L,
         detail: d => {
           d.line(-26, -97, 26, -97, '#1a100a'); d.line(-2, -100, 4, -100, '#e0b858'); d.line(-2, -97, 4, -97, '#b88a34');
           if (T === 'plate') { d.line(3, -166, 1, -104, '#eef2f4'); d.line(-6, -164, -6, -104, '#b88a34'); d.line(13, -162, 12, -104, '#b88a34'); [-148, -130, -114].forEach(y => d.line(-26, y, 26, y + 4, '#1c2024')); }
@@ -267,11 +269,11 @@ const PIX = (() => {
       const R = id === 'armR';
       const pts = R ? [[20, -156], [28, -132], [44, -128]] : [[-24, -154], [-24, -126], [-2, -114]];
       const L = [
-        { shape: capsule(...pts[0], ...pts[1], 7.5, 6.5), ...mat(A) },
-        { shape: capsule(...pts[1], ...pts[2], 6.5, 5.5), ...mat(A) },
+        { shape: capsule(...pts[0], ...pts[1], 11, 9.5), ...mat(A) },
+        { shape: capsule(...pts[1], ...pts[2], 9.5, 8), ...mat(A) },
       ];
-      if (plateA) L.push({ shape: ellipse(...pts[1], 6.5, 6.5), ramp: STEEL, bias: 0.1 });
-      L.push({ shape: ellipse(...pts[2], 6, 6), ramp: plateA ? STEEL : LEATHER.slice(0, 5) });
+      if (plateA) L.push({ shape: ellipse(...pts[1], 9.5, 9.5), ramp: STEEL, bias: 0.1 });
+      L.push({ shape: ellipse(...pts[2], 8.5, 8.5), ramp: plateA ? STEEL : LEATHER.slice(0, 5) });
       L.push({ shape: ellipse(pts[0][0], pts[0][1] - 3, A === 'none' || A === 'leath' ? 11 : 15, A === 'none' || A === 'leath' ? 10 : 12, R ? 10 : -10), ...mat(A === 'none' ? T : A) });
       const sh = !R && eq.shield;
       if (sh === 'kite') {
@@ -283,7 +285,7 @@ const PIX = (() => {
         L.push({ shape: ellipse(4, -114, 7, 7), ramp: STEEL, bias: 0.1 });
       }
       return {
-        hurt: R ? [26, -142, 7] : [-24, -138, 7], box: R ? [2, -176, 56, -116] : sh ? [-36, -176, 40, -56] : [-42, -176, 10, -100], layers: L,
+        amb: 0.3, hurt: R ? [26, -142, 9] : [-24, -138, 9], box: R ? [-2, -180, 60, -110] : sh ? [-40, -180, 44, -56] : [-46, -180, 14, -96], layers: L,
         detail: d => {
           if (sh === 'kite') { d.line(4, -150, 4, -82, '#e0b858'); d.line(-10, -130, 18, -130, '#e0b858'); d.line(5, -150, 5, -82, '#8a6420'); }
           if (sh === 'round') for (let a = 0; a < 6.28; a += 1.05) d.set(4 + Math.cos(a) * 22, -114 + Math.sin(a) * 22, '#c3cbd1');
@@ -295,20 +297,20 @@ const PIX = (() => {
     const pts = R ? [[10, -86], [15, -48], [17, -10]] : [[-13, -86], [-16, -48], [-17, -10]];
     const toe = R ? 36 : -2;
     const L = [
-      { shape: capsule(...pts[0], ...pts[1], 9, 7.5), ...mat(G) },
-      { shape: capsule(...pts[1], ...pts[2], 7.5, 6.5), ...mat(G) },
+      { shape: capsule(...pts[0], ...pts[1], 13, 11), ...mat(G) },
+      { shape: capsule(...pts[1], ...pts[2], 11, 9.5), ...mat(G) },
     ];
-    if (plateG || G === 'mail') L.push({ shape: ellipse(...pts[1], 8, 7.5), ramp: STEEL, bias: 0.08 });
-    L.push({ shape: poly([[pts[2][0] - 9, -12], [pts[2][0] + 6, -12], [toe, -5], [toe + 1, 0], [pts[2][0] - 10, 0]], [0, -0.4]), ramp: plateG ? STEEL : LEATHER.slice(0, 4) });
-    if (plateG) L.push({ shape: poly([[pts[0][0] - 12, -90], [pts[0][0] + 12, -90], [pts[0][0] + 11, -66], [pts[0][0] - 11, -66]], [0, -0.1]), ramp: STEEL, pattern: (i, j) => (j % 3 === 0 ? -2 : 0) });
-    return { hurt: [pts[1][0], -66, 8], box: [-34, -96, 42, 2], layers: L };
+    if (plateG || G === 'mail') L.push({ shape: ellipse(...pts[1], 11, 10), ramp: STEEL, bias: 0.08 });
+    L.push({ shape: poly([[pts[2][0] - 12, -14], [pts[2][0] + 9, -14], [toe, -5], [toe + 2, 0], [pts[2][0] - 13, 0]], [0, -0.4]), ramp: plateG ? STEEL : LEATHER.slice(0, 4) });
+    if (plateG) L.push({ shape: poly([[pts[0][0] - 15, -92], [pts[0][0] + 15, -92], [pts[0][0] + 14, -64], [pts[0][0] - 14, -64]], [0, -0.1]), ramp: STEEL, pattern: (i, j) => (j % 3 === 0 ? -2 : 0) });
+    return { amb: 0.3, hurt: [pts[1][0], -66, 10], box: [-38, -98, 46, 2], layers: L };
   }
 
   // 武器：握把在原點，刃朝上（-y）
   const WSPEC = {
-    longsword: { box: [-14, -90, 14, 22], layers: [{ shape: poly([[-3, -2], [-3, -74], [0, -86], [3, -74], [3, -2]], [-0.35, -0.4]), ramp: STEEL }, { shape: capsule(-12, 0, 12, 0, 2.2), ramp: GOLD }, { shape: capsule(0, 2, 0, 13, 2.4), ramp: LEATHER }, { shape: ellipse(0, 16, 3.8, 3.8), ramp: GOLD }] },
-    greatsword: { box: [-20, -122, 20, 34], layers: [{ shape: poly([[-4, -2], [-4, -104], [0, -118], [4, -104], [4, -2]], [-0.35, -0.4]), ramp: STEEL }, { shape: capsule(-17, 0, 17, 0, 2.6), ramp: GOLD }, { shape: capsule(0, 2, 0, 25, 2.6), ramp: LEATHER }, { shape: ellipse(0, 29, 4.5, 4.5), ramp: GOLD }] },
-    rondel: { box: [-8, -42, 8, 20], layers: [{ shape: poly([[-2.2, -2], [-2.2, -30], [0, -37], [2.2, -30], [2.2, -2]], [-0.35, -0.4]), ramp: STEEL }, { shape: ellipse(0, -1, 5, 5), ramp: GOLD }, { shape: capsule(0, 2, 0, 11, 2.4), ramp: LEATHER }, { shape: ellipse(0, 13, 5, 5), ramp: GOLD }] },
+    longsword: { box: [-14, -90, 14, 22], layers: [{ shape: poly([[-3, -2], [-3, -74], [0, -86], [3, -74], [3, -2]], [-0.35, -0.4]), ramp: STEEL, bias: 0.3 }, { shape: capsule(-12, 0, 12, 0, 2.2), ramp: GOLD }, { shape: capsule(0, 2, 0, 13, 2.4), ramp: LEATHER }, { shape: ellipse(0, 16, 3.8, 3.8), ramp: GOLD }] },
+    greatsword: { box: [-20, -122, 20, 34], layers: [{ shape: poly([[-4, -2], [-4, -104], [0, -118], [4, -104], [4, -2]], [-0.35, -0.4]), ramp: STEEL, bias: 0.3 }, { shape: capsule(-17, 0, 17, 0, 2.6), ramp: GOLD }, { shape: capsule(0, 2, 0, 25, 2.6), ramp: LEATHER }, { shape: ellipse(0, 29, 4.5, 4.5), ramp: GOLD }] },
+    rondel: { box: [-8, -42, 8, 20], layers: [{ shape: poly([[-2.2, -2], [-2.2, -30], [0, -37], [2.2, -30], [2.2, -2]], [-0.35, -0.4]), ramp: STEEL, bias: 0.3 }, { shape: ellipse(0, -1, 5, 5), ramp: GOLD }, { shape: capsule(0, 2, 0, 11, 2.4), ramp: LEATHER }, { shape: ellipse(0, 13, 5, 5), ramp: GOLD }] },
     mace: { box: [-16, -78, 16, 18], layers: [{ shape: capsule(0, 14, 0, -54, 2.6), ramp: WOOD }, { shape: ellipse(0, -62, 10, 10), ramp: STEEL }], detail: d => [[-12, -62], [12, -62], [0, -74], [-8, -70], [8, -70], [-8, -54], [8, -54]].forEach(([x, y]) => d.force(x, y, '#c3cbd1')) },
     axe: { box: [-6, -74, 32, 18], layers: [{ shape: capsule(0, 14, 0, -66, 2.6), ramp: WOOD }, { shape: poly([[2, -68], [18, -74], [29, -64], [28, -44], [15, -48], [2, -46]], [-0.3, -0.45]), ramp: STEEL }], detail: d => d.line(28, -64, 27, -45, '#eef2f4') },
     warhammer: { box: [-14, -116, 30, 36], layers: [{ shape: capsule(0, 32, 0, -92, 2.6), ramp: WOOD }, { shape: poly([[-10, -102], [10, -102], [10, -89], [-10, -89]], [-0.3, -0.45]), ramp: STEEL }, { shape: poly([[10, -100], [26, -95], [10, -91]]), ramp: STEEL }] },
