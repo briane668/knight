@@ -430,12 +430,23 @@
       pose(mix(P1, P2, k ** 2.4));
       if (tipEl && hiltEl) { trail.push({ T: at(tipEl), H: at(hiltEl) }); if (trail.length > 14) trail.shift(); drawTrail(); }
     });
-    impact();
+    const res = impact() || {};
     tween(power ? 300 : 220, k => { [blade, edge, ...lines].forEach(e => e.setAttribute('opacity', (1 - k) * (e === blade ? .9 : .8))); })
       .then(() => [blade, edge, ...lines].forEach(e => e.remove()));
     const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
-    await wait(power ? 150 : 90); // 頓格
-    if (bodyOf(who) === b) await tween(320, k => pose(mix(P2, P0, easeOut(k))));
+    let end = P2;
+    if (res.stuck && bodyOf(who) === b) {
+      // 砍進肉裡：刃再往裡吃一點，卡住、使力，再猛地拔出來（像劈柴）
+      const P3 = { ...P2, x: P2.x + 7, arm: P2.arm + (power ? 9 : 6), lean: P2.lean + 3, y: P2.y + 2 };
+      await tween(power ? 140 : 110, k => pose(mix(P2, P3, easeOut(k))));
+      await tween(power ? 380 : 280, k => pose({ ...P3, arm: P3.arm + Math.sin(k * 46) * 1.6 * (1 - k), lean: P3.lean + Math.sin(k * 31) * 0.8 }));
+      const P4 = { ...P3, x: P3.x - 20, arm: P3.arm - 32, lean: P3.lean - 10, y: P3.y - 2 };
+      if (res.yank) res.yank();
+      await tween(power ? 150 : 120, k => pose(mix(P3, P4, easeIn(k))));
+      end = P4;
+    } else await wait(power ? 150 : 90); // 頓格
+    if (res.after) res.after();
+    if (bodyOf(who) === b) await tween(320, k => pose(mix(end, P0, easeOut(k))));
   }
 
   // 在被砍中的部位留下傷口：換算成部位自己的座標，之後重畫也會留著
@@ -522,17 +533,26 @@
         const at = spot(def, part);
         if (hits.length) {
           const sev = hits.some(x => x.kind === 'severed');
-          spray(at, dir, sev ? 34 : ev.power ? 22 : 14, sev);
+          hurt(def);
           if (sev) {
+            spray(at, dir, 34, true);
             // 斷口一陣一陣地噴血，配上慘叫
             [220, 520, 860, 1250].forEach((ms, i) => setTimeout(() => spray(spot(def, part), dir, 18 - i * 3, i < 2, false), ms));
             scream(def);
+            pending.push(react(def, part, ev.power, false, true));
+            cracks();
+            return;
           }
-          hurt(def);
-          if (!sev) addWound(def, part, at, ev.power);
-          const r = react(def, part, ev.power, false, sev);
-          if (sev) pending.push(r);
-          cracks();
+          // 沒斷：刃卡在肉裡，拔出來時血跟著刃噴回攻擊者那邊
+          spray(at, dir, ev.power ? 8 : 5, false, true);
+          addWound(def, part, at, ev.power);
+          // 卡住的時候，被砍的部位被刃拖著輕輕抖
+          const g = bodyOf(def)?.querySelector(`[data-part="${part}"] > .sw`);
+          return {
+            stuck: true,
+            yank: () => { spray(spot(def, part), -dir, ev.power ? 22 : 14, ev.power, false); if (g) g.style.transform = ''; },
+            after: () => { react(def, part, ev.power, false, false); cracks(); },
+          };
         } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); }
       }, () => spot(def, part));
       await wait(120);
