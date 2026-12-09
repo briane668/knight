@@ -268,13 +268,15 @@ const PIX = (() => {
     }
     if (id === 'armL' || id === 'armR') {
       const R = id === 'armR';
-      const pts = R ? [[18, -154], [22, -122], [40, -106]] : eq.shield && eq.shield !== 'none' ? [[-24, -154], [-24, -126], [-2, -114]] : [[-24, -154], [-26, -124], [-16, -100]];
+      const far = !R && !(eq.shield && eq.shield !== 'none');
+      const pts = R ? [[18, -154], [22, -122], [40, -106]] : eq.shield && eq.shield !== 'none' ? [[-24, -154], [-24, -126], [-2, -114]] : [[0, -152], [24, -142], [44, -130]];
       const L = [
-        { shape: capsule(...pts[0], ...pts[1], 11, 9.5), ...mat(A) },
-        { shape: capsule(...pts[1], ...pts[2], 9.5, 8), ...mat(A) },
+        // 遠側（左手）在身體另一邊：細一點、暗一點，表現距離
+        { shape: capsule(...pts[0], ...pts[1], far ? 8.5 : 11, far ? 7.5 : 9.5), ...mat(A), bias: far ? -0.18 : 0 },
+        { shape: capsule(...pts[1], ...pts[2], far ? 7.5 : 9.5, far ? 6.5 : 8), ...mat(A), bias: far ? -0.18 : 0 },
       ];
       if (plateA) L.push({ shape: ellipse(...pts[1], 9.5, 9.5), ramp: STEEL, bias: 0.1 });
-      L.push({ shape: ellipse(...pts[2], 8.5, 8.5), ramp: plateA ? STEEL : LEATHER.slice(0, 5) });
+      L.push({ shape: ellipse(...pts[2], far ? 6.5 : 8.5, far ? 6.5 : 8.5), ramp: plateA ? STEEL : LEATHER.slice(0, 5) });
       L.push({ shape: ellipse(pts[0][0], pts[0][1] - 3, A === 'none' || A === 'leath' ? 11 : 15, A === 'none' || A === 'leath' ? 10 : 12, R ? 10 : -10), ...mat(A === 'none' ? T : A) });
       const sh = !R && eq.shield !== 'none' && eq.shield;
       if (sh === 'kite') {
@@ -286,7 +288,7 @@ const PIX = (() => {
         L.push({ shape: ellipse(4, -114, 7, 7), ramp: STEEL, bias: 0.1 });
       }
       return {
-        amb: 0.3, hurt: R ? [22, -132, 9] : [-24, -138, 9], box: R ? [-4, -180, 60, -88] : sh ? [-40, -180, 44, -56] : [-46, -180, 36, -116], layers: L,
+        amb: 0.3, hurt: R ? [22, -132, 9] : [-24, -138, 9], box: R ? [-4, -180, 60, -88] : sh ? [-40, -180, 44, -56] : [-24, -180, 76, -108], layers: L,
         detail: d => {
           if (sh === 'kite') { d.line(4, -150, 4, -82, '#e0b858'); d.line(-10, -130, 18, -130, '#e0b858'); d.line(5, -150, 5, -82, '#8a6420'); }
           if (sh === 'round') for (let a = 0; a < 6.28; a += 1.05) d.set(4 + Math.cos(a) * 22, -114 + Math.sin(a) * 22, '#c3cbd1');
