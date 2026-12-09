@@ -284,6 +284,7 @@
     renderLog();
     if (combat.over) {
       const win = combat.over === 'win';
+      if (!combat._sfxEnd) { combat._sfxEnd = 1; setTimeout(() => win ? SFX.bell() : SFX.death(), 600); }
       $('controls').innerHTML = `<div class="end-box"><b>${win ? '你活了下來' : '你死了'}</b>
         <button class="go" id="onward">${win ? (combat.node.type === 'boss' ? '走出地牢' : '搜刮戰利品') : '眼前一黑……'}</button></div>`;
       playEvents();
@@ -304,6 +305,7 @@
     }
     const c1 = attackCost(p, 'attack'), c2 = attackCost(p, 'power');
     const it = combat.intentInfo();
+    if (it.kind === 'power' && combat._sfxChg !== combat.round) { combat._sfxChg = combat.round; setTimeout(SFX.charge, 300); }
     $('controls').innerHTML = `<div class="intent ${it.kind}"><b>${esc(it.title)}</b>${it.hint ? `<span>${esc(it.hint)}</span>` : ''}</div><div class="acts">
       <div class="seg" role="group" aria-label="攻擊方式">
         <button class="act${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}">攻擊<small>耗耐 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}</small></button>
@@ -453,6 +455,7 @@
       edge.setAttribute('d', `M${P(outer)}`);
       lines.forEach((l, i) => { const f = 0.7 + i * 0.1; l.setAttribute('d', 'M' + P(trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * f + (i - 1) * 3, y: t.H.y + (t.T.y - t.H.y) * f })))); });
     };
+    SFX.swing(power);
     await tween(power ? 150 : 120, k => {
       pose(mix(P1, P2, k ** 2.4));
       if (tipEl && hiltEl) { trail.push({ T: at(tipEl), H: at(hiltEl) }); if (trail.length > 14) trail.shift(); drawTrail(); }
@@ -469,6 +472,7 @@
       await tween(power ? 140 : 100, k => pose({ ...P3, arm: P3.arm + Math.sin(k * 30) * 1.2 * (1 - k) }));
       const P4 = { ...P3, x: P3.x - 20, arm: P3.arm - 32, lean: P3.lean - 10, y: P3.y - 2 };
       if (res.yank) res.yank();
+      SFX.yank(power);
       await tween(power ? 80 : 65, k => pose(mix(P3, P4, easeOut(k))));
       end = P4;
     } else await wait(power ? 150 : 90); // 頓格
@@ -537,6 +541,7 @@
   }
 
   function scream(who) {
+    SFX.scream(who);
     const fx = $('fx'), at = spot(who, 'head');
     const t = mk('text', { x: at.x, y: at.y - 30, 'text-anchor': 'middle', fill: '#e8d8c0', stroke: '#000', 'stroke-width': 4, 'paint-order': 'stroke', 'font-size': 30, 'font-weight': 900, 'font-family': '"Noto Serif TC",serif' });
     t.textContent = who === 'p' ? '呃啊——！' : pick(['嘰啊啊啊——！', '嘶——！！', '咯啊啊——！']);
@@ -612,6 +617,7 @@
         if (G) G.sw.setAttribute('transform', `rotate(${(Math.sin(k * 40) * 4 * (1 - k)).toFixed(2)} ${G.px} ${G.py})`); // 被鋸的肢體跟著抽搐
         kb.setAttribute('transform', `translate(${(H.dx - s * 6).toFixed(1)} 0)`);
       });
+      SFX.saw(i);
       spray(spot('e', part), 1, 6 + i * 4, false, false);
       addWound('e', part, spot('e', part), i === 2);
     }
@@ -644,6 +650,7 @@
     await tween(90, k => { setR(lerp(up, best.a, k * k), lerp(H.lean - 6, H.lean + 14, k)); kb.setAttribute('transform', `translate(${lerp(H.dx - 8, H.dx + 10, k).toFixed(1)} 0)`); });
     hold = null;
     const res = impact() || {};
+    SFX.thunk();
     sparks(T, 1);
     popText('e', '暈眩', '#ffe28a');
     if (res.after) res.after();
@@ -669,6 +676,7 @@
     if (L) L.sw.setAttribute('transform', '');
     await tween(220, k => { const e = k * k; knight(lerp(-16, 20, e), H.dx - 10 + 22 * e); mon(lerp(H.pull + 34, -90, e), -6 - 40 * Math.sin(k * Math.PI), lerp(-8, 24, e)); });
     const res = impact() || {};
+    SFX.slam();
     const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
     const at = spot('e', 'torso');
     for (let i = 0; i < 8; i++) { const r = mk('rect', { x: at.x + rnd(-30, 50), y: at.y + rnd(-60, 30), width: 4, height: 4, fill: '#6a5f52' }); tween(500, k => setA(r, { y: +r.getAttribute('y') + k * 4, opacity: 1 - k })).then(() => r.remove()); } // 牆上碎石
@@ -689,7 +697,8 @@
     else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
   }
   const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'] };
-  const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true), 200 + i * 250));
+  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff' };
+  const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => { SFX[CUES[x.kind]](); popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true); }, 200 + i * 250));
   async function playRound(evs) {
     pending = [];
     const first = evs.findIndex(x => x.kind === 'swing');
@@ -711,11 +720,13 @@
       await (ev.cut ? (fn => grabCut(part, fn)) : ev.anim === 'pommel' ? grabPommel : ev.anim === 'throw' ? grabThrow : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
-        if (grab) setTimeout(() => popText(ev.who, '擒住！', '#e0b858', grab.part), 250);
+        if (grab) setTimeout(() => SFX.grunt() || popText(ev.who, '擒住！', '#e0b858', grab.part), 250);
         popEvents(rest);
         if (hits.length) {
           const sev = hits.some(x => x.kind === 'severed');
           hurt(def);
+          if (sev) SFX.sever(); else { SFX.flesh(ev.power); if (crit || hits.some(x => x.kind === 'broken')) SFX.crack(); }
+          if (def === 'p' && !sev) SFX.grunt();
           if (crit) popText(def, '暴擊！', '#ffcf4a', part, true);
           if (sev) {
             spray(at, dir, 34, true);
@@ -736,8 +747,8 @@
             yank: () => { spray(spot(def, part), -dir, ev.power ? 22 : 14, ev.power, false); if (g) g.style.transform = ''; },
             after: () => { if (ev.who !== 'p') spray(spot(def, part), dir, ev.power ? 16 : 10, ev.power, false); react(def, part, ev.power, false, false); cracks(); },
           };
-        } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); popText(def, '格擋', '#c9d4dc'); }
-        else if (dodged) { popText(def, '閃避', '#b8d0e0'); react(def, 'torso', false, true); }
+        } else if (blocked) { SFX.clang(); sparks(at, dir); react(def, 'armL', false, true); popText(def, '格擋', '#c9d4dc'); }
+        else if (dodged) { SFX.dodge(); popText(def, '閃避', '#b8d0e0'); react(def, 'torso', false, true); }
       });
       await wait(120);
       // 怪物這一擊被閃過、還被抓住：左手伸出去扣住那條肢體，停在這個姿勢等玩家選
