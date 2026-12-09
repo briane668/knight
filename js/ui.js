@@ -605,6 +605,61 @@
     if (mb) mb.removeAttribute('transform');
   }
 
+  // 劍柄砸頭：右手把劍舉高，反手用柄頭往頭上砸下去
+  async function grabPommel(impact) {
+    const kb = bodyOf('p'), R = sw(kb, 'armR');
+    const H = hold || (combat.grab && holdPose(combat.grab.part));
+    if (!kb || !R || !H) return impact();
+    applyHold(H, 1);
+    const hilt = kb.querySelector('[data-part="armR"] .hilt'), fx = $('fx'), T = spot('e', 'head');
+    const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM())); };
+    const hipY = sw(kb, 'legR')?.py ?? -90;
+    const setR = (a, lean) => R.sw.setAttribute('transform', `rotate(${lean.toFixed(2)} 0 ${hipY}) rotate(${a.toFixed(2)} ${R.px} ${R.py})`);
+    // 找柄頭最接近怪物頭部的角度
+    let best = { a: -60, d: 1e9 };
+    if (hilt) for (let a = -170; a <= 40; a += 4) { setR(a, H.lean + 10); const P = pt(hilt), d = Math.hypot(P.x - T.x, P.y - T.y); if (d < best.d) best = { a, d }; }
+    const up = best.a - 70;
+    await tween(240, k => { setR(up * easeOut(k), H.lean - 6 * k); kb.setAttribute('transform', `translate(${(H.dx - 8 * k).toFixed(1)} 0)`); });
+    await wait(60);
+    await tween(90, k => { setR(lerp(up, best.a, k * k), lerp(H.lean - 6, H.lean + 14, k)); kb.setAttribute('transform', `translate(${lerp(H.dx - 8, H.dx + 10, k).toFixed(1)} 0)`); });
+    hold = null;
+    const res = impact() || {};
+    sparks(T, 1);
+    popText('e', '暈眩', '#ffe28a');
+    if (res.after) res.after();
+    await wait(260);
+    await tween(280, k => { applyHold(H, 1 - easeOut(k)); setR(best.a * (1 - easeOut(k)), (H.lean + 14) * (1 - easeOut(k))); });
+    bodyOf('e')?.removeAttribute('transform');
+  }
+
+  // 甩向牆壁：扣著肢體把怪物往自己這邊一拽，再借力一扭，整隻甩到後面的石牆上
+  async function grabThrow(impact) {
+    const kb = bodyOf('p'), mb = bodyOf('e'), L = sw(kb, 'armL');
+    const H = hold || (combat.grab && holdPose(combat.grab.part));
+    if (!kb || !mb || !H) return impact();
+    applyHold(H, 1);
+    const hipY = sw(kb, 'legR')?.py ?? -90;
+    const knight = (lean, dx) => { kb.setAttribute('transform', `translate(${dx.toFixed(1)} 0)`); ['torso', 'head'].forEach(id => sw(kb, id)?.sw.setAttribute('transform', `rotate(${lean.toFixed(2)} 0 ${hipY})`)); };
+    // 怪物的座標左右翻過來：+x 是往騎士那邊、-x 是往後面的牆
+    const mon = (x, y, r) => mb.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(2)} 0 -120)`);
+    // 一拽：往自己這邊拉、身體後仰
+    await tween(200, k => { const e = easeOut(k); knight(lerp(H.lean, -16, e), H.dx - 10 * e); mon(lerp(H.pull, H.pull + 34, e), 4 - 10 * e, -8 * e); });
+    // 一扭一甩：怪物飛向牆，騎士身體往前送
+    hold = null;
+    if (L) L.sw.setAttribute('transform', '');
+    await tween(220, k => { const e = k * k; knight(lerp(-16, 20, e), H.dx - 10 + 22 * e); mon(lerp(H.pull + 34, -90, e), -6 - 40 * Math.sin(k * Math.PI), lerp(-8, 24, e)); });
+    const res = impact() || {};
+    const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
+    const at = spot('e', 'torso');
+    for (let i = 0; i < 8; i++) { const r = mk('rect', { x: at.x + rnd(-30, 50), y: at.y + rnd(-60, 30), width: 4, height: 4, fill: '#6a5f52' }); tween(500, k => setA(r, { y: +r.getAttribute('y') + k * 4, opacity: 1 - k })).then(() => r.remove()); } // 牆上碎石
+    if (res.after) res.after();
+    // 從牆上滑下來，再踉蹌走回原位
+    await tween(260, k => mon(-90, -6 + 20 * k, lerp(24, 6, k)));
+    await tween(420, k => { const e = easeOut(k); mon(lerp(-90, 0, e), lerp(14, 0, e), lerp(6, 0, e)); knight(lerp(20, 0, e), lerp(H.dx + 12, 0, e)); });
+    mb.removeAttribute('transform');
+    applyHold(H, 0);
+  }
+
   let pending = [];
   async function playRound(evs) {
     pending = [];
@@ -622,7 +677,7 @@
       const crit = rest.some(x => x.who === def && x.crit);
       const grab = rest.find(x => x.kind === 'grab');
       const part = (hits.find(x => x.part) || ev).part || 'torso';
-      await (ev.cut ? (fn => grabCut(part, fn)) : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
+      await (ev.cut ? (fn => grabCut(part, fn)) : ev.anim === 'pommel' ? grabPommel : ev.anim === 'throw' ? grabThrow : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
         if (grab) setTimeout(() => popText(ev.who, '擒住！', '#e0b858', grab.part), 250);

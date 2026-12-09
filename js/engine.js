@@ -331,10 +331,10 @@ class Combat {
       this.attack(p, e, 'attack', g.part, null, true, { sure: true, mult: 1.4, cut: true });
     } else if (choice === 'pommel') {
       this.say(`你拉近${e.name}，用${wp.name}的柄頭往牠頭上猛砸！`, 'good');
-      this.attack(p, e, 'attack', 'head', null, true, { sure: true, stun: 100, wp: { name: '柄頭', weight: 1, base: 5, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
+      this.attack(p, e, 'attack', 'head', null, true, { sure: true, stun: 100, anim: 'pommel', wp: { name: '柄頭', weight: 1, base: 5, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
     } else if (choice === 'throw') {
       this.say(`你借著牠的衝勢一扭，把${e.name}整個甩向石牆！`, 'good');
-      this.attack(p, e, 'attack', 'torso', null, true, { sure: true, wp: { name: '石牆', weight: 0, base: 8, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
+      this.attack(p, e, 'attack', 'torso', null, true, { sure: true, anim: 'throw', wp: { name: '石牆', weight: 0, base: 8, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
       if (!this.over && !e.traits.undead) { e.sta = Math.max(0, e.sta - derive(e).maxSTA * 0.5); this.say(`${e.name}撞得喘不過氣。（耐力大減）`, 'good'); }
     }
   }
@@ -359,7 +359,7 @@ class Combat {
 
   // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
   attack(a, d, kind, partId, atk, aimed, opt = {}) {
-    this.fx(a, 'swing', { part: partId, power: kind === 'power', cut: !!opt.cut });
+    this.fx(a, 'swing', { part: partId, power: kind === 'power', cut: !!opt.cut, anim: opt.anim });
     const ma = mods(a), wp = opt.wp || weaponFor(a, atk);
     const A = derive(a, wp), D = derive(d);
     const cost = attackCost(a, kind, atk);
