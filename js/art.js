@@ -40,6 +40,9 @@ const ART = (() => {
     <radialGradient id="wound"><stop offset="0" stop-color="#2a0402"/><stop offset=".6" stop-color="#8a120c"/><stop offset="1" stop-color="#5a0a06"/></radialGradient>
     <radialGradient id="glow"><stop offset="0" stop-color="#f09040" stop-opacity=".34"/><stop offset=".4" stop-color="#d9823a" stop-opacity=".12"/><stop offset="1" stop-color="#d9823a" stop-opacity="0"/></radialGradient>
     <radialGradient id="floorLight" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#3a2d20" stop-opacity=".7"/><stop offset="1" stop-color="#3a2d20" stop-opacity="0"/></radialGradient>
+    <radialGradient id="torchL" gradientUnits="userSpaceOnUse" cx="110" cy="118" r="420"><stop offset="0" stop-color="#ffb060" stop-opacity=".22"/><stop offset=".5" stop-color="#c06020" stop-opacity=".06"/><stop offset="1" stop-color="#c06020" stop-opacity="0"/></radialGradient>
+    <radialGradient id="torchR" gradientUnits="userSpaceOnUse" cx="690" cy="118" r="420"><stop offset="0" stop-color="#ffb060" stop-opacity=".18"/><stop offset=".5" stop-color="#c06020" stop-opacity=".05"/><stop offset="1" stop-color="#c06020" stop-opacity="0"/></radialGradient>
+    <linearGradient id="coldS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2440" stop-opacity=".5"/><stop offset=".6" stop-color="#1a2440" stop-opacity=".15"/><stop offset="1" stop-color="#1a2440" stop-opacity=".35"/></linearGradient>
     <radialGradient id="vig" cx=".5" cy=".55" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".92"/></radialGradient>
     <radialGradient id="shadow"><stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
     <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5248" stop-opacity="0"/><stop offset="1" stop-color="#5a5248" stop-opacity=".24"/></linearGradient>
@@ -359,7 +362,7 @@ const ART = (() => {
       <ellipse cx="262" cy="300" rx="60" ry="10" fill="url(#shadow)"/><ellipse cx="540" cy="300" rx="${70 * ms}" ry="11" fill="url(#shadow)"/>
       <g transform="translate(262 300) scale(.74)"><g id="kn">${k.floor}<g${fall(dead.p, -1)}><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g></g>
       <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
-      <rect width="800" height="340" fill="url(#fog)" pointer-events="none"/><rect width="800" height="340" fill="url(#vig)" pointer-events="none"/>
+      <g pointer-events="none"><rect width="800" height="340" fill="url(#coldS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#torchL)" style="mix-blend-mode:screen"/><rect width="800" height="340" fill="url(#torchR)" style="mix-blend-mode:screen"/></g><rect width="800" height="340" fill="url(#fog)" pointer-events="none"/><rect width="800" height="340" fill="url(#vig)" pointer-events="none"/>
       <g id="pops"></g>
     </svg>`;
   }

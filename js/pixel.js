@@ -51,7 +51,7 @@ const PIX = (() => {
         if (!n) continue;
         const [nx, ny] = n, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
         let b = nx * L[0] + ny * L[1] + nz * L[2];
-        const amb = spec.amb || 0.04;
+        const amb = spec.amb || 0.16;
         b = amb + (1 - amb) * Math.pow(Math.max(0, b), 1.35);
         b = Math.max(0, Math.min(0.999, b + BAYER[(j % 4) * 4 + (i % 4)] / ramp.length * 1.1 + (ly_.bias || 0)));
         let idx = Math.floor(b * ramp.length);
