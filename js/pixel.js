@@ -218,51 +218,45 @@ const PIX = (() => {
 
   // ---------- 騎士（玩家）----------
   // 幾何跟向量版相同：面向右方、腳底 y=0
+  // 全身板甲的外型固定；裝備等級只換鋼材：破舊鐵 → 黑鋼 → 亮鋼
+  const IRON = ['#0a0908', '#171513', '#25221f', '#36322d', '#4a453e', '#625b52', '#7e756a', '#9a9083'];
+  const DSTEEL = ['#08090a', '#13161a', '#20252a', '#30373d', '#454e55', '#5f6a71', '#808b92', '#aeb8be'];
+  const tier = k => (k === 'plate' || k === 'helm') ? STEEL : (!k || k === 'none') ? IRON : DSTEEL;
+  const lames = (i, j) => (j % 5 === 0 ? -1 : 0);
   function knightSpec(eq, id) {
-    const T = eq.torso, A = eq.arms, G = eq.legs, Hd = eq.head || 'none';
-    const plateA = A === 'plate', plateG = G === 'plate';
+    const T = tier(eq.torso), A = tier(eq.arms), G = tier(eq.legs), Hm = tier(eq.head || 'none');
     if (id === 'head') {
-      const L = [];
-      if (Hd === 'helm') {
-        L.push({ shape: ellipse(2, -193, 15, 20), ...mat('helm') });
-        L.push({ shape: poly([[4, -202], [22, -200], [26, -190], [22, -176], [6, -176]], [0.5, -0.2]), ...mat('helm'), bias: 0.08 });
-        L.push({ shape: ellipse(1, -172, 15, 4), ramp: STEEL, bias: -0.1 });
-      } else if (Hd === 'coif') {
-        L.push({ shape: ellipse(1, -189, 16, 20), ...mat('coif') });
-        L.push({ shape: ellipse(10, -188, 7, 10), ramp: HSKIN, line: false, bias: 0.2 });
-      } else {
-        L.push({ shape: ellipse(3, -190, 12, 16), ramp: HSKIN, bias: 0.15 });
-        L.push({ shape: ellipse(0, -201, 13, 7, -10), ramp: Hd === 'cap' ? LEATHER : CLOTH.slice(0, 3) });
-      }
       return {
-        amb: 0.3, hurt: [0, -212, 13, true], box: [-26, -222, 34, -160], layers: L,
+        amb: 0.32, hurt: [0, -212, 13, true], box: [-26, -224, 34, -160],
+        layers: [
+          { shape: ellipse(0, -170, 16, 7), ramp: T, bias: -0.05 },                         // 護頸
+          { shape: ellipse(0, -195, 16, 21), ramp: Hm },                                     // 盔殼
+          { shape: poly([[2, -208], [18, -205], [24, -194], [23, -178], [4, -174]], [0.55, -0.15]), ramp: Hm, bias: 0.06 }, // 面甲
+        ],
         detail: d => {
-          if (Hd === 'helm') {
-            d.line(6, -195, 24, -194, '#050404'); d.line(6, -198, 22, -197, '#c3cbd1');
-            for (let y = -186; y <= -180; y += 3) for (let x = 12; x <= 20; x += 3) d.set(x, y, '#0b0c0e');
-            d.line(3, -214, 3, -176, '#eef2f4'); d.set(-4, -194, '#e0b858'); d.set(-4, -191, '#8a6420');
-          } else {
-            d.set(12, -192, '#0b0806'); d.line(4, -198, 13, -197, '#2a1a10'); d.line(14, -188, 15, -184, '#7a4a30'); d.line(9, -179, 13, -179, '#3a1a10');
-          }
+          d.line(6, -195, 24, -194, '#030303'); d.line(6, -196, 24, -195, '#030303');      // 視縫
+          d.line(6, -199, 21, -198, Hm[6]);
+          for (let y = -187; y <= -180; y += 3) for (let x = 13; x <= 21; x += 4) d.set(x, y, '#050505');
+          d.line(2, -215, 4, -176, Hm[7]); d.line(-6, -212, -10, -186, Hm[5]);
+          [-14, -2].forEach(x => d.set(x, -176, Hm[6]));
         },
       };
     }
     if (id === 'torso') {
-      const L = [
-        { shape: ellipse(-1, -86, 24, 9), ...mat(G === 'plate' ? 'plate' : G) },
-        { shape: ellipse(0, -114, 21, 24), ...mat(T) },
-        { shape: ellipse(0, -144, 34, 22), ...mat(T) },
-        ...(T === 'plate' ? [{ shape: ellipse(2, -142, 22, 16), ramp: STEEL, bias: 0.12 }] : []),
-        { shape: ellipse(0, -97, 22, 7), ramp: LEATHER, bias: -0.15 },
-      ];
-      if (T === 'mail') L.push({ shape: poly([[-13, -160], [13, -160], [17, -100], [-17, -100]]), ramp: RED });
       return {
-        amb: 0.3, hurt: [6, -132, 13], box: [-38, -174, 38, -72], layers: L,
+        amb: 0.32, hurt: [6, -132, 13], box: [-40, -176, 40, -70],
+        layers: [
+          { shape: poly([[-24, -98], [24, -98], [28, -76], [-28, -76]], [0, 0.1]), ramp: G, pattern: lames },       // 裙甲
+          { shape: poly([[-20, -124], [20, -124], [22, -98], [-22, -98]], [0, -0.1]), ramp: T, pattern: lames },    // 腹甲
+          { shape: poly([[-32, -166], [32, -166], [24, -122], [-24, -122]], [0, -0.25]), ramp: T, bias: -0.08 },   // 背後的肩寬
+          { shape: ellipse(2, -140, 25, 27), ramp: T, bias: 0.04 },                                                // 胸甲
+          { shape: ellipse(0, -100, 23, 5), ramp: LEATHER, bias: -0.15 },
+        ],
         detail: d => {
-          d.line(-22, -97, 22, -97, '#1a100a'); d.line(-2, -100, 4, -100, '#e0b858'); d.line(-2, -97, 4, -97, '#b88a34');
-          if (T === 'plate') { d.line(3, -166, 1, -104, '#eef2f4'); d.line(-6, -164, -6, -104, '#b88a34'); d.line(13, -162, 12, -104, '#b88a34'); [-150, -128].forEach(y => d.line(-24, y, 24, y + 4, '#1c2024')); }
-          if (T === 'mail') { d.line(0, -152, 0, -108, '#e0b858'); d.line(-8, -136, 8, -136, '#e0b858'); }
-          d.line(-23, -86, 24, -86, '#0b0c0e');
+          d.line(4, -166, 2, -116, T[7]); d.line(5, -164, 3, -118, T[6]);                   // 中脊高光
+          d.line(-14, -160, -18, -124, T[2]);
+          d.line(-22, -100, 22, -100, '#1a100a'); d.line(-2, -102, 4, -102, '#b88a34');
+          [-110, -90, -82].forEach(y => d.line(-22, y, 22, y, '#050505'));
         },
       };
     }
@@ -270,14 +264,15 @@ const PIX = (() => {
       const R = id === 'armR';
       const far = !R && !(eq.shield && eq.shield !== 'none');
       const pts = R ? [[18, -154], [22, -122], [40, -106]] : eq.shield && eq.shield !== 'none' ? [[-24, -154], [-24, -126], [-2, -114]] : [[0, -152], [24, -142], [44, -130]];
+      const s = far ? 0.8 : 1, bz = far ? -0.18 : 0;
       const L = [
-        // 遠側（左手）在身體另一邊：細一點、暗一點，表現距離
-        { shape: capsule(...pts[0], ...pts[1], far ? 8.5 : 11, far ? 7.5 : 9.5), ...mat(A), bias: far ? -0.18 : 0 },
-        { shape: capsule(...pts[1], ...pts[2], far ? 7.5 : 9.5, far ? 6.5 : 8), ...mat(A), bias: far ? -0.18 : 0 },
+        { shape: capsule(...pts[0], ...pts[1], 10 * s, 9 * s), ramp: A, bias: bz },                       // 上臂
+        { shape: capsule(...pts[1], ...pts[2], 9 * s, 8.5 * s), ramp: A, bias: bz + 0.04 },               // 前臂護甲
+        { shape: ellipse(...pts[1], 10.5 * s, 9.5 * s), ramp: A, bias: bz + 0.1 },                         // 護肘
+        { shape: ellipse(...pts[2], 9.5 * s, 9 * s), ramp: A, bias: bz - 0.04, pattern: lames },          // 鐵手套
+        { shape: ellipse(pts[0][0], pts[0][1] + 4, 16 * s, 11 * s, R ? 20 : -10), ramp: A, bias: bz - 0.04 }, // 肩甲下片
+        { shape: ellipse(pts[0][0] - 1, pts[0][1] - 2, 17 * s, 12 * s, R ? 12 : -8), ramp: A, bias: bz + 0.06 }, // 肩甲
       ];
-      if (plateA) L.push({ shape: ellipse(...pts[1], 9.5, 9.5), ramp: STEEL, bias: 0.1 });
-      L.push({ shape: ellipse(...pts[2], far ? 6.5 : 8.5, far ? 6.5 : 8.5), ramp: plateA ? STEEL : LEATHER.slice(0, 5) });
-      L.push({ shape: ellipse(pts[0][0], pts[0][1] - 3, A === 'none' || A === 'leath' ? 11 : 15, A === 'none' || A === 'leath' ? 10 : 12, R ? 10 : -10), ...mat(A === 'none' ? T : A) });
       const sh = !R && eq.shield !== 'none' && eq.shield;
       if (sh === 'kite') {
         L.push({ shape: poly([[-20, -155], [4, -160], [28, -155], [30, -112], [4, -66], [-22, -112]]), ramp: STEEL });
@@ -288,8 +283,9 @@ const PIX = (() => {
         L.push({ shape: ellipse(4, -114, 7, 7), ramp: STEEL, bias: 0.1 });
       }
       return {
-        amb: 0.3, hurt: R ? [22, -132, 9] : [-24, -138, 9], box: R ? [-4, -180, 60, -88] : sh ? [-40, -180, 44, -56] : [-24, -180, 76, -108], layers: L,
+        amb: 0.32, hurt: R ? [22, -132, 9] : [-24, -138, 9], box: R ? [-6, -182, 62, -86] : sh ? [-40, -180, 44, -56] : [-24, -182, 76, -106], layers: L,
         detail: d => {
+          if (!sh) { const [x, y] = pts[0]; d.line(x - 12 * s, y - 8 * s, x + 10 * s, y - 10 * s, A[7]); }
           if (sh === 'kite') { d.line(4, -150, 4, -82, '#e0b858'); d.line(-10, -130, 18, -130, '#e0b858'); d.line(5, -150, 5, -82, '#8a6420'); }
           if (sh === 'round') for (let a = 0; a < 6.28; a += 1.05) d.set(4 + Math.cos(a) * 22, -114 + Math.sin(a) * 22, '#c3cbd1');
         },
@@ -298,15 +294,16 @@ const PIX = (() => {
     // 腿
     const R = id === 'legR';
     const pts = R ? [[10, -86], [15, -48], [17, -10]] : [[-13, -86], [-16, -48], [-17, -10]];
-    const toe = R ? 36 : -2;
+    const toe = R ? 36 : -2, bz = R ? 0 : -0.1;
     const L = [
-      { shape: capsule(...pts[0], ...pts[1], 13, 11), ...mat(G) },
-      { shape: capsule(...pts[1], ...pts[2], 11, 9.5), ...mat(G) },
+      { shape: capsule(...pts[0], ...pts[1], 12.5, 10.5), ramp: G, bias: bz },                          // 大腿甲
+      { shape: capsule(...pts[1], ...pts[2], 10.5, 9), ramp: G, bias: bz + 0.04 },                      // 脛甲
+      { shape: poly([[pts[2][0] - 12, -15], [pts[2][0] + 9, -15], [toe, -6], [toe + 2, 0], [pts[2][0] - 13, 0]], [0, -0.4]), ramp: G, pattern: lames, bias: bz }, // 鐵靴
+      { shape: poly([[pts[0][0] - 15, -96], [pts[0][0] + 15, -96], [pts[0][0] + 13, -68], [pts[0][0] - 13, -68]], [0, -0.1]), ramp: G, pattern: lames, bias: bz }, // 腿裙
+      { shape: ellipse(pts[1][0] + 2, pts[1][1], 12, 10.5), ramp: G, bias: bz + 0.12 },                // 護膝
     ];
-    if (plateG || G === 'mail') L.push({ shape: ellipse(...pts[1], 11, 10), ramp: STEEL, bias: 0.08 });
-    L.push({ shape: poly([[pts[2][0] - 12, -14], [pts[2][0] + 9, -14], [toe, -5], [toe + 2, 0], [pts[2][0] - 13, 0]], [0, -0.4]), ramp: plateG ? STEEL : LEATHER.slice(0, 4) });
-    if (plateG) L.push({ shape: poly([[pts[0][0] - 15, -92], [pts[0][0] + 15, -92], [pts[0][0] + 14, -64], [pts[0][0] - 14, -64]], [0, -0.1]), ramp: STEEL, pattern: (i, j) => (j % 3 === 0 ? -2 : 0) });
-    return { amb: 0.3, hurt: [pts[1][0], -66, 10], box: [-38, -98, 46, 2], layers: L };
+    return { amb: 0.32, hurt: [pts[1][0], -66, 10], box: [-38, -98, 46, 2], layers: L,
+      detail: d => { d.line(pts[1][0] + 4, pts[1][1] + 14, pts[2][0] + 4, -16, G[6]); d.set(pts[1][0] + 4, pts[1][1] - 4, G[7]); } };
   }
 
   // 武器：握把在原點，刃朝上（-y）
