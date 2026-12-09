@@ -143,8 +143,7 @@
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;
     power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} };
-    $('prep').hidden = true; $('run').hidden = true; $('town').hidden = true; $('fight').hidden = false;
-    $('doll').innerHTML = ''; // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
+    only('fight'); // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
     $('sub').textContent = `${REGIONS[run.region].name}　·　第 ${run.row + 1} / ${RUN_ROWS} 間　·　${ROOMS[node.type].name}　·　${mon.name}${mon.affixes.length ? '（' + mon.affixes.map(a => a.note).join('；') + '）' : ''}`;
     $('log').innerHTML = '';
     renderFight();
@@ -811,8 +810,7 @@
   const PNAME = { head: '頭', armR: '右臂', armL: '左臂', legR: '右腿', legL: '左腿' };
   function showRun() {
     combat = null; gear = run.eq;
-    $('prep').hidden = true; $('fight').hidden = true; $('town').hidden = true; $('run').hidden = false;
-    $('doll').innerHTML = '';
+    only('run');
     $('sub').textContent = `${REGIONS[run.region].name}　·　` + (run.over ? '出征結束' : `第 ${Math.max(0, run.row + 1)} / ${RUN_ROWS} 間`);
     renderRun();
     window.scrollTo({ top: 0 });
@@ -982,8 +980,7 @@
   }
   function showTown() {
     combat = null;
-    $('prep').hidden = true; $('fight').hidden = true; $('run').hidden = true; $('town').hidden = false;
-    $('doll').innerHTML = '';
+    only('town');
     $('sub').textContent = `灰燼鎮　·　第 ${town.day} 天`;
     renderTown();
     window.scrollTo({ top: 0 });
@@ -1049,14 +1046,89 @@
     else if (d.tal) learn(h, d.tal);
     else if (d.bone !== undefined) { const n = fractures(h); h.gold -= BONE_PRICE * n.length; h.parts = {}; town.result = `醫師把你的${n.map(id => PNAME[id]).join('、')}接了回去。你差點咬斷皮帶。`; }
     else if (d.pray !== undefined) { h.gold -= CALM_PRICE; h.san = null; town.result = '你走出教堂時，手不再發抖了。'; }
-    else if (b.id === 'newhero') { if (!confirm('放棄這個騎士，從頭開始？')) return; town = null; saveTown(); $('town').hidden = true; $('prep').hidden = false; return renderPrep(); }
+    else if (b.id === 'newhero') { if (!confirm('放棄這個騎士，從頭開始？')) return; town = null; run = null; saveRun(); saveTown(); storyAt = 0; return showStory(); }
     else return;
     saveTown(); renderTown();
   });
 
+  // ---------- 標題、開場、建立騎士 ----------
+  const SCREENS = ['intro', 'create', 'prep', 'town', 'run', 'fight'];
+  const only = id => { SCREENS.forEach(k => { $(k).hidden = k !== id; }); if (id !== 'create') $('cdoll').innerHTML = ''; $('doll').innerHTML = ''; window.scrollTo({ top: 0 }); };
+  function showTitle() {
+    only('intro');
+    const saved = loadTown();
+    $('intro').innerHTML = `<div class="title"><h1>黑暗地牢騎士</h1><p class="tagline">灰燼鎮需要一個騎士。只來了你一個。</p>
+      ${saved ? `<button class="go" id="t-cont">繼續（第 ${saved.day} 天・等級 ${saved.hero.lvl}）</button>` : ''}
+      <button class="go ${saved ? 'alt' : ''}" id="t-new">新的騎士</button>
+      ${saved ? '<p class="small">「新的騎士」會蓋掉現在的存檔。</p>' : ''}</div>`;
+  }
+  let storyAt = 0;
+  function showStory() {
+    only('intro');
+    $('sub').textContent = '';
+    $('intro').innerHTML = `<div class="story">${INTRO.slice(0, storyAt + 1).map((t, i) => `<p style="${i < storyAt ? 'animation:none;opacity:1' : ''}">${esc(t)}</p>`).join('')}
+      <div><button class="go" id="s-next">${storyAt < INTRO.length - 1 ? '……' : '走進鎮上'}</button><button class="skip" id="s-skip">跳過</button></div></div>`;
+  }
+  let cs = null; // 建立中的騎士：{ step, origin, weapon, talent }
+  function showCreate() {
+    only('create');
+    $('sub').textContent = '你是誰？';
+    const steps = ['出身', '武器', '天賦'];
+    $('steps').innerHTML = steps.map((n, i) => `<span class="${i === cs.step ? 'on' : i < cs.step ? 'done' : ''}">${i + 1}. ${n}</span>`).join('');
+    const O = ORIGINS[cs.origin], attrs = O.attrs;
+    let body = '';
+    if (cs.step === 0) body = `<h2>你從哪裡來？</h2><div class="cards">${Object.entries(ORIGINS).map(([k, o]) => `<button class="card" data-org="${k}" aria-pressed="${cs.origin === k}"><b>${o.name}</b><small>${o.note}</small>
+      <small>${ATTRS.map(a => `${a.name} ${o.attrs[a.id]}`).join('・')}</small><span class="perk">${o.perk}</span></button>`).join('')}</div>`;
+    if (cs.step === 1) body = `<h2>你帶著什麼？</h2><div class="cards">${Object.entries(WEAPONS).map(([k, w]) => `<button class="card" data-wpn="${k}" aria-pressed="${cs.weapon === k}"><b>${w.name}</b><small>${w.note}</small>
+      <small>${DMG[w.type]} ${w.base}・${w.weight} kg・需要力量 ${w.req}${w.hands === 2 ? '・雙手' : ''}</small>${w.req > attrs.str ? `<p class="warn">你的力量只有 ${attrs.str}：命中 -${(w.req - attrs.str) * 5}、更耗體力</p>` : ''}</button>`).join('')}</div>`;
+    if (cs.step === 2) body = `<h2>你擅長什麼？</h2><p class="it">之後每升 3 級，還能再學一個。</p><div class="cards">${Object.entries(TALENTS).map(([k, t]) => `<button class="card" data-tl="${k}" aria-pressed="${cs.talent === k}"><b>${t.name}</b><small>${t.note}</small></button>`).join('')}</div>`;
+    $('cpick').innerHTML = body + `<div class="cnav">${cs.step ? '<button class="go alt" id="c-back">上一步</button>' : ''}<button class="go" id="c-next">${cs.step < 2 ? '下一步' : '步入灰燼鎮'}</button></div>`;
+    const eq = { ...newHero({ attrs, eq: { weapon: cs.weapon } }).eq };
+    $('cdoll').innerHTML = ART.doll(drawEq(eq));
+    const w = WEAPONS[cs.weapon], f = makeFighter({ attrs, eq }, true), d = derive(f);
+    $('csum').innerHTML = `<h3>${O.name}</h3><p class="it">${ATTRS.map(a => `${a.name} <b>${attrs[a.id]}</b>`).join('　')}</p>
+      <div class="stats">${[['生命', d.maxHP], ['耐力', d.maxSTA], ['命中', Math.round(d.acc)], ['閃避', r1(d.eva)], ['傷害', `${r1(d.dmg)} ${DMG[w.type]}`], ['理智', f.maxSan]].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+      <p class="it">武器：<b>${w.name}</b>　天賦：<b>${TALENTS[cs.talent].name}</b></p><p class="it">${TALENTS[cs.talent].note}</p>`;
+  }
+  function finishCreate() {
+    const O = ORIGINS[cs.origin];
+    build = { attrs: { ...O.attrs }, eq: { ...DEFAULT_BUILD.eq, weapon: cs.weapon, shield: 'none' }, talent: cs.talent };
+    save();
+    town = newTown(build);
+    const h = town.hero;
+    if (O.gold) h.gold = O.gold;
+    if (O.potions) h.potions = O.potions;
+    if (O.bandages) h.bandages = O.bandages;
+    town.log = ['鎮長在教堂門口等你，手裡捏著那張告示。「你真的來了。」他看起來不太確定這是好事。',
+      '「委託都釘在告示板上。鐵匠、醫師、教堂都在這條街上。墓園在鎮外，入口在最老的那棵樹底下。」',
+      '先去告示板接一個委託，然後從「出征」去墓園地窖。'];
+    run = null; room = null; saveRun(); saveTown(); tab = 'board';
+    showTown();
+  }
+  $('intro').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 't-cont') { town = loadTown(); if (!town) return; const s = loadRun(); if (s) { run = s.run; room = s.room; return showRun(); } return showTown(); }
+    if (b.id === 't-new') { storyAt = 0; return showStory(); }
+    if (b.id === 's-next' && storyAt < INTRO.length - 1) { storyAt++; return showStory(); }
+    if (b.id === 's-next' || b.id === 's-skip') { cs = { step: 0, origin: 'noble', weapon: ORIGINS.noble.weapon, talent: ORIGINS.noble.talent }; return showCreate(); }
+  });
+  $('create').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.org) { cs.origin = d.org; cs.weapon = ORIGINS[d.org].weapon; cs.talent = ORIGINS[d.org].talent; }
+    else if (d.wpn) cs.weapon = d.wpn;
+    else if (d.tl) cs.talent = d.tl;
+    else if (b.id === 'c-back') cs.step--;
+    else if (b.id === 'c-next') { if (cs.step === 2) return finishCreate(); cs.step++; window.scrollTo({ top: 0 }); }
+    else return;
+    showCreate();
+  });
+
   function start(data) {
     build = loadBuild(data && data.build ? { ...data.build, foe: data.foe } : null);
-    renderPrep();
+    showTitle();
   }
   window.claude?.hot?.snapshot?.(() => ({ build, foe }));
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

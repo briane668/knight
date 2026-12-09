@@ -207,6 +207,20 @@ const TALENTS = {
   thirst:  { name: '嗜血',     note: '每打贏一場戰鬥，回復 15% 生命' },
 };
 
+// 出身：決定起始屬性（總和 50）和一點起始物資
+const ORIGINS = {
+  noble:    { name: '落魄貴族', note: '家道中落的次子，劍術是家教打下的底子。什麼都會一點。', attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 }, weapon: 'longsword', talent: 'parry', gold: 40, perk: '起始錢幣 +20' },
+  veteran:  { name: '傭兵老兵', note: '打過三場不屬於自己的戰爭。力氣大、耐打，但腦子裡的聲音從沒停過。', attrs: { str: 13, con: 12, agi: 8, skl: 9, wil: 8 }, weapon: 'axe', talent: 'brute', potions: 2, perk: '多帶一瓶藥水' },
+  zealot:   { name: '教會審判官', note: '奉主教之命而來。見過太多不該存在的東西，所以不怕。', attrs: { str: 10, con: 10, agi: 8, skl: 10, wil: 12 }, weapon: 'mace', talent: 'cold', bandages: 5, perk: '多帶兩卷繃帶' },
+  hunter:   { name: '獵人', note: '在山裡追過熊，也被狼追過。快、準，但不太經打。', attrs: { str: 9, con: 9, agi: 13, skl: 11, wil: 8 }, weapon: 'rondel', talent: 'quick', perk: '敏捷與技巧特別高' },
+};
+const INTRO = [
+  '灰燼鎮在山谷最底下。三十年前那場瘟疫之後，這裡就再也沒有真正乾淨過。',
+  '上個月，墓園的守夜人失蹤了。接著是兩個孩子，然後是一個神父。夜裡，關了十年的舊屠宰場又傳出剁肉的聲音。',
+  '鎮長用鎮上最後一點錢貼出了告示：徵求騎士，生死不論。',
+  '你是唯一一個來的。',
+];
+
 const DEFAULT_BUILD = {
   attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 },
   eq: { weapon: 'longsword', shield: 'none', head: 'coif', torso: 'mail', arms: 'mail', legs: 'mail' },
