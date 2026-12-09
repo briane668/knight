@@ -87,11 +87,11 @@ function derive(f, wp = f.weapon) {
     maxSTA: 30 + a.con * 2 + a.wil * 3,
     regen: (3 + a.con * 0.5 + a.wil * 0.3) / tier.sta,
     acc: 58 + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
-    eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1),
+    eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1) + (f.armed && wp.sp && wp.sp.reach || 0),
     init: a.agi + a.skl * 0.5 - wp.weight * 1.5 + tier.init,
     dmg: wp.base + wp.weight * a.str * 0.25 + (f.relics && f.relics.has('whetstone') && wp.type === 'slash' ? 2 : 0) + (f.relics && f.relics.has('lead') && wp.type === 'blunt' ? 2 : 0),
     atkCost: (5 + wp.weight * 3) * tier.sta * (1 + deficit * 0.1),
-    crit: a.skl * 0.8 + (wp.crit || 0),
+    crit: a.skl * 0.8 + (wp.crit || 0) + (f.relics && f.relics.has('rabbit') ? 6 : 0),
     block: sh.block,
     prot,
   };
@@ -335,7 +335,7 @@ class Combat {
   }
 
   // 擒拿：怪物出招之後（不管有沒有打中你），有機會抓住牠出招的那條肢體。機率看力量
-  grabChance(p) { return clamp(p.attrs.str * 1.2, 0, 30) + (p.talents.has('grip') ? 12 : 0) + (p.talents.has('grapple') ? 8 : 0); }
+  grabChance(p) { return clamp(p.attrs.str * 1.2, 0, 30) + (p.talents.has('grip') ? 12 : 0) + (p.talents.has('grapple') ? 8 : 0) + (p.relics.has('gauntlet') ? 10 : 0); }
   tryGrab(a, d, atk) {
     const limb = atk.part.find(id => ok(a, id));
     if (!d.isPlayer || !limb || this.grab || d.parts.armL.state !== 'ok' || d.stunned || !roll(this.grabChance(d))) return;
@@ -446,6 +446,7 @@ class Combat {
     } else if (act.type === 'bandage' && f.bandages > 0) {
       f.bandages--; f.bleed = 0;
       this.say(`${f.name}撕下布條，死死紮住傷口。出血止住了（剩 ${f.bandages} 卷）。`, 'good');
+      if (f.relics.has('tourniquet')) { const h = Math.min(8, derive(f).maxHP - f.hp); if (h > 0) { f.hp += h; this.say(`止血帶勒緊，你緩過一口氣。（生命 +${h}）`, 'good'); } }
       if (f.talents.has('medic')) { const h = Math.min(10, derive(f).maxHP - f.hp); if (h > 0) { f.hp += h; this.say(`你順手處理了其他傷口。（生命 +${h}）`, 'good'); } }
     } else if (act.type === 'writhe') {
       this.say(`${f.name}在自己的血泊裡抽搐，已經沒有能用來攻擊的肢體了。`, 'good');
@@ -507,9 +508,13 @@ class Combat {
     let block = md.canBlock ? D.block + (d.stance === 'guard' ? 20 : 0) : 0;
     if (md.tired) block /= 2;
     if (d.stunned || wasHooked || d.exposed) block = 0;
+    if (wp.sp && wp.sp.unblock) block /= 2;
     const pw = (kind === 'power' && a.relics && a.relics.has('fury') ? 1.8 : KIND[kind].dmg) + (kind === 'power' && a.talents.has('brute') ? 0.375 : 0);
     const crit = opt.crit || (a.talents.has('exec') && (d.exposed || mods(d).downed || opt.finish)) || roll(A.crit);
-    const raw = (a.talents.has('limbs') && partId !== 'torso' && partId !== 'head' ? 1.2 : 1) * A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
+    const sp = wp.sp || {}, limbHit = partId !== 'torso' && partId !== 'head';
+    const spMult = (limbHit && sp.limb || 1) * (partId === 'head' && sp.head || 1) * ((d.traits.undead || d.traits.unholy) && sp.holy || 1)
+      * (a.relics && a.relics.has('martyr') && a.hp < derive(a).maxHP * 0.3 ? 1.3 : 1);
+    const raw = spMult * (a.relics && a.relics.has('holywater') && d.traits.undead ? 1 + 3 / Math.max(4, A.dmg) : 1) * (a.talents.has('limbs') && limbHit ? 1.2 : 1) * A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
     if (block > 0 && roll(block)) {
       this.say(fill(pick(T.block), a, d, partId, wp), 'dim');
       if (!d.traits.undead) d.sta = Math.max(0, d.sta - raw * 0.4);
@@ -555,6 +560,7 @@ class Combat {
       if (partId === 'head' && dmg >= 5) stun = 35 + (type === 'blunt' ? 35 : 0) + (kind === 'power' ? 15 : 0);
       if (partId === 'torso' && type === 'blunt' && kind === 'power' && dmg >= 12) stun = 25;
       if (opt.stun) stun = opt.stun;
+      if (wp.sp && wp.sp.stun && (stun || type === 'blunt')) stun += wp.sp.stun;
       if (stun && roll(stun)) { d.stunned = true; if (!d.isPlayer) this.interrupted = true; this.say(`${d.name}被打得頭暈目眩！`, d.isPlayer ? 'bad' : 'good'); }
     }
     if (atk && atk.fx) {
@@ -613,6 +619,7 @@ class Combat {
     for (const f of [this.p, this.e]) {
       const D = derive(f);
       if (f.bleed > 0 && f.relics.has('stomach')) f.bleed = Math.max(0, f.bleed - 1);
+      if (f.isPlayer && f.relics.has('censer') && f.san < f.maxSan) f.san = Math.min(f.maxSan, f.san + 1);
       if (f.bleed > 0) {
         f.hp -= f.bleed;
         this.say(`${f.name}流血不止（-${f.bleed}）`, f.isPlayer ? 'bad' : 'dim');

@@ -13,6 +13,12 @@ const RELICS = {
   eye:       { name: '獵人之眼',   note: '瞄準軀幹以外的部位，命中 +10' },
   stomach:   { name: '鐵胃',       note: '每回合出血量 -1' },
   flask:     { name: '舊酒壺',     note: '每場戰鬥勝利後回復 8 生命' },
+  holywater: { name: '聖水瓶',     note: '對不死者傷害 +3' },
+  rabbit:    { name: '兔腳',       note: '暴擊率 +6' },
+  tourniquet:{ name: '止血帶',     note: '用繃帶時另外回復 8 生命' },
+  martyr:    { name: '殉道者的遺書', note: '生命低於 30% 時傷害 ×1.3' },
+  gauntlet:  { name: '鐵手套',     note: '擒拿機率 +10%' },
+  censer:    { name: '小香爐',     note: '戰鬥中每回合理智 +1' },
 };
 
 // 怪物詞綴：讓同一種怪每次都不太一樣
@@ -26,11 +32,11 @@ const AFFIXES = {
 
 // 護甲升級的順序
 const TIERS = {
-  head: ['none', 'cap', 'coif', 'helm'],
-  torso: ['gambeson', 'mail', 'plate'],
+  head: ['none', 'cap', 'coif', 'sallet', 'helm'],
+  torso: ['gambeson', 'brig', 'mail', 'plate'],
   arms: ['none', 'leath', 'mail', 'plate'],
   legs: ['none', 'leath', 'mail', 'plate'],
-  shield: ['none', 'round', 'kite'],
+  shield: ['none', 'buckler', 'round', 'kite', 'tower'],
 };
 
 const ROOMS = {
@@ -202,7 +208,7 @@ function returnHome(town, run, how) {
 function smithStock(hero) {
   const out = [];
   for (const slot of ['head', 'torso', 'arms', 'legs', 'shield']) TIERS[slot].forEach((id, i) => { if (id !== 'none' && i > 0) out.push({ kind: 'armor', slot, id, price: 15 + 22 * i + (slot === 'torso' ? 15 : 0) }); });
-  for (const id of Object.keys(WEAPONS)) out.push({ kind: 'weapon', id, price: 30 + Math.round(WEAPONS[id].base * 2) });
+  for (const id of Object.keys(WEAPONS)) out.push({ kind: 'weapon', id, price: 30 + Math.round(WEAPONS[id].base * 2) + (WEAPONS[id].rare ? 30 : 0) });
   return out;
 }
 const SUPPLIES = [{ kind: 'supply', bandages: 1, potions: 0, price: 5 }, { kind: 'supply', bandages: 0, potions: 1, price: 15 }];
@@ -385,7 +391,94 @@ const EVENTS = [
       { label: '離開', go: () => '你沒有回頭。' },
     ],
   },
+  {
+    title: '上鎖的鐵箱', text: '牆角有一口包鐵的箱子，鎖已經鏽死了。箱縫裡透出一點金屬的光。',
+    choices: [
+      { label: '硬撬開（看力量）', go: run => { if (Math.random() * 20 < run.attrs.str) { const w = rareWeapon(run); if (w && take(run, { kind: 'weapon', id: w })) return `鎖「啪」一聲斷了。箱子裡用油布包著一把${WEAPONS[w].name}。（收進背包）`; const g = 25; run.gold += g; return `箱子裡是一袋錢幣。（錢幣 +${g}）`; } hurtRun(run, 8); return '撬棍一滑，你的手指被夾在箱蓋底下。（生命 -8）'; } },
+      { label: '用武器的柄頭砸鎖', go: run => { if (Math.random() < 0.5) { run.gold += 15; run.bandages += 1; return '鎖砸開了。裡面有一點錢和一卷乾淨的布。（錢幣 +15、繃帶 +1）'; } calm(run, -6); return '敲擊聲在走廊裡迴盪了很久。遠處有東西回應了一聲。（理智 -6）'; } },
+      { label: '離開', go: () => '你不想知道裡面裝的是什麼。' },
+    ],
+  },
+  {
+    title: '倒吊的人', text: '一個男人被倒吊在天花板的鐵鉤上，臉漲成紫色。他的眼睛轉過來看著你。「放……我……下來……」',
+    choices: [
+      { label: '割斷繩子', go: run => { if (Math.random() < 0.6) { calm(run, 12); run.potions += 1; return '他摔在地上，抱著你的腿哭了很久，最後把懷裡的一瓶藥水塞給你。（理智 +12、藥水 +1）'; } hurtRun(run, 12); calm(run, -10); return '他一落地就撲上來咬你的脖子——他早就不是人了。你把他踢開，逃走了。（生命 -12、理智 -10）'; } },
+      { label: '給他一個痛快', go: run => { calm(run, -8); run.gold += 12; return '他沒有掙扎。你在他口袋裡找到幾枚錢幣。（理智 -8、錢幣 +12）'; } },
+      { label: '離開', go: run => { calm(run, -4); return '他的聲音一直跟著你走了很遠。（理智 -4）'; } },
+    ],
+  },
+  {
+    title: '告解室', text: '一間木造的告解室，簾子後面有人在呼吸。「孩子，你有什麼要說的嗎？」',
+    choices: [
+      { label: '跪下告解', go: run => { calm(run, 20); return '你說了很多，比你以為的還多。簾子後面的人一直沒有說話。（理智 +20）'; } },
+      { label: '拉開簾子', go: run => { if (Math.random() < 0.45) { const r = Object.keys(RELICS).filter(k => !run.relics.includes(k)); if (r.length) { const k = pick(r); run.relics.push(k); return `裡面沒有人，只有一具穿著神父袍的骨架，手裡握著「${RELICS[k].name}」：${RELICS[k].note}。`; } } calm(run, -18); return '簾子後面的東西沒有臉。它說：「輪到你了。」（理智 -18）'; } },
+      { label: '離開', go: () => '你沒有什麼要說的。' },
+    ],
+  },
+  {
+    title: '破鏡子', text: '一面裂成蛛網狀的鏡子。鏡子裡的你，比你慢了半拍才動。',
+    choices: [
+      { label: '盯著它看', go: run => { if (Math.random() < 0.5) { const k = pick(ATTRS).id; run.attrs[k] += 1; calm(run, -10); return `鏡子裡的你笑了。你也笑了，雖然你沒有想笑。（${ATTRS.find(a => a.id === k).name} +1、理智 -10）`; } calm(run, -16); return '鏡子裡的你轉身走掉了。你站在原地很久。（理智 -16）'; } },
+      { label: '打碎它', go: run => { hurtRun(run, 4); calm(run, 8); return '碎片割傷了你的手，但你覺得輕鬆多了。（生命 -4、理智 +8）'; } },
+      { label: '離開', go: () => '你避開鏡子，貼著另一邊的牆走過去。' },
+    ],
+  },
+  {
+    title: '地牢裡的鐵匠', text: '一個瞎眼的老鐵匠坐在熄滅的爐子旁邊，用手指摸著一把錘子。「騎士？我聽得出來。讓我看看你的鐵。」',
+    choices: [
+      { label: '請他修補護甲（20 錢幣）', ok: run => run.gold >= 20, go: run => { run.gold -= 20; const up = lootOffers(run, false).find(o => o.kind === 'armor'); if (!up) { run.gold += 20; return '他摸了很久，搖搖頭。「已經是最好的了。」錢還給你。'; } const was = run.eq[up.slot]; run.eq[up.slot] = up.id; return `他用你看不懂的方法把你的裝備重新打了一遍。（${describe(up).title}，換下${was === 'none' ? '空位' : (up.slot === 'shield' ? SHIELDS[was] : ARMOR[up.slot][was]).name}）`; } },
+      { label: '請他磨利武器（10 錢幣）', ok: run => run.gold >= 10 && !run.relics.includes('whetstone'), go: run => { run.gold -= 10; run.relics.push('whetstone'); return '他把一塊磨刀石塞進你手裡。「帶著。你會用得上。」（獲得磨刀石）'; } },
+      { label: '離開', go: () => '「下次再來。」他說，雖然你們都知道不會有下次。' },
+    ],
+  },
+  {
+    title: '老鼠潮', text: '前面的走廊地板在動。是老鼠，幾百隻，全都往你這邊來。',
+    choices: [
+      { label: '硬衝過去', go: run => { hurtRun(run, 10); if (Math.random() < 0.5) { run.bandages += 2; return '你被咬了好幾口，但在牠們的窩裡踩到一包沒被啃壞的繃帶。（生命 -10、繃帶 +2）'; } return '你衝過去了，渾身都是咬痕。（生命 -10）'; } },
+      { label: '躲進壁龕等牠們過去', go: run => { calm(run, -8); return '牠們從你腳邊流過去，花了很久很久。（理智 -8）'; } },
+    ],
+  },
+  {
+    title: '骨堆裡的武器', text: '一堆骨頭裡插著一把武器，握柄上的手骨還握得死緊。',
+    choices: [
+      { label: '把它掰出來', go: run => { const w = rareWeapon(run); if (!w) { run.gold += 20; return '武器斷成兩截，但骨頭底下有一袋錢幣。（錢幣 +20）'; } if (!take(run, { kind: 'weapon', id: w })) return '背包已經滿了，你只好把它留在那裡。'; if (Math.random() < 0.4) { calm(run, -10); return `你一根一根掰開那些指骨。拿到${WEAPONS[w].name}的時候，你覺得那隻手好像還在用力。（收進背包、理智 -10）`; } return `你拿到了一把${WEAPONS[w].name}。（收進背包）`; } },
+      { label: '不要碰死人的東西', go: run => { calm(run, 4); return '你對那具骨頭點了點頭，繼續往前走。（理智 +4）'; } },
+    ],
+  },
+  {
+    title: '地下禮拜堂', text: '一間小小的禮拜堂，蠟燭居然還點著。祭台上放著一只銀色的聖餐杯。',
+    choices: [
+      { label: '跪下祈禱', go: run => { if (run.attrs.wil >= 10 || Math.random() < 0.5) { const h = heal(run, Math.round(runStats(run).d.maxHP * 0.3)); calm(run, 10); return `燭光好像暖了一點。（生命 +${h}、理智 +10）`; } calm(run, -10); return '你閉上眼睛，聽到有人在你身後跟著你一起念——念的是反的。（理智 -10）'; } },
+      { label: '拿走聖餐杯', go: run => { run.gold += 35; calm(run, -15); return '杯子很沉。你走出去的時候，所有蠟燭同時熄了。（錢幣 +35、理智 -15）'; } },
+      { label: '離開', go: () => '你不敢在這裡多待。' },
+    ],
+  },
+  {
+    title: '黑色蘑菇', text: '潮濕的牆上長滿了發著微光的黑色蘑菇，聞起來像麵包。',
+    choices: [
+      { label: '吃一朵', go: run => { if (Math.random() < 0.5) { const h = heal(run, Math.round(runStats(run).d.maxHP * 0.25)); return `出乎意料地好吃。你覺得身體暖了起來。（生命 +${h}）`; } hurtRun(run, 8); calm(run, -12); return '你吐了很久。吐出來的東西還在動。（生命 -8、理智 -12）'; } },
+      { label: '採一些帶回去賣', go: run => { run.gold += 12; return '鎮上的藥劑師應該會收。（錢幣 +12）'; } },
+      { label: '離開', go: () => '你繞過了那面牆。' },
+    ],
+  },
+  {
+    title: '孩子的哭聲', text: '黑暗深處傳來小孩的哭聲。「媽媽……媽媽你在哪裡……」',
+    choices: [
+      { label: '循著聲音找過去', go: run => { if (Math.random() < 0.4) { const r = Object.keys(RELICS).filter(k => !run.relics.includes(k)); calm(run, 10); if (r.length) { const k = pick(r); run.relics.push(k); return `是失蹤的其中一個孩子，縮在角落發抖。你把他送到出口。他留給你一樣東西：「${RELICS[k].name}」——${RELICS[k].note}。（理智 +10）`; } return '是失蹤的其中一個孩子。你把他送到出口。（理智 +10）'; } hurtRun(run, 14); calm(run, -15); return '哭聲在你走到的時候停了。牆上那個東西學人哭學得很像。（生命 -14、理智 -15）'; } },
+      { label: '不理它', go: run => { calm(run, -6); return '哭聲漸漸停了。你不知道那代表什麼。（理智 -6）'; } },
+    ],
+  },
+  {
+    title: '流浪商人的屍體', text: '一個商人倒在他的推車旁邊，貨物散了一地。看起來是剛發生的事。',
+    choices: [
+      { label: '撿能用的東西', go: run => { const o = pick([{ kind: 'supply', bandages: 2, potions: 0 }, { kind: 'supply', bandages: 0, potions: 1 }, ...lootOffers(run, true).filter(o => o.kind === 'armor')]); if (take(run, o)) return `你撿到了${describe(o).title}。`; return '背包滿了，什麼也拿不走。'; } },
+      { label: '把他的錢袋帶回鎮上給他家人', go: run => { calm(run, 15); return '你把錢袋收好。這是今天你做的唯一一件像樣的事。（理智 +15）'; } },
+    ],
+  },
 ];
-const pickEvent = () => pick(EVENTS);
+const hurtRun = (run, n) => { run.hp = Math.max(1, (run.hp ?? runStats(run).d.maxHP) - n); };
+const rareWeapon = run => { const l = Object.keys(WEAPONS).filter(k => WEAPONS[k].rare && k !== run.eq.weapon); return l.length ? pick(l) : null; };
+// 不重複：這一趟已經遇過的事件先跳過
+const pickEvent = (run) => { const seen = (run && run.seenEv) || []; const pool = EVENTS.filter((_, i) => !seen.includes(i)); const ev = pick(pool.length ? pool : EVENTS); if (run) run.seenEv = [...seen, EVENTS.indexOf(ev)]; return ev; };
 
 if (typeof module !== 'undefined') module.exports = { genMap, makeMonster, newRun, newHero, newTown, returnHome, lootOffers, take, equip, gainXP, EVENTS };

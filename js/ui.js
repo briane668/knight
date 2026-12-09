@@ -926,7 +926,7 @@
     const node = run.map[r][c];
     room = null;
     if (['fight', 'elite', 'boss'].includes(node.type)) { saveRun(); return startFight(node); }
-    if (node.type === 'event') room = { type: 'event', idx: EVENTS.indexOf(pickEvent()) };
+    if (node.type === 'event') room = { type: 'event', idx: EVENTS.indexOf(pickEvent(run)) };
     if (node.type === 'camp') room = { type: 'camp' };
     if (node.type === 'shop') room = { type: 'shop', stock: shopStock(run), sold: [] };
     saveRun(); showRun();
@@ -1107,7 +1107,7 @@
     let body = '';
     if (cs.step === 0) body = `<h2>你從哪裡來？</h2><div class="cards">${Object.entries(ORIGINS).map(([k, o]) => `<button class="card" data-org="${k}" aria-pressed="${cs.origin === k}"><b>${o.name}</b><small>${o.note}</small>
       <small>${ATTRS.map(a => `${a.name} ${o.attrs[a.id]}`).join('・')}</small><span class="perk">${o.perk}</span></button>`).join('')}</div>`;
-    if (cs.step === 1) body = `<h2>你帶著什麼？</h2><div class="cards">${Object.entries(WEAPONS).map(([k, w]) => `<button class="card" data-wpn="${k}" aria-pressed="${cs.weapon === k}"><b>${w.name}</b><small>${w.note}</small>
+    if (cs.step === 1) body = `<h2>你帶著什麼？</h2><div class="cards">${Object.entries(WEAPONS).filter(([, w]) => !w.rare).map(([k, w]) => `<button class="card" data-wpn="${k}" aria-pressed="${cs.weapon === k}"><b>${w.name}</b><small>${w.note}</small>
       <small>${DMG[w.type]} ${w.base}・${w.weight} kg・需要力量 ${w.req}${w.hands === 2 ? '・雙手' : ''}</small>${w.req > attrs.str ? `<p class="warn">你的力量只有 ${attrs.str}：命中 -${(w.req - attrs.str) * 5}、更耗體力</p>` : ''}</button>`).join('')}</div>`;
     if (cs.step === 2) body = `<h2>你擅長什麼？</h2><p class="it">之後每升 3 級，還能再學一個。</p><div class="cards">${Object.entries(TALENTS).map(([k, t]) => `<button class="card" data-tl="${k}" aria-pressed="${cs.talent === k}"><b>${t.name}</b><small>${t.note}</small></button>`).join('')}</div>`;
     $('cpick').innerHTML = body + `<div class="cnav">${cs.step ? '<button class="go alt" id="c-back">上一步</button>' : ''}<button class="go" id="c-next">${cs.step < 2 ? '下一步' : '步入灰燼鎮'}</button></div>`;

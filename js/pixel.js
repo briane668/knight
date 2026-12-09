@@ -413,6 +413,19 @@ const PIX = (() => {
     cleaver: { box: [-10, -72, 56, 32], layers: [{ shape: capsule(0, -2, 0, 28, 4), ramp: WOOD }, { shape: poly([[-8, -2], [46, -2], [52, -66], [-6, -58]], [-0.25, -0.45]), ramp: STEEL }],
       detail: d => { d.line(50, -62, 46, -4, '#eef2f4'); for (let k = 0; k < 9; k++) d.set(8 + k * 2.5, -30 + Math.sin(k) * 6, k % 2 ? '#6d120e' : '#8e1a10'); d.line(26, -16, 26, -2, '#6d120e'); d.set(40, -52, '#0b0c0e'); } },
   };
+  // 騎士的特殊武器
+  WSPEC.falchion = { box: [-18, -86, 26, 24], layers: [{ shape: poly([[-5, -2], [-5, -60], [2, -76], [14, -82], [10, -64], [6, -2]], [-0.35, -0.4]), ramp: STEEL, bias: 0.28 }, { shape: capsule(-13, 0, 13, 0, 3.2), ramp: STEEL, bias: 0.2 }, { shape: capsule(0, 2, 0, 13, 2.4), ramp: LEATHER }, { shape: ellipse(0, 16, 3.6, 3.6), ramp: GOLD }],
+    detail: d => { d.line(4, -70, 4, -6, '#eef2f4'); d.line(10, -78, 6, -66, '#eef2f4'); } };
+  WSPEC.spear = { box: [-10, -150, 10, 50], layers: [{ shape: capsule(0, 46, 0, -112, 3.8), ramp: WOOD, bias: 0.45 }, { shape: poly([[-6, -110], [0, -146], [6, -110], [0, -104]], [-0.35, -0.4]), ramp: STEEL, bias: 0.25 }, { shape: capsule(0, -104, 0, -96, 3.8), ramp: IRON }],
+    detail: d => { d.line(0, -140, 0, -110, '#eef2f4'); [0, 20].forEach(y => d.line(-3, y, 3, y + 2, '#22150a')); } };
+  WSPEC.flail = { box: [-26, -78, 18, 18], layers: [{ shape: capsule(0, 14, 0, -32, 3.8), ramp: WOOD, bias: 0.45 }, { shape: ellipse(-14, -64, 9, 9), ramp: IRON, bias: 0.15 }],
+    detail: d => { for (let k = 0; k < 6; k++) d.force(-2 - k * 2, -34 - k * 4.5, k % 2 ? '#9a9083' : '#4a453e'); [[-14, -76], [-26, -64], [-2, -64], [-14, -52], [-22, -72], [-6, -56]].forEach(([x, y]) => d.force(x, y, '#c3cbd1')); } };
+  WSPEC.halberd = { box: [-16, -150, 32, 50], layers: [{ shape: capsule(0, 46, 0, -128, 3.8), ramp: WOOD, bias: 0.45 }, { shape: poly([[-3, -126], [0, -148], [3, -126]], [-0.3, -0.4]), ramp: STEEL, bias: 0.25 }, { shape: poly([[2, -124], [24, -132], [28, -112], [24, -96], [2, -104]], [-0.3, -0.45]), ramp: STEEL, bias: 0.2 }, { shape: poly([[-2, -120], [-12, -114], [-2, -108]], [-0.3, -0.4]), ramp: STEEL }],
+    detail: d => { d.line(27, -128, 26, -100, '#eef2f4'); d.set(12, -114, '#0b0c0e'); } };
+  WSPEC.blessed = { box: [-18, -92, 18, 24], layers: [{ shape: poly([[-6, -2], [-6, -72], [0, -88], [6, -72], [6, -2]], [-0.35, -0.4]), ramp: STEEL, bias: 0.34 }, { shape: capsule(-14, 0, 14, 0, 3.4), ramp: GOLD, bias: 0.2 }, { shape: capsule(0, 2, 0, 13, 2.4), ramp: RED }, { shape: ellipse(0, 16, 3.8, 3.8), ramp: GOLD, bias: 0.2 }],
+    detail: d => { d.line(0, -80, 0, -6, '#fff6d8'); for (let y = -64; y <= -16; y += 12) { d.force(-2, y, '#e0b858'); d.force(2, y, '#e0b858'); } } };
+  WSPEC.headsman = { box: [-24, -116, 24, 40], layers: [{ shape: poly([[-9, -2], [-9, -108], [9, -108], [9, -2]], [-0.35, -0.4]), ramp: STEEL, bias: 0.22 }, { shape: capsule(-18, 0, 18, 0, 3.6), ramp: IRON }, { shape: capsule(0, 2, 0, 29, 2.8), ramp: LEATHER }, { shape: ellipse(0, 33, 4.5, 4.5), ramp: IRON }],
+    detail: d => { d.line(0, -104, 0, -8, '#eef2f4'); d.line(-6, -100, 6, -100, '#30363c'); [-90, -84].forEach(y => d.force(-4, y, '#0b0c0e')); d.line(-4, -40, 4, -36, '#6d120e'); } };
   WSPEC.sickle = { box: [-8, -66, 56, 18], layers: [{ shape: capsule(0, 14, 0, -30, 4.2), ramp: LEATHER, bias: 0.2 }, { shape: poly([[-2, -28], [4, -46], [16, -58], [32, -62], [48, -56], [52, -48], [40, -52], [28, -52], [16, -46], [8, -34], [4, -26]], [-0.3, -0.45]), ramp: IRON, bias: 0.15 }],
     detail: d => { d.line(18, -56, 46, -56, '#c3cbd1'); d.set(30, -54, '#6d120e'); d.set(38, -55, '#6d120e'); } };
   WSPEC.crozier = { box: [-14, -138, 40, 40], layers: [{ shape: capsule(0, 36, 0, -100, 4.6), ramp: GOLD, bias: 0.08 },

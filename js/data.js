@@ -50,13 +50,22 @@ const WEAPONS = {
   rondel:     { name: '穿甲短劍', weight: 0.5, base: 7, type: 'pierce', hands: 1, req: 5,  acc: 10,  crit: 15, critPen: 1.0, note: '輕快精準，暴擊時完全無視護甲' },
   greatsword: { name: '雙手巨劍', weight: 3.2, base: 9, type: 'slash',  hands: 2, req: 13, acc: 0,   crit: 5,  critPen: 0.5, note: '巨大威力，但極耗體力且無法持盾' },
   warhammer:  { name: '長柄戰錘', weight: 3.0, base: 7, type: 'blunt',  hands: 2, req: 12, acc: -5,  crit: 5,  critPen: 0.5, note: '專為擊碎板甲而生' },
+  // 特殊武器：不能在開局選，要在地牢裡撿、或跟鐵匠買。sp 裡是特殊效果（寫在 engine.js）
+  falchion:   { name: '彎刀',     weight: 1.6, base: 8, type: 'slash',  hands: 1, req: 9,  acc: 0,   crit: 8,  critPen: 0.5, rare: true, sp: { limb: 1.25 }, note: '彎刃專挑手腳：攻擊四肢傷害 +25%' },
+  spear:      { name: '長矛',     weight: 2.4, base: 7, type: 'pierce', hands: 2, req: 10, acc: 5,   crit: 10, critPen: 0.75, rare: true, sp: { reach: 6 }, note: '長度就是防禦：閃避 +6，出手又準' },
+  flail:      { name: '連枷',     weight: 2.3, base: 9, type: 'blunt',  hands: 1, req: 11, acc: -3,  crit: 5,  critPen: 0.5, rare: true, sp: { stun: 20, unblock: true }, note: '鏈球會繞過盾牌（格擋減半），暈眩機率 +20%' },
+  halberd:    { name: '斧槍',     weight: 3.4, base: 8, type: 'slash', hands: 2, req: 13, acc: -5,  crit: 8,  critPen: 0.5, rare: true, sp: { reach: 3, limb: 1.1 }, note: '斧刃加槍尖：閃避 +3，攻擊四肢傷害 +10%' },
+  blessed:    { name: '聖別長劍', weight: 1.5, base: 8, type: 'slash',  hands: 1, req: 9,  acc: 5,   crit: 5,  critPen: 0.5, rare: true, sp: { holy: 1.4 }, note: '在灰燼鎮的教堂祝聖過：對不死者與邪教徒傷害 +40%' },
+  headsman:   { name: '斬首劍',   weight: 3.6, base: 10, type: 'slash', hands: 2, req: 14, acc: -5,  crit: 10, critPen: 0.5, rare: true, sp: { head: 1.35 }, note: '劍尖是平的，只為了砍頭：攻擊頭部傷害 +35%' },
 };
 
 // 盾牌：block 格擋率（防禦姿態再 +20）
 const SHIELDS = {
   none:  { name: '無盾',   weight: 0,   block: 0 },
   round: { name: '圓木盾', weight: 3.0, block: 15 },
+  buckler: { name: '小圓盾', weight: 1.2, block: 10 },
   kite:  { name: '鳶形盾', weight: 5.5, block: 25 },
+  tower: { name: '塔盾',   weight: 9.0, block: 34 },
 };
 
 // 護甲：prot = 對 斬/刺/鈍 的減傷；acc = 命中修正（視野受限）
@@ -65,10 +74,12 @@ const ARMOR = {
     none:   { name: '無',       weight: 0,   prot: { slash: 0, pierce: 0, blunt: 0 } },
     cap:    { name: '皮帽',     weight: 0.8, prot: { slash: 2, pierce: 1, blunt: 2 } },
     coif:   { name: '鎖子頭巾', weight: 2.5, prot: { slash: 6, pierce: 3, blunt: 2 } },
+    sallet: { name: '輕盔',     weight: 3.0, prot: { slash: 7, pierce: 5, blunt: 3 }, acc: -2 },
     helm:   { name: '桶盔',     weight: 4.0, prot: { slash: 9, pierce: 7, blunt: 4 }, acc: -6 },
   },
   torso: {
     gambeson: { name: '棉甲',         weight: 3.0,  prot: { slash: 3,  pierce: 2, blunt: 3 } },
+    brig:     { name: '鑲釘皮甲',     weight: 6.5,  prot: { slash: 5,  pierce: 4, blunt: 4 } },
     mail:     { name: '鎖子甲＋棉甲', weight: 11.0, prot: { slash: 7,  pierce: 4, blunt: 4 } },
     plate:    { name: '板甲胸甲',     weight: 14.0, prot: { slash: 10, pierce: 8, blunt: 5 } },
   },
@@ -178,7 +189,7 @@ const MONSTERS = {
     desc: '兜帽底下的臉被針線縫住了嘴，只剩一雙發黃的眼睛。牠一手拿著收割用的鐮刀，一手拖著自己抽打自己用的鐵鏈。',
     hint: '動作快、刀很利，但身體跟你一樣是血肉。牠的禱文會啃你的理智，速戰速決。',
     attrs: { str: 10, con: 10, agi: 11, skl: 12, wil: 14 },
-    armor: {}, hide: null, traits: {}, ai: 'smart',
+    armor: {}, hide: null, traits: { unholy: true }, ai: 'smart',
     parts: { armR: { name: '持鐮手' }, armL: { name: '持鏈手' }, head: { name: '兜帽下的頭' } },
     attacks: [
       { name: '鐮刀', part: 'armR', w: 4, say: '{A}的鐮刀從下往上勾向你的{L}', target: ['legR', 'legL', 'armR', 'armL', 'torso', 'head'], weapon: { name: '鐮刀', weight: 0.9, base: 7, type: 'slash', acc: 5, crit: 15, critPen: 0.75 } },
@@ -192,7 +203,7 @@ const MONSTERS = {
     hint: '權杖很重，但他是老人。廢掉持杖的手，他就只剩那隻枯手和那張嘴；他的話比他的手更危險。',
     attrs: { str: 14, con: 16, agi: 7, skl: 13, wil: 20 },
     armor: { torso: 'gambeson' }, hide: { slash: 1, pierce: 1, blunt: 0 },
-    traits: { big: true }, ai: 'smart',
+    traits: { big: true, unholy: true }, ai: 'smart',
     parts: { head: { name: '戴冠的頭', hp: 0.55 }, armR: { name: '持杖手' }, armL: { name: '枯手' } },
     attacks: [
       { name: '權杖', part: 'armR', w: 3, say: '{A}高舉金色權杖，朝你的{L}砸下', weapon: { name: '主教權杖', weight: 3.2, base: 9, type: 'blunt', acc: 0, crit: 8, critPen: 0.5 } },
@@ -254,6 +265,10 @@ const ENDING = [
   '天亮的時候，你拖著那頂金冠走回灰燼鎮。那是三十年來，山谷裡第一個沒有霧的早晨。',
   '鎮長說要給你一座房子。你沒有要。你只是坐在教堂的台階上，等自己的手不再發抖。',
 ];
+
+// 外觀：新裝備借用現有的畫法
+const LOOK = { sallet: 'helm', brig: 'mail', buckler: 'round', tower: 'kite' };
+const lookEq = eq => ({ ...eq, head: LOOK[eq.head] || eq.head, torso: LOOK[eq.torso] || eq.torso, shield: LOOK[eq.shield] || eq.shield });
 
 const DEFAULT_BUILD = {
   attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 },
