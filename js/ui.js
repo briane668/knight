@@ -217,6 +217,11 @@
         const low = pt.id === 'torso' ? f.hp < derive(f).maxHP * 0.5 : pt.state === 'ok' && pt.hp < pt.max * 0.5;
         const g = b.querySelector(`[data-part="${pt.id}"] > .sw`);
         if (!low || !g || g.querySelector('.crk') || g.dataset.notched) return;
+        if (who === 'e' && ART.isPixel(combat.monsterId)) { // 像素怪物：重畫成有破口的像素圖
+          g.innerHTML = ART.partSvg(combat.monsterId, pt.id, true) + (wounds.e[pt.id] || []).map(ART.wound).join('');
+          g.dataset.notched = '1';
+          return;
+        }
         const bite = g.parentNode.dataset.bite;
         if (pt.id === 'head' && bite) { // 頭：真的缺一塊
           g.innerHTML = ART.notch(g.innerHTML, bite.split(',').map(Number), who + pt.id);
@@ -307,11 +312,11 @@
     tween(380, k => setA(mist, { cx: x + dir * 14 * k, cy: y, rx: 6 + 26 * k, ry: 4 + 14 * k, opacity: 0.55 * (1 - k) })).then(() => mist.remove());
     // 血滴：帶重力的拋物線，落到地面為止
     for (let i = 0; i < n; i++) {
-      const c = mk('circle', { r: rnd(1.5, big ? 5.5 : 3.8), fill: ['#8a0e08', '#b0160c', '#5a0704'][i % 3] });
+      const sz = Math.round(rnd(2, big ? 6 : 4.5)), c = mk('rect', { width: sz, height: sz, fill: ['#8a0e08', '#b0160c', '#5a0704'][i % 3] });
       const vx = dir * rnd(0.6, big ? 7 : 5) + rnd(-1.5, 1.5), vy = rnd(big ? -9 : -6, -0.5), life = rnd(500, 900), floor = rnd(298, 312);
       tween(life, k => {
         const t = k * life / 16;
-        setA(c, { cx: x + vx * t, cy: Math.min(y + vy * t + 0.35 * t * t, floor), opacity: k < 0.7 ? 1 : (1 - k) / 0.3 });
+        setA(c, { x: Math.round(x + vx * t), y: Math.round(Math.min(y + vy * t + 0.35 * t * t, floor)), opacity: k < 0.7 ? 1 : (1 - k) / 0.3 });
       }).then(() => c.remove());
     }
   }
@@ -422,6 +427,7 @@
     let q = fx.createSVGPoint(); q.x = at.x + rnd(-6, 6); q.y = at.y + rnd(-8, 8);
     q = q.matrixTransform(g.getScreenCTM().inverse().multiply(fx.getScreenCTM()));
     const w = { x: Math.round(q.x), y: Math.round(q.y), r: Math.round(rnd(-50, -15)), s: Math.round(rnd(6, 9) * (power ? 1.4 : 1)), d: Math.round(rnd(8, 22)) };
+    if (who === 'e' && ART.isPixel(combat.monsterId)) w.px = PIX.PX;
     const list = (wounds[who][part] ||= []);
     list.push(w); if (list.length > 6) list.shift();
     g.insertAdjacentHTML('beforeend', ART.wound(w));

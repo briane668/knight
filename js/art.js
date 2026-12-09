@@ -215,23 +215,17 @@ const ART = (() => {
   const claw = (x, y, rs, c = '#1d1c18') => rs.map(([dx, dy]) => `<path d="M${x} ${y}q${dx * .3} ${dy * .6} ${dx} ${dy}" stroke="${INK}" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M${x} ${y}q${dx * .3} ${dy * .6} ${dx} ${dy}" stroke="${c}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`).join('');
 
   const MON = {
+    // 像素版食屍鬼：每個部位由 PIX 畫成像素圖
     ghoul: () => ({
+      pixel: true,
       order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
       parts: {
-        legL: { pivot: [-10, -70], droop: 0, lay: [-40, 90], svg: `${seg([[-12, -70], [-26, -34], [-14, -6]], 10, '#4f5249', '#fff', .1)}${claw(-14, -4, [[-8, 4], [0, 5], [8, 4]])}` },
-        armL: { pivot: [18, -118], droop: 30, lay: [80, -80], svg: `${seg([[18, -118], [0, -86], [6, -48], [10, -24]], 8, '#55584f', '#fff', .1)}<circle cx="0" cy="-86" r="5" fill="#4a4d45" stroke="${INK}"/>${claw(10, -22, [[-7, 16], [2, 17], [10, 13]])}` },
-        torso: { svg: `${shp('M-28-70Q-38-124 6-146Q44-154 56-120Q44-92 20-80Q0-64-28-70Z', 'url(#ghoulG)')}
-          ${[[-20, -110], [-12, -126], [-1, -136], [12, -142], [26, -144]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="4" fill="#d4d6c8" stroke="${INK}" stroke-width="1.2"/>`).join('')}
-          ${[0, 1, 2, 3].map(i => `<path d="M${-4 + i * 2}${-120 + i * 11}q${14 + i} ${8 - i} ${30 - i * 2} ${2 - i}" stroke="#3a3c35" stroke-width="2.6" fill="none"/><path d="M${-3 + i * 2}${-122 + i * 11}q${14 + i} ${8 - i} ${30 - i * 2} ${2 - i}" stroke="#c9cbbd" stroke-width="1" fill="none" opacity=".6"/>`).join('')}
-          <path d="M-22-82q12 8 28 2" stroke="#2c1a14" stroke-width="2" fill="none"/><path d="M-10-100q-6 10 2 20" stroke="#5a2a20" stroke-width="1.6" fill="none"/>
-          <path d="M-28-70Q-38-124 6-146Q44-154 56-120Q44-92 20-80Q0-64-28-70Z" fill="url(#shadeV)"/>` },
-        legR: { pivot: [6, -72], droop: 0, lay: [50, -90], svg: `${seg([[4, -74], [20, -40], [24, -6]], 11, 'url(#ghoulL)')}<circle cx="20" cy="-40" r="6" fill="#8d9083" stroke="${INK}" stroke-width="1.4"/>${claw(26, -4, [[-6, 4], [4, 5], [12, 3]])}` },
-        head: { pivot: [46, -124], bite: [54, -139, 27], droop: 0, lay: [110, 70], svg: `${shp('M40-122Q42-142 62-140Q84-136 88-116Q84-98 64-98Q46-100 40-122Z', 'url(#ghoulG)')}
-          ${shp('M58-112Q74-106 90-114L88-100Q72-94 58-104Z', '#170a07')}
-          ${[62, 67, 72, 77, 82, 86].map((x, i) => `<path d="M${x}-${111 - i * .3}l1.2 ${4 + (i % 2) * 2}l1.2-${4 + (i % 2) * 2}Z" fill="#e6dfc8"/>`).join('')}${[66, 72, 79].map(x => `<path d="M${x}-99l1-4l1 4Z" fill="#cfc7ae"/>`).join('')}
-          <ellipse cx="70" cy="-125" rx="6" ry="4.5" fill="#0d0907"/>${eye(71, -125, 'eyeG', 5)}<path d="M62-131q8-4 16 0" stroke="${INK}" stroke-width="2" fill="none"/>
-          <path d="M48-136q-6-10-2-20M54-138q0-12 6-18M60-139q4-10 12-14" stroke="#2a2a24" stroke-width="1.2" fill="none"/><path d="M84-112q-4-2-4-6" stroke="#5a2a20" stroke-width="1.4" fill="none"/>` },
-        armR: { pivot: [36, -126], droop: 35, lay: [90, -70], svg: `${seg([[36, -126], [62, -100], [72, -58], [76, -32]], 9, 'url(#ghoulL)')}<circle cx="62" cy="-100" r="5.5" fill="#9a9c8f" stroke="${INK}" stroke-width="1.4"/>${claw(76, -30, [[-6, 22], [5, 22], [13, 16]])}${marks(76, -32, 82, -8)}` },
+        legL: { pivot: [-10, -70], droop: 0, lay: [-40, 90], svg: PIX.part('ghoul', 'legL'), px: d => PIX.part('ghoul', 'legL', d) },
+        armL: { pivot: [18, -118], droop: 30, lay: [80, -80], svg: PIX.part('ghoul', 'armL'), px: d => PIX.part('ghoul', 'armL', d) },
+        torso: { svg: PIX.part('ghoul', 'torso'), px: d => PIX.part('ghoul', 'torso', d) },
+        legR: { pivot: [6, -72], droop: 0, lay: [50, -90], svg: PIX.part('ghoul', 'legR'), px: d => PIX.part('ghoul', 'legR', d) },
+        head: { pivot: [46, -124], bite: [56, -138, 17], droop: 0, lay: [110, 70], svg: PIX.part('ghoul', 'head'), px: d => PIX.part('ghoul', 'head', d) },
+        armR: { pivot: [36, -126], droop: 35, lay: [90, -70], svg: PIX.part('ghoul', 'armR') + marks(76, -32, 84, -8), px: d => PIX.part('ghoul', 'armR', d) + marks(76, -32, 84, -8) },
       },
     }),
     skeleton: () => ({
@@ -286,7 +280,18 @@ const ART = (() => {
 
   // 把角色依部位狀態畫出來。states[id] = 'ok' | 'broken' | 'severed'
   // 傷口：深色裂口、鮮紅邊緣、往下流的血
-  function wound({ x, y, r, s, d }) {
+  function wound({ x, y, r, s, d, px }) {
+    if (px) { // 像素版：斜斜的一道方塊裂口，紅色的肉、往下滴的血
+      const n = Math.max(3, Math.round(s / px * 1.4)), out = [];
+      const dx = Math.cos(r * Math.PI / 180) * px, dy = Math.sin(r * Math.PI / 180) * px;
+      for (let i = 0; i < n; i++) {
+        const X = x + (i - n / 2) * dx, Y = y + (i - n / 2) * dy;
+        out.push([X, Y, i % 2 ? '#2a0402' : '#4a0805']);
+        if (i > 0 && i < n - 1) out.push([X, Y - px, '#b8361f']);
+      }
+      for (let t = 1; t <= Math.round(d / px / 2); t++) out.push([x, y + t * px, t < 2 ? '#8e170c' : '#5a0a06']);
+      return `<g pointer-events="none">${PIX.blocks(out)}</g>`;
+    }
     return `<g transform="translate(${x} ${y}) rotate(${r})" pointer-events="none"><path d="M${-s} 0Q0 ${-s * .32} ${s} 0Q0 ${s * .26} ${-s} 0Z" fill="#3a0402" stroke="#8a1810" stroke-width=".8"/>
       <path d="M${-s * .75} -.6Q0 ${-s * .24} ${s * .75} -.6" stroke="#d2402a" stroke-width=".9" fill="none" opacity=".8"/>
       <path d="M${s * .2} 1.5q-1 ${d * .5} .5 ${d}" stroke="#7d0f0a" stroke-width="1.8" fill="none" stroke-linecap="round" transform="rotate(${-r} ${s * .2} 1.5)"/></g>`;
@@ -298,13 +303,22 @@ const ART = (() => {
       const p = def.parts[id], st = states[id] || 'ok';
       const [px, py] = p.pivot || [0, -130];
       const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''}${p.bite ? ` data-bite="${p.bite}"` : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
-      if (st === 'severed') {
+      if (st === 'severed' && def.pixel) {
+        const [dx, rot] = p.lay, P = PIX.PX, X = PIX.snap(px), Y = PIX.snap(py);
+        const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - 2 * P, '#2a0402', 2, 5], [X - P, Y - P, '#8e170c', 2, 3], [X - 2 * P, Y, '#5a0a06', 1, 1], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1],
+          [X, Y + 2 * P, '#7d0f0a', 1, 4], [X - P, Y + 2 * P, '#5a0a06', 1, 2], [X, Y + 7 * P, '#7d0f0a', 1, 1]]);
+        floor += `${PIX.blocks([[px + dx - 30, -6, '#3a0806', 20, 2], [px + dx - 18, -9, '#5a0a06', 10, 1]])}
+          <g transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${stump}</g>`;
+        out += `<g${attrs}><g class="sw">${stump}</g></g>`;
+      } else if (st === 'severed') {
         const [dx, rot] = p.lay;
         floor += `<ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/><ellipse cx="${px + dx - 6}" cy="-4" rx="14" ry="3" fill="#7a120c" opacity=".7"/>
           <g transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})" opacity=".9">${p.svg}<circle cx="${px}" cy="${py}" r="8" fill="url(#wound)"/><circle cx="${px}" cy="${py}" r="3.5" fill="#d9ccb2"/></g>`;
         out += `<g${attrs}><g class="sw"><circle cx="${px}" cy="${py}" r="10" fill="url(#wound)" stroke="${INK}" stroke-width="1.5"/><circle cx="${px + 1}" cy="${py}" r="4.5" fill="#d9ccb2" stroke="#8a7a60"/>
           <path d="M${px} ${py + 7}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40M${px - 5} ${py + 6}q-2 8-1 14" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/>
           <circle cx="${px + 7}" cy="${py + 47}" r="2.4" fill="#7d0f0a"/></g></g>`;
+      } else if (st === 'broken' && def.pixel) {
+        out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw"><g style="filter:brightness(.62)">${p.svg}</g>${(wounds[id] || []).map(wound).join('')}${PIX.blocks([[px - 3, py - 3, '#5a0a06', 2, 2]])}</g></g>`;
       } else if (st === 'broken') {
         out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}<g opacity=".35">${p.svg.replace(/fill="[^"]*"/g, 'fill="#000"')}</g><circle cx="${px}" cy="${py}" r="7" fill="url(#wound)" stroke="${INK}"/></g></g>`;
       } else out += `<g${attrs}><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}</g></g>`;
@@ -389,5 +403,9 @@ const ART = (() => {
       </g>`;
   }
 
-  return { scene, doll, wound, crack, notch };
+  const isPixel = m => !!(MON[m] && MON[m]().pixel);
+  // 像素部位換成破損版本（含原本的武器定位點）
+  const partSvg = (m, id, damaged) => MON[m]().parts[id].px(damaged);
+
+  return { scene, doll, wound, crack, notch, isPixel, partSvg };
 })();
