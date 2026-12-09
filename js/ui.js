@@ -335,24 +335,26 @@
     const part = id => { const g = b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
     const arm = part('armR'), off = part('armL'), legF = part('legR'), legB = part('legL');
     const hipY = legF ? legF.py : -90;
-    const upper = ['torso', 'head'].map(part).filter(Boolean);
+    const torso = part('torso'), head = part('head');
     const rot = (a, x, y) => `rotate(${a.toFixed(2)} ${x} ${y})`;
     // pose: x 位移、y 下沉、lean 上身前後傾、arm 武器手角度、step 前腿跨步、guard 盾手收放
-    const pose = ({ x, y, lean, arm: a, step, guard }) => {
+    const pose = ({ x, y, lean, arm: a, step, guard, twist = 0, nod = 0 }) => {
       b.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-      const L = rot(lean, 0, hipY);
-      upper.forEach(p => p.sw.setAttribute('transform', L));
+      // 扭腰：上半身以髖為軸前後傾，再左右壓扁/撐開，模擬肩膀轉開與轉回
+      const L = `${rot(lean, 0, hipY)} translate(0 ${hipY}) scale(${(1 + twist).toFixed(3)} 1) translate(0 ${-hipY})`;
+      if (torso) torso.sw.setAttribute('transform', L);
+      if (head) head.sw.setAttribute('transform', `${L} ${rot(nod, head.px, head.py)}`);
       if (arm) arm.sw.setAttribute('transform', `${L} ${rot(a, arm.px, arm.py)}`);
       if (off) off.sw.setAttribute('transform', `${L} ${rot(guard, off.px, off.py)}`);
       if (legF) legF.sw.setAttribute('transform', rot(-step, legF.px, legF.py));
       if (legB) legB.sw.setAttribute('transform', rot(step * 0.6, legB.px, legB.py));
     };
-    const P0 = { x: 0, y: 0, lean: 0, arm: 0, step: 0, guard: 0 };
+    const P0 = { x: 0, y: 0, lean: 0, arm: 0, step: 0, guard: 0, twist: 0, nod: 0 };
     // 騎士平時劍平舉胸前：蓄力時高舉過頭，劈下時砍到前下方；怪物維持原本的掄臂
     const g = arm && b.querySelector('[data-part="armR"]').dataset.guard;
     const up = g ? (power ? -132 : -118) : (power ? -75 : -55), down = g ? (power ? 42 : 34) : (power ? 95 : 80);
-    const P1 = { x: -16, y: 7, lean: power ? -16 : -11, arm: up, step: 4, guard: 18 };     // 蓄力
-    const P2 = { x: power ? 92 : 74, y: 2, lean: power ? 24 : 17, arm: down, step: 24, guard: -22 }; // 劈下
+    const P1 = { x: -22, y: 6, lean: power ? -20 : -14, arm: up, step: 4, guard: 26, twist: power ? -0.16 : -0.11, nod: power ? -16 : -10 };     // 蓄力
+    const P2 = { x: power ? 92 : 74, y: 8, lean: power ? 30 : 22, arm: down, step: 26, guard: -30, twist: power ? 0.08 : 0.05, nod: power ? 22 : 16 }; // 劈下
     const mix = (A, B, k) => Object.fromEntries(Object.keys(A).map(n => [n, lerp(A[n], B[n], k)]));
     // 先把劈下姿勢擺在原地量一次：刃上經過目標高度的那一點，要衝多遠才會正好砍在目標上
     // 依目標部位決定這一刀的軌跡：先在原地試擺各種收刀角度，
@@ -376,7 +378,7 @@
         }
         if (best) {
           P2.arm = best.a;
-          P1.arm = best.a - (power ? 170 : 150); // 蓄力：從反方向拉滿，揮出完整的弧
+          P1.arm = best.a - (power ? 200 : 175); // 從背後右上方拉滿，斜劈到前下方 // 蓄力：從反方向拉滿，揮出完整的弧
           const { T, H } = best;
           const t = clamp(Math.abs(T.y - H.y) < 1 ? 0.85 : (at.y - H.y) / (T.y - H.y), 0.45, 1);
           const hitX = H.x + (T.x - H.x) * t;
@@ -407,8 +409,8 @@
       edge.setAttribute('d', `M${P(outer)}`);
       lines.forEach((l, i) => { const f = 0.7 + i * 0.1; l.setAttribute('d', 'M' + P(trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * f + (i - 1) * 3, y: t.H.y + (t.T.y - t.H.y) * f })))); });
     };
-    await tween(power ? 110 : 95, k => {
-      pose(mix(P1, P2, k ** 3));
+    await tween(power ? 150 : 120, k => {
+      pose(mix(P1, P2, k ** 2.4));
       if (tipEl && hiltEl) { trail.push({ T: at(tipEl), H: at(hiltEl) }); if (trail.length > 14) trail.shift(); drawTrail(); }
     });
     impact();
@@ -526,7 +528,7 @@
     if (!combat || combat.over || busy) return;
     combat.doRound(a);
     const evs = combat.events;
-    if (!still.matches && document.getElementById('knb')) {
+    if (document.getElementById('knb')) {
       busy = true;
       combat.events = [];
       try { await playRound(evs); } finally { busy = false; }
