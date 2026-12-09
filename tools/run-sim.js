@@ -26,7 +26,7 @@ function playRun(build) {
       const id = node.type === 'boss' ? 'butcher' : 'ghoul';
       const mon = makeMonster(id, r, node.type === 'elite' ? 2 : node.type === 'boss' ? 0 : (Math.random() < 0.6 ? 1 : 0));
       const c = new Combat({ attrs: run.attrs, eq: run.eq }, id, mon, run); let g = 0;
-      while (!c.over && g++ < 200) c.doRound(skilled(c));
+      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.doRound(skilled(c));
       if (c.over !== 'win') return { dead: r, run };
       absorbFight(run, c); gainXP(run, XP_FOR[node.type]);
       if (node.type === 'boss') return { win: true, run };

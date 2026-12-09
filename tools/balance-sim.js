@@ -5,7 +5,7 @@ function sim(build, m, strat, n = 1500) {
   let w = 0, rounds = 0, sev = 0;
   for (let i = 0; i < n; i++) {
     const c = new Combat(build, m); let g = 0;
-    while (!c.over && g++ < 200) c.doRound(strat(c));
+    while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.doRound(strat(c));
     if (c.over === 'win') w++;
     rounds += c.round;
     sev += Object.values(c.e.parts).filter(p => p.state !== 'ok').length;

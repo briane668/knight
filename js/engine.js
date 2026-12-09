@@ -298,6 +298,36 @@ class Combat {
     if (!this.over) this.endRound();
   }
 
+  // 擒拿後的反擊：不算一回合，怪物被抓著，沒辦法還手
+  grabOptions() {
+    if (!this.grab) return [];
+    const wp = mods(this.p).weapon, L = bare(this.e.parts[this.grab.part].name);
+    const cut = wp.type === 'slash' ? `順勢割斷${L}` : wp.type === 'blunt' ? `砸碎${L}` : `刺穿${L}`;
+    return [
+      { id: 'cut', label: cut, note: `必中・傷害 ×1.7，瞄準被抓住的${L}` },
+      { id: 'pommel', label: '劍柄砸頭', note: '必中・鈍擊頭部，讓牠暈眩一回合' },
+      { id: 'throw', label: '甩向牆壁', note: '必中・撞擊軀幹，牠的耐力大減' },
+    ];
+  }
+
+  doGrab(choice) {
+    const g = this.grab, p = this.p, e = this.e;
+    this.grab = null;
+    if (!g || this.over) return;
+    const wp = mods(p).weapon, L = bare(e.parts[g.part].name);
+    if (choice === 'cut') {
+      this.say(`你把${e.name}的${L}扯直，${wp.name}${wp.type === 'blunt' ? '狠狠砸了下去' : '沿著關節切了進去'}！`, 'good');
+      this.attack(p, e, 'attack', g.part, null, true, { sure: true, mult: 1.7 });
+    } else if (choice === 'pommel') {
+      this.say(`你拉近${e.name}，用${wp.name}的柄頭往牠頭上猛砸！`, 'good');
+      this.attack(p, e, 'attack', 'head', null, true, { sure: true, stun: 100, wp: { name: '柄頭', weight: 1, base: 5, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
+    } else if (choice === 'throw') {
+      this.say(`你借著牠的衝勢一扭，把${e.name}整個甩向石牆！`, 'good');
+      this.attack(p, e, 'attack', 'torso', null, true, { sure: true, wp: { name: '石牆', weight: 0, base: 8, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
+      if (!this.over && !e.traits.undead) { e.sta = Math.max(0, e.sta - derive(e).maxSTA * 0.5); this.say(`${e.name}撞得喘不過氣。（耐力大減）`, 'good'); }
+    }
+  }
+
   stunSkip(f) { f.stunned = false; this.say(`${f.name}眼前一黑，踉蹌著無法行動！`, 'bad'); }
 
   stanceAction(f, act) {
@@ -316,9 +346,10 @@ class Combat {
     }
   }
 
-  attack(a, d, kind, partId, atk, aimed) {
+  // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
+  attack(a, d, kind, partId, atk, aimed, opt = {}) {
     this.fx(a, 'swing', { part: partId, power: kind === 'power' });
-    const ma = mods(a), wp = weaponFor(a, atk);
+    const ma = mods(a), wp = opt.wp || weaponFor(a, atk);
     const A = derive(a, wp), D = derive(d);
     const cost = attackCost(a, kind, atk);
     // 沒指定部位就隨機（排除已經斷掉的）
@@ -339,7 +370,18 @@ class Combat {
     const wasHooked = d.hooked;
     d.hooked = false;
 
-    if (!roll(hit)) { this.say(fill(pick(T.miss), a, d, partId, wp) + `（命中率 ${hit}%）`, 'dim'); return; }
+    if (!opt.sure && !roll(hit)) {
+      this.say(fill(pick(T.miss), a, d, partId, wp) + `（命中率 ${hit}%）`, 'dim');
+      this.fx(d, 'dodge');
+      // 擒拿：主角閃過怪物的攻擊，有機會抓住出招的那條肢體
+      const limb = atk && atk.part.find(id => ok(a, id));
+      if (d.isPlayer && limb && !this.grab && d.parts.armL.state === 'ok' && roll(clamp(20 + d.attrs.agi * 1.5 + d.attrs.skl * 0.5, 0, 60))) {
+        this.grab = { part: limb };
+        this.say(`你側身讓過，左手一把扣住了${nm(a)}的${bare(a.parts[limb].name)}！`, 'good');
+        this.fx(a, 'grab', { part: limb });
+      }
+      return;
+    }
     if (wasHooked) this.say('你被鉤著，無處可躲。', 'bad');
 
     const md = mods(d);
@@ -347,7 +389,8 @@ class Combat {
     if (md.tired) block /= 2;
     if (d.stunned || wasHooked) block = 0;
     const pw = kind === 'power' && a.relics && a.relics.has('fury') ? 1.8 : KIND[kind].dmg;
-    const raw = A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult;
+    const crit = roll(A.crit);
+    const raw = A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
     if (block > 0 && roll(block)) {
       this.say(fill(pick(T.block), a, d, partId, wp), 'dim');
       if (!d.traits.undead) d.sta = Math.max(0, d.sta - raw * 0.4);
@@ -356,7 +399,6 @@ class Combat {
     }
 
     const type = wp.type;
-    const crit = roll(A.crit);
     const prot = D.prot(partId)[type] * (crit ? 1 - (wp.critPen || 0) : 1);
     let dmg = raw - prot;
     if (type === 'blunt') dmg = Math.max(dmg, raw * 0.25);
@@ -376,7 +418,7 @@ class Combat {
     line += ` ${severity(dmg, D.maxHP)}（-${dmg}）`;
     this.say(line, d.isPlayer ? 'hurt' : 'hit');
     if (d.resist && d.resist[type] < 1) this.say(type === 'pierce' ? '刺擊從骨縫間穿過，幾乎沒造成傷害。' : '刀刃卡在骨頭之間，效果有限。', 'dim');
-    this.fx(d, 'hit', { n: bodyDmg, part: partId });
+    this.fx(d, 'hit', { n: bodyDmg, part: partId, crit });
     if (d.isPlayer && dmg >= D.maxHP * 0.15) this.sanity(d, -4, pick(['你感覺到溫熱的血流進盔甲裡。', '痛楚讓你眼前發白。']));
     if (d.isPlayer && partId === 'head') this.sanity(d, -4, '你的耳朵嗡嗡作響。');
 
@@ -392,6 +434,7 @@ class Combat {
       let stun = 0;
       if (partId === 'head' && dmg >= 5) stun = 35 + (type === 'blunt' ? 35 : 0) + (kind === 'power' ? 15 : 0);
       if (partId === 'torso' && type === 'blunt' && kind === 'power' && dmg >= 12) stun = 25;
+      if (opt.stun) stun = opt.stun;
       if (stun && roll(stun)) { d.stunned = true; this.say(`${d.name}被打得頭暈目眩！`, d.isPlayer ? 'bad' : 'good'); }
     }
     if (atk && atk.fx) {

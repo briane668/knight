@@ -277,6 +277,12 @@
       playEvents();
       return;
     }
+    if (combat.grab) {
+      $('controls').innerHTML = `<div class="grab"><b>擒拿！你抓住了${esc(bare(e.parts[combat.grab.part].name))}</b><p>牠掙脫之前，你只有一次機會：</p>
+        <div class="acts">${combat.grabOptions().map((o, i) => `<button class="act on" data-grab="${o.id}"><span class="k">${i + 1}</span>${esc(o.label)}<small>${esc(o.note)}</small></button>`).join('')}</div></div>`;
+      playEvents();
+      return;
+    }
     const c1 = attackCost(p, 'attack'), c2 = attackCost(p, 'power');
     $('controls').innerHTML = `<div class="acts">
       <div class="seg" role="group" aria-label="攻擊方式">
@@ -501,6 +507,14 @@
     });
   }
 
+  // 角色頭上冒出的字：閃避、格擋、暴擊、擒住
+  function popText(who, text, color, part = 'head', big = false) {
+    const at = spot(who, part);
+    const t = mk('text', { x: at.x, y: at.y - (part === 'head' ? 44 : 20), 'text-anchor': 'middle', fill: color, stroke: '#000', 'stroke-width': 5, 'paint-order': 'stroke', 'font-size': big ? 34 : 24, 'font-weight': 900, 'font-family': '"Noto Serif TC",serif' });
+    t.textContent = text;
+    tween(900, k => setA(t, { opacity: k < 0.75 ? 1 : (1 - k) / 0.25, transform: `translate(0 ${(-k * 22).toFixed(1)}) scale(1)` })).then(() => t.remove());
+  }
+
   function scream(who) {
     const fx = $('fx'), at = spot(who, 'head');
     const t = mk('text', { x: at.x, y: at.y - 30, 'text-anchor': 'middle', fill: '#e8d8c0', stroke: '#000', 'stroke-width': 4, 'paint-order': 'stroke', 'font-size': 30, 'font-weight': 900, 'font-family': '"Noto Serif TC",serif' });
@@ -527,13 +541,18 @@
       const def = ev.who === 'p' ? 'e' : 'p', dir = def === 'e' ? 1 : -1;
       const hits = rest.filter(x => x.who === def && /hit|severed|broken/.test(x.kind));
       const blocked = rest.some(x => x.who === def && x.kind === 'block');
+      const dodged = rest.some(x => x.who === def && x.kind === 'dodge');
+      const crit = rest.some(x => x.who === def && x.crit);
+      const grab = rest.find(x => x.kind === 'grab');
       const part = (hits.find(x => x.part) || ev).part || 'torso';
       await swing(ev.who, ev.power, () => {
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
+        if (grab) setTimeout(() => popText(ev.who, '擒住！', '#e0b858', grab.part), 250);
         if (hits.length) {
           const sev = hits.some(x => x.kind === 'severed');
           hurt(def);
+          if (crit) popText(def, '暴擊！', '#ffcf4a', part, true);
           if (sev) {
             spray(at, dir, 34, true);
             // 斷口一陣一陣地噴血，配上慘叫
@@ -553,7 +572,8 @@
             yank: () => { spray(spot(def, part), -dir, ev.power ? 22 : 14, ev.power, false); if (g) g.style.transform = ''; },
             after: () => { if (ev.who !== 'p') spray(spot(def, part), dir, ev.power ? 16 : 10, ev.power, false); react(def, part, ev.power, false, false); cracks(); },
           };
-        } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); }
+        } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); popText(def, '格擋', '#c9d4dc'); }
+        else if (dodged) { popText(def, '閃避', '#b8d0e0'); react(def, 'torso', false, true); }
       }, () => spot(def, part));
       await wait(120);
       await Promise.all(pending); pending = []; // 等慘叫抽搐演完，才換下一個出手
@@ -563,7 +583,9 @@
   let busy = false;
   async function act(a) {
     if (!combat || combat.over || busy) return;
-    combat.doRound(a);
+    if (a.type === 'grab') combat.doGrab(a.id);
+    else if (combat.grab) return;
+    else combat.doRound(a);
     const evs = combat.events;
     if (document.getElementById('knb')) {
       busy = true;
@@ -574,7 +596,7 @@
     renderFight();
   }
   function strike(part) {
-    if (!combat || combat.over || busy || combat.e.parts[part].state === 'severed') return;
+    if (!combat || combat.over || busy || combat.grab || combat.e.parts[part].state === 'severed') return;
     act({ type: power ? 'power' : 'attack', part });
   }
 
@@ -586,6 +608,7 @@
     if (b.dataset.tgt) strike(b.dataset.tgt);
     else if (b.dataset.mode) { power = b.dataset.mode === '1'; renderFight(); }
     else if (b.dataset.act) act({ type: b.dataset.act });
+    else if (b.dataset.grab) act({ type: 'grab', id: b.dataset.grab });
     else if (b.id === 'onward') afterFight();
   });
 
@@ -602,6 +625,7 @@
   document.addEventListener('keydown', e => {
     if (!combat || combat.over || e.metaKey || e.ctrlKey || e.altKey) return;
     const i = KEYS_ATTACK.indexOf(e.key);
+    if (combat.grab) { const o = combat.grabOptions()[i]; if (o) act({ type: 'grab', id: o.id }); return; }
     if (i >= 0) return strike(PARTS[i].id);
     if (e.key === ' ') { e.preventDefault(); power = !power; return renderFight(); }
     const k = e.key.toLowerCase();
