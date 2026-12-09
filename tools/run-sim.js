@@ -13,7 +13,7 @@ function tidy(run) {
   for (let k = 0; run.points > 0; k++) raise(run, order[k % order.length]);
 }
 function playRun(build) {
-  const run = newRun(build);
+  const run = newRun(newHero(build), REGION);
   for (let r = 0; r < RUN_ROWS; r++) {
     const { f, d } = runStats(run);
     const hpR = (run.hp ?? d.maxHP) / d.maxHP;
@@ -23,8 +23,8 @@ function playRun(build) {
     const node = row.slice().sort((a, b) => pref(b.type) - pref(a.type))[0];
     run.row = r;
     if (['fight', 'elite', 'boss'].includes(node.type)) {
-      const id = node.type === 'boss' ? 'butcher' : 'ghoul';
-      const mon = makeMonster(id, r, node.type === 'elite' ? 2 : node.type === 'boss' ? 0 : (Math.random() < 0.6 ? 1 : 0));
+      const id = node.type === 'boss' ? REGIONS[run.region].boss.id : 'ghoul';
+      const mon = runMonster(run, node);
       const c = new Combat({ attrs: run.attrs, eq: run.eq }, id, mon, run); let g = 0;
       while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.doRound(skilled(c));
       if (c.over !== 'win') return { dead: r, run };
@@ -45,6 +45,7 @@ function playRun(build) {
     }
   }
 }
+const REGION = process.argv[2] || 'crypt';
 const N = 2000;
 const builds = { '長劍（預設屬性）': DEFAULT_BUILD, '釘頭錘': { attrs: DEFAULT_BUILD.attrs, eq: { weapon: 'mace' } }, '雙手巨劍 力13': { attrs: { str: 13, con: 11, agi: 8, skl: 10, wil: 8 }, eq: { weapon: 'greatsword' } } };
 for (const [n, b] of Object.entries(builds)) {

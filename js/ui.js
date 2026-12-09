@@ -7,7 +7,7 @@
 
   // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
   const OPEN_FOES = ['ghoul', 'butcher'];
-  let build, foe = 'ghoul', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
+  let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
 
   function loadBuild(saved) {
     const b = JSON.parse(JSON.stringify(DEFAULT_BUILD));
@@ -31,12 +31,15 @@
   // ---------- 整備 ----------
 
   const RUN_KEY = 'knight.run.v1';
+  const TOWN_KEY = 'knight.town.v1';
+  const saveTown = () => { try { town ? localStorage.setItem(TOWN_KEY, JSON.stringify(town)) : localStorage.removeItem(TOWN_KEY); } catch (e) {} };
+  const loadTown = () => { try { const t = JSON.parse(localStorage.getItem(TOWN_KEY) || 'null'); return t && t.v === 1 && t.hero ? t : null; } catch (e) { return null; } };
   const saveRun = () => { try { run ? localStorage.setItem(RUN_KEY, JSON.stringify({ run, room })) : localStorage.removeItem(RUN_KEY); } catch (e) {} };
-  const loadRun = () => { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); if (!(s && s.run && s.run.v === 1 && !s.run.over)) return null;
+  const loadRun = () => { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); if (!(s && s.run && s.run.v === 2)) return null;
     Object.assign(s.run, { bag: s.run.bag || [], lvl: s.run.lvl || 1, xp: s.run.xp || 0, points: s.run.points || 0 }); // 舊存檔補欄位
     return s; } catch (e) { return null; } };
   // 一局開始時的裝備：只挑武器，護甲在地牢裡撿
-  const startEq = () => newRun(build).eq;
+  const startEq = () => newHero(build).eq;
 
   const SLOTS_ALL = [
     { id: 'weapon', name: '武器', list: () => WEAPONS, sub: w => `${w.weight} kg · ${DMG[w.type]} ${w.base} · 力量 ${w.req}${w.hands === 2 ? ' · 雙手' : ''}` },
@@ -95,10 +98,11 @@
       return `<tr><td>${l.name}</td><td>${it ? it.name : '無'}</td><td>${p.slash}</td><td>${p.pierce}</td><td>${p.blunt}</td></tr>`;
     }).join('');
 
-    $('foes').innerHTML = `<div class="room"><p>地牢一共 ${RUN_ROWS} 層房間，最深處是<b>屠宰者</b>。每一步從兩三條路裡選一條：戰鬥、事件、營火、商人。</p>
-      <p>你只帶著武器和棉甲、皮護具下去，更好的護甲要在路上撿。<b>傷勢和理智會一路帶著走</b>：部位被打爛會骨折（減益一直跟著你，直到在營火接骨）。死了就從頭來過。</p>
-      <p class="hint">一局大約 15 分鐘。</p></div>`;
-    $('cont').hidden = !loadRun();
+    $('foes').innerHTML = `<div class="room"><p>你是被請來的騎士。小鎮外的<b>墓園地窖</b>和<b>廢棄屠宰場</b>裡住著不該存在的東西。</p>
+      <p>在鎮上接委託、找鐵匠買裝備、找醫師接骨，然後出征。每趟出征大約 15 分鐘，一路往下走到最深處的首領。</p>
+      <p>等級、裝備和錢會一直跟著你。<b>死在地牢裡不會結束遊戲</b>：你會被拖回鎮上，但這一趟撿到的東西和錢全部沒了。</p>
+      <p class="hint">${loadTown() ? '「新的騎士」會蓋掉現在的存檔。' : ''}</p></div>`;
+    $('cont').hidden = !loadTown();
     $('go').disabled = false;
   }
 
@@ -114,9 +118,11 @@
     } else if (b.dataset.f) {
       foe = b.dataset.f;
     } else if (b.id === 'go') {
-      run = newRun(build); room = null; saveRun(); return showRun();
+      town = newTown(build); run = null; room = null; saveRun(); saveTown(); tab = 'board'; return showTown();
     } else if (b.id === 'cont') {
-      const s = loadRun(); if (s) { run = s.run; room = s.room; } return showRun();
+      town = loadTown(); if (!town) return;
+      const s = loadRun(); if (s) { run = s.run; room = s.room; return showRun(); }
+      return showTown();
     } else return;
     save(); renderPrep();
   });
@@ -126,15 +132,15 @@
   const KEYS_ATTACK = ['1', '2', '3', '4', '5', '6'];
 
   function startFight(node) {
-    const id = node.type === 'boss' ? 'butcher' : 'ghoul';
-    const mon = makeMonster(id, run.row, node.type === 'elite' ? 2 : node.type === 'boss' ? 0 : (Math.random() < 0.6 ? 1 : 0));
+    const id = node.type === 'boss' ? REGIONS[run.region].boss.id : 'ghoul';
+    const mon = runMonster(run, node);
     gear = run.eq;
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;
     power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} };
-    $('prep').hidden = true; $('run').hidden = true; $('fight').hidden = false;
+    $('prep').hidden = true; $('run').hidden = true; $('town').hidden = true; $('fight').hidden = false;
     $('doll').innerHTML = ''; // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
-    $('sub').textContent = `第 ${run.row + 1} / ${RUN_ROWS} 間　·　${ROOMS[node.type].name}　·　${mon.name}${mon.affixes.length ? '（' + mon.affixes.map(a => a.note).join('；') + '）' : ''}`;
+    $('sub').textContent = `${REGIONS[run.region].name}　·　第 ${run.row + 1} / ${RUN_ROWS} 間　·　${ROOMS[node.type].name}　·　${mon.name}${mon.affixes.length ? '（' + mon.affixes.map(a => a.note).join('；') + '）' : ''}`;
     $('log').innerHTML = '';
     renderFight();
     window.scrollTo({ top: 0 });
@@ -274,7 +280,7 @@
     if (combat.over) {
       const win = combat.over === 'win';
       $('controls').innerHTML = `<div class="end-box"><b>${win ? '你活了下來' : '你死了'}</b>
-        <button class="go" id="onward">${win ? (combat.node.type === 'boss' ? '走出地牢' : '搜刮戰利品') : '結算這一局'}</button></div>`;
+        <button class="go" id="onward">${win ? (combat.node.type === 'boss' ? '走出地牢' : '搜刮戰利品') : '眼前一黑……'}</button></div>`;
       playEvents();
       return;
     }
@@ -774,9 +780,9 @@
   const PNAME = { head: '頭', armR: '右臂', armL: '左臂', legR: '右腿', legL: '左腿' };
   function showRun() {
     combat = null; gear = run.eq;
-    $('prep').hidden = true; $('fight').hidden = true; $('run').hidden = false;
+    $('prep').hidden = true; $('fight').hidden = true; $('town').hidden = true; $('run').hidden = false;
     $('doll').innerHTML = '';
-    $('sub').textContent = run.over ? '這一局結束了。' : `第 ${Math.max(0, run.row + 1)} / ${RUN_ROWS} 間`;
+    $('sub').textContent = `${REGIONS[run.region].name}　·　` + (run.over ? '出征結束' : `第 ${Math.max(0, run.row + 1)} / ${RUN_ROWS} 間`);
     renderRun();
     window.scrollTo({ top: 0 });
   }
@@ -791,6 +797,8 @@
       <button class="chip" id="drink" ${run.potions && hp < d.maxHP && !run.over ? '' : 'disabled'}>喝藥水<small>回復 40% 生命</small></button>
       <span class="it">骨折 <b>${fr.length ? fr.map(id => PNAME[id]).join('、') : '無'}</b></span>
       <span class="it">等級 <b>${run.lvl}</b>${run.points ? ` <b style="color:#c9a45a">（${run.points} 點可分配）</b>` : ''}</span>
+      ${!run.over && (!room || room.done) ? '<button class="chip" id="retreat">撤退回城<small>保住撿到的東西，放棄首領</small></button>' : ''}
+      <span class="goalline">委託：${town.quests.filter(q => q.region === run.region).map(q => esc(questGoal(q)) + `（${Math.min(q.n, (q.prog || 0) + (q.kind === 'boss' ? (run.tally.boss ? 1 : 0) : run.tally[q.kind]))} / ${q.n}）`).join('　') || '這裡沒有接到委託'}</span>
       <div class="rel">${run.relics.map(k => `<span title="${esc(RELICS[k].note)}">${esc(RELICS[k].name)}：${esc(RELICS[k].note)}</span>`).join('')}</div>`;
 
     const canMove = !run.over && (!room || room.done);
@@ -800,13 +808,13 @@
     }).join('')}</div>`).join('');
 
     $('room').innerHTML = `<div class="room">${roomHtml()}</div>`;
-    $('char').innerHTML = charHtml();
+    $('char').innerHTML = charHtml(run, room && room.type === 'shop' && !room.done);
   }
 
   const SLOTN = { weapon: '武器', shield: '盾', head: '頭', torso: '軀幹', arms: '手臂', legs: '腿' };
   const protSum = (slot, id) => { const a = slot === 'shield' ? null : ARMOR[slot][id]; return a ? a.prot.slash + a.prot.pierce + a.prot.blunt : 0; };
   // 背包物品跟身上那件比：護甲比防護總和，武器比傷害，盾比格擋
-  function compare(it) {
+  function compare(it, run) {
     let a, b, unit = '';
     if (it.slot === 'weapon') { const str = run.attrs.str; const dm = k => WEAPONS[k].base + WEAPONS[k].weight * str * 0.25; a = dm(it.id); b = dm(run.eq.weapon); unit = ' 傷害'; }
     else if (it.slot === 'shield') { a = SHIELDS[it.id].block; b = SHIELDS[run.eq.shield].block; unit = '% 格擋'; }
@@ -815,7 +823,7 @@
     return d ? `<span class="cmp ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${d}${unit}</span>` : '<span class="cmp">相同</span>';
   }
 
-  function charHtml() {
+  function charHtml(run, sell) {
     const { f, d } = runStats(run);
     const need = xpNeed(run.lvl);
     const ups = run.points && !run.over ? `<p>升級了！分配屬性點（剩 ${run.points} 點）：</p><div class="ups">${ATTRS.map(a => `<button data-up="${a.id}" ${run.attrs[a.id] >= ATTR_CAP ? 'disabled' : ''}>${a.name} ${run.attrs[a.id]} → ${run.attrs[a.id] + 1}<small>${a.note}</small></button>`).join('')}</div>` : '';
@@ -825,8 +833,8 @@
       const off = !['weapon', 'torso'].includes(slot) && id !== 'none' && run.bag.length < BAG_MAX && !run.over;
       return `<div class="eqs">${off ? `<button class="x" data-off="${slot}">卸下</button>` : ''}<small>${SLOTN[slot]}</small><b>${esc(t.title)}</b><small>${esc(slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>`;
     }).join('');
-    const shop = room && room.type === 'shop' && !room.done;
-    const bag = run.bag.map((it, i) => { const t = describe(it); return `<div class="bi"><div><b>${esc(t.title)}</b> ${compare(it)}<small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>
+    const shop = sell;
+    const bag = run.bag.map((it, i) => { const t = describe(it); return `<div class="bi"><div><b>${esc(t.title)}</b> ${compare(it, run)}<small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>
       ${run.over ? '' : `<button class="eq" data-eq="${i}">裝備</button>${shop ? `<button data-sell="${i}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${i}">丟掉</button>`}`}</div>`; }).join('');
     return `<h2>角色</h2>
       <div class="lvl"><b>等級 ${run.lvl}</b><span class="xp"><i style="width:${run.xp / need * 100}%"></i></span><span class="it">經驗 ${run.xp} / ${need}</span></div>
@@ -834,7 +842,7 @@
       <p class="it">${ATTRS.map(a => `${a.name} <b>${run.attrs[a.id]}</b>`).join('　')}　｜　命中 <b>${Math.round(d.acc)}</b>　閃避 <b>${Math.round(d.eva)}</b>　負重 <b>${d.tier.name}</b></p>
       <div class="eqgrid">${slots}</div>
       <h3 style="margin:14px 0 0">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
-      <div class="bag">${bag || '<p class="it">空的。打贏怪物撿到的裝備會放在這裡。</p>'}</div>`;
+      <div class="bag">${bag || '<p class="it">空的。撿到或買到的裝備會放在這裡。</p>'}</div>`;
   }
 
   const offerBtn = (o, i, extra = '', dis = false) => { const t = o.kind === 'setbone' ? { title: '接骨', sub: '服務', note: '治好所有骨折' } : describe(o); return `<button class="offer" data-o="${i}" ${dis ? 'disabled' : ''}>${extra}<b>${esc(t.title)}</b><small>${esc(t.sub)}</small><span>${esc(t.note)}</span></button>`; };
@@ -842,10 +850,10 @@
   function roomHtml() {
     if (run.over) {
       const win = run.over === 'win';
-      return `<h3>${win ? '你走出了地牢' : '你死在了黑暗裡'}</h3>
-        <p>${win ? '屠宰者倒下了。你拖著一身的傷走上石階，外面在下雨。' : `你倒在第 ${run.row + 1} 間房間。`}</p>
-        <p>擊殺 ${run.kills} 隻怪物・帶著 ${run.relics.length} 件遺物・剩下 ${run.gold} 枚錢幣</p>
-        <button class="go" id="newrun">再下去一次</button>`;
+      return `<h3>${win ? '你走出了地牢' : '你倒在了黑暗裡'}</h3>
+        <p>${win ? `${esc(REGIONS[run.region].boss.name)}倒下了。你拖著一身的傷走上石階，外面在下雨。` : `你倒在第 ${run.row + 1} 間房間。黑暗裡有腳步聲靠近，有人抓住了你的腳踝……`}</p>
+        <p>擊殺 ${run.kills} 隻怪物${win ? `・帶回 ${run.gold} 枚錢幣` : '・這趟撿到的東西和錢都會留在這裡'}</p>
+        <button class="go" id="home">${win ? '回到鎮上' : '被拖回鎮上'}</button>`;
     }
     if (!room) return run.row < 0 ? `<h3>地牢入口</h3><p>石階往下延伸，盡頭有火光，也有別的東西。</p><p>從左邊的地圖選第一間房間。越往上越深。</p>` : `<h3>這裡暫時安全</h3><p>選擇下一間房間。</p>`;
     const res = room.result ? `<p class="result">${esc(room.result)}</p>` : '';
@@ -883,7 +891,7 @@
   function afterFight() {
     const c = combat;
     if (c.over === 'lose') { run.over = 'dead'; saveRun(); return showRun(); }
-    absorbFight(run, c); run.kills++;
+    absorbFight(run, c); run.kills++; tallyFight(run, c);
     const xp = XP_FOR[c.node.type], ups = gainXP(run, xp);
     const lvMsg = ups ? `　你升到了第 ${run.lvl} 級！（屬性點 +${ups * 2}，生命回復）` : '';
     if (c.node.type === 'boss') { run.over = 'win'; saveRun(); return showRun(); }
@@ -899,7 +907,8 @@
     if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.r) return enterNode(+d.r, +d.c);
-    if (b.id === 'newrun') { run = null; room = null; saveRun(); $('run').hidden = true; $('prep').hidden = false; $('sub').textContent = '整備你的騎士，然後步入黑暗。'; return renderPrep(); }
+    if (b.id === 'retreat') { run.over = 'retreat'; return goHome(); }
+    if (b.id === 'home') return goHome();
     if (b.id === 'drink') { run.potions--; heal(run, Math.round(runStats(run).d.maxHP * 0.4)); }
     else if (room && room.type === 'loot' && d.o) { if (!take(run, room.offers[+d.o])) { room.result = '背包滿了。先丟掉或裝備一些東西。'; } else { room.result = `你帶走了${describe(room.offers[+d.o]).title}。`; room.done = true; } }
     else if (d.up) raise(run, d.up);
@@ -927,6 +936,85 @@
     else if (b.id === 'leave') { room.done = true; room.result = '你點點頭，走了。'; }
     else return;
     saveRun(); renderRun();
+  });
+
+  // ---------- 城鎮 ----------
+  function goHome() {
+    town.log = returnHome(town, run, run.over === 'dead' ? 'dead' : run.over === 'win' ? 'win' : 'retreat');
+    if (run.over === 'retreat') town.log.unshift('你沿著來路退回地面。撿到的東西都還在。');
+    run = null; room = null; saveRun(); saveTown(); tab = 'board'; showTown();
+  }
+  function showTown() {
+    combat = null;
+    $('prep').hidden = true; $('fight').hidden = true; $('run').hidden = true; $('town').hidden = false;
+    $('doll').innerHTML = '';
+    $('sub').textContent = `灰燼鎮　·　第 ${town.day} 天`;
+    renderTown();
+    window.scrollTo({ top: 0 });
+  }
+  const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
+  function renderTown() {
+    const h = town.hero, { f, d } = runStats(h);
+    const fr = fractures(h), san = h.san ?? f.maxSan;
+    const next = REGION_ORDER.find(id => !town.cleared[id]);
+    $('townbar').innerHTML = `${meter('sn', '理智', san, f.maxSan)}
+      <span class="it">錢幣 <b>${h.gold}</b></span><span class="it">繃帶 <b>${h.bandages}</b></span><span class="it">藥水 <b>${h.potions}</b></span>
+      <span class="it">骨折 <b>${fr.length ? fr.map(id => PNAME[id]).join('、') : '無'}</b></span>
+      <span class="it">等級 <b>${h.lvl}</b>${h.points ? ` <b style="color:#c9a45a">（${h.points} 點可分配）</b>` : ''}</span>
+      <span class="goalline">${next ? `目標：討伐${REGIONS[next].name}的${REGIONS[next].boss.name}${regionOpen(town, next) ? '' : '（尚未開放）'}` : '兩個地方都清乾淨了。鎮上暫時安全……暫時。'}</span>`;
+    const tabs = `<div class="tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>`;
+    $('places').innerHTML = tabs + `<div class="room">${placeHtml()}</div>`;
+    $('tchar').innerHTML = charHtml(h, tab === 'smith');
+  }
+  const questHtml = (q, i, taken) => `<div class="quest ${q.kind === 'boss' ? 'main' : ''}"><span class="rw">${q.gold} 幣</span><b>${esc(q.giver)}</b>
+    <q>${esc(q.say)}</q><div class="goal">${esc(questGoal(q))}${taken ? `<span class="prog">${q.prog || 0} / ${q.n}</span>` : ''}</div>
+    ${taken ? `<button data-drop-q="${i}">放棄</button>` : `<button data-take="${i}" ${town.quests.length >= QUEST_MAX ? 'disabled' : ''}>接下</button>`}</div>`;
+  function placeHtml() {
+    const h = town.hero;
+    const news = town.log && town.log.length ? `<div class="news">${town.log.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : '';
+    const res = town.result ? `<p class="result">${esc(town.result)}</p>` : '';
+    if (tab === 'board') return `${news}<h3>告示板</h3><p>教堂門口的木板上釘滿了紙條，有些是用血寫的。（最多同時接 ${QUEST_MAX} 個）</p>
+      ${town.quests.length ? `<h4>進行中</h4>${town.quests.map((q, i) => questHtml(q, i, true)).join('')}` : ''}
+      <h4>可以接的</h4>${town.board.map((q, i) => questHtml(q, i, false)).join('') || '<p class="it">今天沒有新的委託。</p>'}${res}<p style="margin-top:24px"><button class="chip" id="newhero">放棄這個騎士，從頭開始</button></p>`;
+    if (tab === 'go') return `<h3>出征</h3><p>出發時生命是滿的；理智和骨折會帶著走。</p>${REGION_ORDER.map(id => {
+      const R = REGIONS[id], open = regionOpen(town, id), qs = town.quests.filter(q => q.region === id);
+      return `<div class="region"><h3>${R.name}${town.cleared[id] ? '　<small style="color:#8fc28a">已討伐</small>' : ''}</h3><p>${R.note}</p>
+        <p>首領：${R.boss.name}${R.up ? '・怪物更強' : ''}</p>${qs.length ? `<p style="color:var(--bone)">委託：${qs.map(q => esc(questGoal(q))).join('、')}</p>` : ''}
+        ${open ? `<button class="go" data-go="${id}">出征${R.name}</button>` : `<p>要先討伐${REGIONS[R.needs].name}的${REGIONS[R.needs].boss.name}。</p>`}</div>`;
+    }).join('')}`;
+    if (tab === 'smith') return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「要買就買，要賣就把東西放桌上。」（買的東西放進背包；右邊背包可以賣）</p>
+      <div class="offers">${[...SUPPLIES, ...smithStock(h)].map((o, i) => offerBtn(o, i, `<i class="pr">${o.price} 幣</i>`, h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX))).join('')}</div>${res}`;
+    if (tab === 'doctor') { const fr = fractures(h); return `<h3>醫師</h3><p>「躺好。會痛，但比長歪了好。」每根骨頭 ${BONE_PRICE} 幣。</p>
+      <div class="offers"><button class="offer" data-bone ${fr.length && h.gold >= BONE_PRICE * fr.length ? '' : 'disabled'}><b>接骨</b><span>${fr.length ? `${fr.map(id => PNAME[id]).join('、')}・共 ${BONE_PRICE * fr.length} 幣` : '你沒有骨折'}</span></button></div>${res}`; }
+    if (tab === 'church') { const { f } = runStats(h), san = h.san ?? f.maxSan; return `<h3>教堂</h3><p>燭光，焚香，神父低聲念著你聽不懂的經文。</p>
+      <div class="offers"><button class="offer" data-pray ${san < f.maxSan && h.gold >= CALM_PRICE ? '' : 'disabled'}><b>告解（${CALM_PRICE} 幣）</b><span>${san < f.maxSan ? `理智回滿（${san} → ${f.maxSan}）` : '你的心很平靜'}</span></button></div>${res}`; }
+    return '';
+  }
+  $('town').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const d = b.dataset, h = town.hero;
+    town.result = '';
+    if (d.tab) { tab = d.tab; town.log = []; }
+    else if (d.take) { if (town.quests.length < QUEST_MAX) { const q = town.board.splice(+d.take, 1)[0]; q.prog = 0; town.quests.push(q); town.result = `你接下了委託：${questGoal(q)}。`; } }
+    else if (d.dropQ) { town.quests.splice(+d.dropQ, 1); }
+    else if (d.go) { run = newRun(h, d.go); room = null; saveRun(); saveTown(); return showRun(); }
+    else if (d.o) {
+      const o = [...SUPPLIES, ...smithStock(h)][+d.o];
+      if (h.gold < o.price) return;
+      if (!take(h, o)) { town.result = '背包滿了，先賣掉一些東西。'; }
+      else { h.gold -= o.price; town.result = `你買下了${describe(o).title}。`; }
+    }
+    else if (d.sell) { h.gold += sellPrice(h.bag[+d.sell]); h.bag.splice(+d.sell, 1); }
+    else if (d.drop) h.bag.splice(+d.drop, 1);
+    else if (d.eq) town.result = equip(h, +d.eq);
+    else if (d.off) unequip(h, d.off);
+    else if (d.up) raise(h, d.up);
+    else if (d.bone !== undefined) { const n = fractures(h); h.gold -= BONE_PRICE * n.length; h.parts = {}; town.result = `醫師把你的${n.map(id => PNAME[id]).join('、')}接了回去。你差點咬斷皮帶。`; }
+    else if (d.pray !== undefined) { h.gold -= CALM_PRICE; h.san = null; town.result = '你走出教堂時，手不再發抖了。'; }
+    else if (b.id === 'newhero') { if (!confirm('放棄這個騎士，從頭開始？')) return; town = null; saveTown(); $('town').hidden = true; $('prep').hidden = false; return renderPrep(); }
+    else return;
+    saveTown(); renderTown();
   });
 
   function start(data) {

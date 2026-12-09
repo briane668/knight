@@ -65,11 +65,12 @@ function genMap() {
 }
 
 // 依深度與詞綴做出一隻怪
-function makeMonster(id, row, nAffix) {
+// opt.up：區域額外加的強度；opt.force：指定詞綴；opt.name：首領的名字
+function makeMonster(id, row, nAffix, opt = {}) {
   const m = JSON.parse(JSON.stringify(MONSTERS[id]));
-  const up = id === 'butcher' ? 0 : row < 2 ? -1 : Math.floor(row / 3);
+  const up = (id === 'butcher' ? 0 : row < 2 ? -1 : Math.floor(row / 3)) + (opt.up || 0);
   for (const k in m.attrs) m.attrs[k] += up;
-  const keys = shuffle(Object.keys(AFFIXES)).slice(0, nAffix);
+  const keys = opt.force || shuffle(Object.keys(AFFIXES)).slice(0, nAffix);
   const names = [];
   for (const k of keys) {
     const a = AFFIXES[k];
@@ -79,19 +80,122 @@ function makeMonster(id, row, nAffix) {
     m.terror += a.terror || 0;
     names.push(a.name);
   }
-  m.name = names.join('') + m.name;
+  m.name = opt.name || names.join('') + m.name;
   m.affixes = keys.map(k => AFFIXES[k]);
   return m;
 }
 
-function newRun(build) {
+// ---------- 騎士本人（跨越每一趟出征）----------
+const HERO_KEYS = ['attrs', 'eq', 'bag', 'lvl', 'xp', 'points', 'bandages', 'potions', 'gold', 'parts', 'san'];
+const clone = o => JSON.parse(JSON.stringify(o));
+function newHero(build) {
   return {
-    v: 1, row: -1, map: genMap(), attrs: { ...build.attrs },
+    attrs: { ...build.attrs },
     eq: { weapon: build.eq.weapon, shield: 'none', head: 'cap', torso: 'gambeson', arms: 'leath', legs: 'leath' },
-    hp: null, san: null, parts: {}, bandages: 3, potions: 1, gold: 10, relics: [], kills: 0, over: null,
-    bag: [], lvl: 1, xp: 0, points: 0,
+    bag: [], lvl: 1, xp: 0, points: 0, bandages: 3, potions: 1, gold: 20, parts: {}, san: null, relics: [],
   };
 }
+
+// ---------- 區域 ----------
+const REGIONS = {
+  crypt: {
+    name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢。', up: 0, extra: 0,
+    boss: { id: 'ghoul', name: '食屍鬼之母', force: ['huge', 'rotten', 'frenzied'], up: 1, say: '巢穴最深處，一個腫脹的身影從骨堆裡站了起來。' },
+  },
+  abattoir: {
+    name: '廢棄屠宰場', note: '鎮上的舊屠宰場，十年前就關了。最近夜裡又傳出剁肉的聲音。', up: 2, extra: 1, needs: 'crypt',
+    boss: { id: 'butcher', name: '屠宰者', force: [], up: 0, say: '鐵鉤上掛滿了東西。最大的那個轉過身來。' },
+  },
+};
+const REGION_ORDER = ['crypt', 'abattoir'];
+const regionOpen = (town, id) => !REGIONS[id].needs || town.cleared[REGIONS[id].needs];
+
+// 一趟出征：從騎士身上複製一份，地牢裡的變化都記在這份上，回城再寫回去
+function newRun(hero, region = 'crypt') {
+  const h = clone(hero);
+  return {
+    ...h, v: 2, region, row: -1, map: genMap(), hp: null, relics: [], kills: 0, over: null,
+    tally: { kills: 0, elites: 0, arms: 0, legs: 0, boss: false },
+    snap: clone({ gold: h.gold, bag: h.bag, eq: h.eq, bandages: h.bandages, potions: h.potions }),
+  };
+}
+function runMonster(run, node) {
+  const R = REGIONS[run.region || 'crypt'];
+  if (node.type === 'boss') return makeMonster(R.boss.id, run.row, 0, { force: R.boss.force, up: R.boss.up, name: R.boss.name });
+  const n = node.type === 'elite' ? 2 : (Math.random() < 0.6 ? 1 : 0) + (R.extra && Math.random() < 0.5 ? 1 : 0);
+  return makeMonster('ghoul', run.row, Math.min(3, n), { up: R.up });
+}
+// 一場仗打完，記下委託要的數字
+function tallyFight(run, c) {
+  const t = run.tally, e = c.e.parts;
+  t.kills++;
+  if (c.node.type === 'elite') t.elites++;
+  if (c.node.type === 'boss') t.boss = true;
+  t.arms += ['armR', 'armL'].filter(k => e[k] && e[k].state === 'severed').length;
+  t.legs += ['legR', 'legL'].filter(k => e[k] && e[k].state === 'severed').length;
+}
+
+// ---------- 城鎮 ----------
+const QUEST_KINDS = [
+  { kind: 'kill', n: [3, 5], gold: 8, giver: '守夜人老韓', say: n => `「晚上又有人被拖走了。去下面殺掉 ${n} 隻，讓牠們知道怕。」`, goal: (n, r) => `在${r}殺死 ${n} 隻怪物` },
+  { kind: 'arms', n: [2, 4], gold: 12, giver: '藥劑師茵娜', say: n => `「我需要牠們的爪子做藥，${n} 隻。用砍的，別給我燒焦的。」`, goal: (n, r) => `在${r}砍下 ${n} 隻手臂` },
+  { kind: 'legs', n: [1, 3], gold: 15, giver: '屠夫的遺孀', say: n => `「讓牠們用爬的。${n} 條腿，我要親眼看到。」`, goal: (n, r) => `在${r}砍斷 ${n} 條腿` },
+  { kind: 'elites', n: [1, 2], gold: 25, giver: '衛兵隊長', say: n => `「有幾隻特別大的在帶頭。宰掉 ${n} 隻，賞金照付。」`, goal: (n, r) => `在${r}擊敗 ${n} 隻菁英` },
+];
+const BOSS_QUEST = { crypt: { giver: '神父馬修', say: '「墓園底下有個東西在生小孩。主教要它死。」', gold: 80 }, abattoir: { giver: '鎮長', say: '「屠宰場的事……別問我知道什麼。把它處理掉，這袋錢是你的。」', gold: 150 } };
+const QUEST_MAX = 2;
+function rollBoard(town) {
+  const open = REGION_ORDER.filter(id => regionOpen(town, id));
+  const out = [];
+  for (const id of open) if (!town.cleared[id] && !town.quests.some(q => q.kind === 'boss' && q.region === id)) out.push({ kind: 'boss', region: id, n: 1, gold: BOSS_QUEST[id].gold, giver: BOSS_QUEST[id].giver, say: BOSS_QUEST[id].say });
+  for (const k of shuffle(QUEST_KINDS.slice())) {
+    if (out.length >= 4) break;
+    const region = pick(open), n = k.n[0] + Math.floor(Math.random() * (k.n[1] - k.n[0] + 1));
+    const mult = region === 'abattoir' ? 1.6 : 1;
+    out.push({ kind: k.kind, region, n, gold: Math.round(k.gold * n * mult + 10), giver: k.giver, say: k.say(n) });
+  }
+  return out;
+}
+const questGoal = q => q.kind === 'boss' ? `討伐${REGIONS[q.region].name}的${REGIONS[q.region].boss.name}` : QUEST_KINDS.find(k => k.kind === q.kind).goal(q.n, REGIONS[q.region].name);
+function newTown(build) {
+  const town = { v: 1, hero: newHero(build), quests: [], cleared: {}, day: 1, trips: 0, log: [] };
+  town.board = rollBoard(town);
+  return town;
+}
+// 出征結束回城：win / retreat 帶回所有東西；dead 被拖回來，這趟撿到的東西和錢都沒了
+function returnHome(town, run, how) {
+  const msgs = [];
+  if (how === 'dead') {
+    Object.assign(run, clone(run.snap));
+    run.san = Math.max(20, Math.round((run.san ?? 40)));
+    msgs.push('你醒來時躺在教堂的長椅上。有人把你從地牢口拖了回來，但你身上的錢和這趟撿到的東西全都不見了。');
+  }
+  for (const k of HERO_KEYS) town.hero[k] = clone(run[k]);
+  if (how !== 'dead') {
+    for (const q of town.quests) if (q.region === run.region) q.prog = Math.min(q.n, (q.prog || 0) + (q.kind === 'boss' ? (run.tally.boss ? 1 : 0) : run.tally[q.kind] || 0));
+    if (run.tally.boss && !town.cleared[run.region]) {
+      town.cleared[run.region] = true;
+      msgs.push(`${REGIONS[run.region].boss.name}死了。鎮上的人看你的眼神不一樣了。`);
+      const nxt = REGION_ORDER.find(id => REGIONS[id].needs === run.region);
+      if (nxt) msgs.push(`新的地點開放了：${REGIONS[nxt].name}。`);
+    }
+    for (const q of town.quests.filter(q => q.prog >= q.n)) { town.hero.gold += q.gold; msgs.push(`${q.giver}付給你 ${q.gold} 枚錢幣。（委託完成：${questGoal(q)}）`); }
+    town.quests = town.quests.filter(q => !(q.prog >= q.n));
+  }
+  town.hero.hp = null; // 回城睡一覺，生命回滿
+  town.day++; town.trips++;
+  town.board = rollBoard(town).filter(b => !town.quests.some(q => q.kind === b.kind && q.region === b.region));
+  return msgs;
+}
+// 鐵匠：固定的貨，越好越貴
+function smithStock(hero) {
+  const out = [];
+  for (const slot of ['head', 'torso', 'arms', 'legs', 'shield']) TIERS[slot].forEach((id, i) => { if (id !== 'none' && i > 0) out.push({ kind: 'armor', slot, id, price: 15 + 22 * i + (slot === 'torso' ? 15 : 0) }); });
+  for (const id of Object.keys(WEAPONS)) out.push({ kind: 'weapon', id, price: 30 + Math.round(WEAPONS[id].base * 2) });
+  return out;
+}
+const SUPPLIES = [{ kind: 'supply', bandages: 1, potions: 0, price: 5 }, { kind: 'supply', bandages: 0, potions: 1, price: 15 }];
+const BONE_PRICE = 15, CALM_PRICE = 12;
 
 // 目前這一局主角的上限值（用引擎算）
 function runStats(run) {
@@ -259,4 +363,4 @@ const EVENTS = [
 ];
 const pickEvent = () => pick(EVENTS);
 
-if (typeof module !== 'undefined') module.exports = { genMap, makeMonster, newRun, lootOffers, take, equip, gainXP, EVENTS };
+if (typeof module !== 'undefined') module.exports = { genMap, makeMonster, newRun, newHero, newTown, returnHome, lootOffers, take, equip, gainXP, EVENTS };

@@ -245,6 +245,21 @@ th{color:var(--mute);font-weight:600}
 .grab{border:1px solid #c9a45a;background:#1f1a12;border-radius:4px;padding:12px 14px;margin-top:12px}
 .grab b{font-size:19px;color:#e0b858}.grab p{margin:4px 0 8px;color:var(--mute)}
 .grab .act .k{display:inline-block;min-width:18px;margin-right:6px;color:var(--mute)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:6px 14px;min-height:40px;color:var(--mute)}
+.tabs button[aria-pressed=true]{border-color:var(--bone);color:var(--ink);box-shadow:inset 0 0 0 1px var(--bone)}
+.quest{border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:10px 12px;margin-bottom:8px}
+.quest.main{border-color:#7a5a24}
+.quest b{color:var(--bone)}.quest q{display:block;quotes:none;font-style:italic;color:#cdbf9f;margin:4px 0}
+.quest .goal{font-size:14px}.quest .rw{float:right;color:#e0b858;font-weight:700;font-size:14px}
+.quest button{margin-top:6px;border:1px solid var(--bone);background:none;color:var(--bone);border-radius:2px;padding:2px 12px;min-height:32px}
+.quest button:disabled{opacity:.35}
+.prog{display:inline-block;margin-left:8px;color:#8fc28a;font-size:13px}
+.news p{border-left:3px solid #c9a45a;padding:4px 10px;background:#1f1a12;margin:0 0 6px;font-size:15px}
+.goalline{width:100%;font-size:14px;color:var(--bone)}
+.region{border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:12px;margin-bottom:10px}
+.region h3{margin:0 0 4px}.region p{margin:4px 0;font-size:14px;color:var(--mute)}
+.region .go{margin-top:8px}
 .result{border-left:3px solid var(--bone);padding:6px 10px;background:var(--panel2)}
 </style>
 </head>
@@ -277,10 +292,18 @@ th{color:var(--mute);font-weight:600}
       <div class="panel">
         <h2>下探地牢</h2>
         <div id="foes"></div>
-        <button class="go" id="go">開始新的一局</button>
-        <button class="go alt" id="cont" hidden>繼續這一局</button>
+        <button class="go" id="go">新的騎士</button>
+        <button class="go alt" id="cont" hidden>繼續</button>
       </div>
     </section>
+  </main>
+
+  <main id="town" hidden>
+    <div class="runbar" id="townbar"></div>
+    <div class="rungrid">
+      <section class="panel" id="places"></section>
+      <div><section class="panel" id="tchar"></section></div>
+    </div>
   </main>
 
   <main id="run" hidden>
