@@ -6,7 +6,7 @@
   const KEY = 'knight.build.v1';
 
   // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
-  const OPEN_FOES = ['ghoul', 'goblin', 'zombie', 'orc', 'butcher'];
+  const OPEN_FOES = ['ghoul', 'goblin', 'zombie', 'orc', 'cultist', 'butcher', 'bishop'];
   let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
 
   function loadBuild(saved) {
@@ -989,8 +989,25 @@
     if (run.over === 'retreat') town.log.unshift('你沿著來路退回地面。撿到的東西都還在。');
     run = null; room = null; saveRun(); saveTown(); tab = 'board'; showTown();
   }
+  let endAt = 0;
+  function showEnding() {
+    only('intro');
+    $('sub').textContent = '';
+    if (endAt < ENDING.length) {
+      $('intro').innerHTML = `<div class="story">${ENDING.slice(0, endAt + 1).map((t, i) => `<p style="${i < endAt ? 'animation:none;opacity:1' : ''}">${esc(t)}</p>`).join('')}
+        <div><button class="go" id="e-next">……</button></div></div>`;
+      return;
+    }
+    const h = town.hero;
+    $('intro').innerHTML = `<div class="title ending"><h1>終</h1><p class="tagline">灰燼鎮得救了。</p>
+      <div class="stats">${[['天數', town.day], ['出征', town.trips + ' 次'], ['殺死', (town.kills || 0) + ' 隻'], ['等級', h.lvl]].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+      <p class="small">天賦：${(h.talents || []).map(t => TALENTS[t].name).join('、') || '無'}</p>
+      <button class="go" id="e-stay">留在鎮上（繼續玩）</button>
+      <button class="go alt" id="e-new">新的騎士</button></div>`;
+  }
   function showTown() {
     combat = null;
+    if (town.ending === 'pending') { endAt = 0; SFX.bell(); return showEnding(); }
     only('town');
     $('sub').textContent = `灰燼鎮　·　第 ${town.day} 天`;
     renderTown();
@@ -1005,7 +1022,7 @@
       <span class="it">錢幣 <b>${h.gold}</b></span><span class="it">繃帶 <b>${h.bandages}</b></span><span class="it">藥水 <b>${h.potions}</b></span>
       <span class="it">骨折 <b>${fr.length ? fr.map(id => PNAME[id]).join('、') : '無'}</b></span>
       <span class="it">等級 <b>${h.lvl}</b>${h.points ? ` <b style="color:#c9a45a">（${h.points} 點可分配）</b>` : ''}</span>
-      <span class="goalline">${next ? `目標：討伐${REGIONS[next].name}的${REGIONS[next].boss.name}${regionOpen(town, next) ? '' : '（尚未開放）'}` : '兩個地方都清乾淨了。鎮上暫時安全……暫時。'}</span>`;
+      <span class="goalline">${next ? `目標：討伐${REGIONS[next].name}的${REGIONS[next].boss.name}${regionOpen(town, next) ? '' : '（尚未開放）'}` : '鐘聲停了。灰燼鎮安全了……暫時。'}</span>`;
     const tabs = `<div class="tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>`;
     $('places').innerHTML = tabs + `<div class="room">${placeHtml()}</div>`;
     $('tchar').innerHTML = charHtml(h, tab === 'smith');
@@ -1121,6 +1138,9 @@
     if (!b) return;
     if (b.id === 't-cont') { town = loadTown(); if (!town) return; const s = loadRun(); if (s) { run = s.run; room = s.room; return showRun(); } return showTown(); }
     if (b.id === 't-new') { storyAt = 0; return showStory(); }
+    if (b.id === 'e-next') { endAt++; return showEnding(); }
+    if (b.id === 'e-stay') { town.ending = 'seen'; saveTown(); return showTown(); }
+    if (b.id === 'e-new') { town.ending = 'seen'; saveTown(); storyAt = 0; return showStory(); }
     if (b.id === 's-next' && storyAt < INTRO.length - 1) { storyAt++; return showStory(); }
     if (b.id === 's-next' || b.id === 's-skip') { cs = { step: 0, origin: 'noble', weapon: ORIGINS.noble.weapon, talent: ORIGINS.noble.talent }; return showCreate(); }
   });

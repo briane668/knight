@@ -68,7 +68,7 @@ function genMap() {
 // opt.up：區域額外加的強度；opt.force：指定詞綴；opt.name：首領的名字
 function makeMonster(id, row, nAffix, opt = {}) {
   const m = JSON.parse(JSON.stringify(MONSTERS[id]));
-  const up = (id === 'butcher' ? 0 : row < 2 ? -1 : Math.floor(row / 3)) + (opt.up || 0);
+  const up = (['butcher', 'bishop'].includes(id) ? 0 : row < 2 ? -1 : Math.floor(row / 3)) + (opt.up || 0);
   for (const k in m.attrs) m.attrs[k] += up;
   const keys = opt.force || shuffle(Object.keys(AFFIXES)).slice(0, nAffix);
   const names = [];
@@ -110,8 +110,13 @@ const REGIONS = {
     foes: [['orc', 45], ['ghoul', 25], ['zombie', 15], ['goblin', 15]],
     boss: { id: 'butcher', name: '屠宰者', force: [], up: 0, say: '鐵鉤上掛滿了東西。最大的那個轉過身來。' },
   },
+  abbey: {
+    name: '無聲修道院', note: '山上的修道院。主教上個月帶著修士們走進去之後，鐘聲就停了。最近又開始響，但沒有人在敲。', up: 2, extra: 1, needs: 'abattoir', final: true,
+    foes: [['cultist', 50], ['zombie', 20], ['ghoul', 15], ['orc', 15]],
+    boss: { id: 'bishop', name: '主教', force: [], up: 0, say: '祭壇前跪著一個穿白袍的人。他站起來轉過身，金冠底下那張臉，從中間慢慢裂開了。' },
+  },
 };
-const REGION_ORDER = ['crypt', 'abattoir'];
+const REGION_ORDER = ['crypt', 'abattoir', 'abbey'];
 const regionOpen = (town, id) => !REGIONS[id].needs || town.cleared[REGIONS[id].needs];
 
 // 一趟出征：從騎士身上複製一份，地牢裡的變化都記在這份上，回城再寫回去
@@ -146,7 +151,7 @@ const QUEST_KINDS = [
   { kind: 'legs', n: [1, 3], gold: 15, giver: '屠夫的遺孀', say: n => `「讓牠們用爬的。${n} 條腿，我要親眼看到。」`, goal: (n, r) => `在${r}砍斷 ${n} 條腿` },
   { kind: 'elites', n: [1, 2], gold: 25, giver: '衛兵隊長', say: n => `「有幾隻特別大的在帶頭。宰掉 ${n} 隻，賞金照付。」`, goal: (n, r) => `在${r}擊敗 ${n} 隻菁英` },
 ];
-const BOSS_QUEST = { crypt: { giver: '神父馬修', say: '「墓園底下有個東西在生小孩。主教要它死。」', gold: 80 }, abattoir: { giver: '鎮長', say: '「屠宰場的事……別問我知道什麼。把它處理掉，這袋錢是你的。」', gold: 150 } };
+const BOSS_QUEST = { crypt: { giver: '神父馬修', say: '「墓園底下有個東西在生小孩。主教要它死。」', gold: 80 }, abattoir: { giver: '鎮長', say: '「屠宰場的事……別問我知道什麼。把它處理掉，這袋錢是你的。」', gold: 150 } , abbey: { giver: '神父馬修', say: '「主教……他叫你下墓園的時候，就已經不對勁了。去修道院，讓鐘聲停下來。」', gold: 150 } };
 const QUEST_MAX = 2;
 function rollBoard(town) {
   const open = REGION_ORDER.filter(id => regionOpen(town, id));
@@ -155,7 +160,7 @@ function rollBoard(town) {
   for (const k of shuffle(QUEST_KINDS.slice())) {
     if (out.length >= 4) break;
     const region = pick(open), n = k.n[0] + Math.floor(Math.random() * (k.n[1] - k.n[0] + 1));
-    const mult = region === 'abattoir' ? 1.6 : 1;
+    const mult = { abattoir: 1.6, abbey: 2.2 }[region] || 1;
     out.push({ kind: k.kind, region, n, gold: Math.round(k.gold * n * mult + 10), giver: k.giver, say: k.say(n) });
   }
   return out;
@@ -175,6 +180,7 @@ function returnHome(town, run, how) {
     msgs.push('你醒來時躺在教堂的長椅上。有人把你從地牢口拖了回來，但你身上的錢和這趟撿到的東西全都不見了。');
   }
   for (const k of HERO_KEYS) town.hero[k] = clone(run[k]);
+  town.kills = (town.kills || 0) + (run.tally.kills || 0);
   if (how !== 'dead') {
     for (const q of town.quests) if (q.region === run.region) q.prog = Math.min(q.n, (q.prog || 0) + (q.kind === 'boss' ? (run.tally.boss ? 1 : 0) : run.tally[q.kind] || 0));
     if (run.tally.boss && !town.cleared[run.region]) {
@@ -182,6 +188,7 @@ function returnHome(town, run, how) {
       msgs.push(`${REGIONS[run.region].boss.name}死了。鎮上的人看你的眼神不一樣了。`);
       const nxt = REGION_ORDER.find(id => REGIONS[id].needs === run.region);
       if (nxt) msgs.push(`新的地點開放了：${REGIONS[nxt].name}。`);
+      if (REGIONS[run.region].final) town.ending = 'pending';
     }
     for (const q of town.quests.filter(q => q.prog >= q.n)) { town.hero.gold += q.gold; msgs.push(`${q.giver}付給你 ${q.gold} 枚錢幣。（委託完成：${questGoal(q)}）`); }
     town.quests = town.quests.filter(q => !(q.prog >= q.n));

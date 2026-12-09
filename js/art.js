@@ -59,6 +59,10 @@ const ART = (() => {
     <radialGradient id="lampL" gradientUnits="userSpaceOnUse" cx="400" cy="74" r="440"><stop offset="0" stop-color="#ffa060" stop-opacity=".16"/><stop offset=".5" stop-color="#c04020" stop-opacity=".05"/><stop offset="1" stop-color="#c04020" stop-opacity="0"/></radialGradient>
     <pattern id="cryptStones" width="90" height="44" patternUnits="userSpaceOnUse"><rect width="90" height="44" fill="#1a1c17"/><rect x="2" y="2" width="42" height="18" rx="1" fill="#22251e"/><rect x="47" y="2" width="41" height="18" rx="1" fill="#1f221b"/><rect x="-22" y="24" width="42" height="18" rx="1" fill="#20231c"/><rect x="24" y="24" width="42" height="18" rx="1" fill="#252820"/><rect x="69" y="24" width="42" height="18" rx="1" fill="#20231c"/><path d="M4 19h20M50 19h10M28 41h16" stroke="#2e3a22" stroke-width="2" opacity=".6"/><path d="M12 8l6 4M60 30l-3 5" stroke="#0f100d" stroke-width="1"/></pattern>
     <pattern id="tiles" width="32" height="24" patternUnits="userSpaceOnUse"><rect width="32" height="24" fill="#1c1a16"/><rect x="1" y="1" width="30" height="22" fill="#4a463c"/><rect x="1" y="1" width="30" height="3" fill="#57524a"/><path d="M4 18q8 3 16-2" stroke="#3a3228" stroke-width="2" fill="none" opacity=".5"/></pattern>
+    <radialGradient id="floorLightB" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#2a2c34" stop-opacity=".7"/><stop offset="1" stop-color="#2a2c34" stop-opacity="0"/></radialGradient>
+    <linearGradient id="abbeyS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2240" stop-opacity=".55"/><stop offset=".6" stop-color="#1a1e30" stop-opacity=".2"/><stop offset="1" stop-color="#14182a" stop-opacity=".45"/></linearGradient>
+    <radialGradient id="moonL" gradientUnits="userSpaceOnUse" cx="400" cy="200" r="440"><stop offset="0" stop-color="#ffd8a0" stop-opacity=".1"/><stop offset="1" stop-color="#9ab0d8" stop-opacity="0"/></radialGradient>
+    <pattern id="abbeyStones" width="80" height="40" patternUnits="userSpaceOnUse"><rect width="80" height="40" fill="#1a1a19"/><rect x="2" y="2" width="36" height="16" fill="#232321"/><rect x="42" y="2" width="36" height="16" fill="#20201e"/><rect x="-18" y="22" width="36" height="16" fill="#21211f"/><rect x="22" y="22" width="36" height="16" fill="#262624"/><rect x="62" y="22" width="36" height="16" fill="#21211f"/></pattern>
     <filter id="toWhite" x="-50%" y="-50%" width="200%" height="200%"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
     <filter id="glowF" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
   </defs>`;
@@ -93,7 +97,7 @@ const ART = (() => {
   };
 
   // 武器上的定位點：hilt 握把、tip 刃尖，動畫用來算出要衝多遠才砍得到
-  const TIP = { longsword: [0, 84], greatsword: [0, 116], rondel: [0, 36], mace: [0, 72], axe: [26, 58], warhammer: [22, 96], rustsword: [0, 80], cleaver: [50, 58] };
+  const TIP = { longsword: [0, 84], greatsword: [0, 116], rondel: [0, 36], mace: [0, 72], axe: [26, 58], warhammer: [22, 96], rustsword: [0, 80], cleaver: [50, 58], sickle: [50, 52], crozier: [28, 128] };
   const marks = (hx, hy, tx, ty) => `<circle class="hilt" cx="${hx}" cy="${hy}" r=".1" fill="none"/><circle class="tip" cx="${tx}" cy="${ty}" r=".1" fill="none"/>`;
   const wpn = k => WPN[k] ? WPN[k] + marks(0, 0, TIP[k][0], -TIP[k][1]) : '';
 
@@ -297,6 +301,38 @@ const ART = (() => {
         },
       };
     },
+    cultist: () => {
+      const sk = `<g transform="translate(68 -158) rotate(14) scale(1.1)">${PIX.weapon('sickle')}${marks(0, 0, TIP.sickle[0], -TIP.sickle[1])}</g>`;
+      const P = id => ({ svg: PIX.part('cultist', id), px: d => PIX.part('cultist', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-12, -72], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-22, -172], droop: 20, lay: [-80, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [12, -72], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [14, -180], droop: 0, lay: [100, 40], ...P('head') },
+          armR: { pivot: [22, -172], droop: 100, lay: [100, 140], svg: sk + PIX.part('cultist', 'armR'), px: d => sk + PIX.part('cultist', 'armR', d) },
+        },
+      };
+    },
+    bishop: () => {
+      const st = `<g transform="translate(82 -182) rotate(6) scale(1.15)">${PIX.weapon('crozier')}${marks(0, 0, TIP.crozier[0], -TIP.crozier[1])}</g>`;
+      const P = id => ({ svg: PIX.part('bishop', id), px: d => PIX.part('bishop', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-16, -70], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [-32, -204], droop: 30, lay: [-100, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [14, -70], droop: 0, lay: [70, -90], ...P('legR') },
+          head: { pivot: [18, -206], bite: [30, -216, 14], droop: 0, lay: [120, 40], ...P('head') },
+          armR: { pivot: [16, -192], droop: 110, lay: [110, 150], svg: st + PIX.part('bishop', 'armR'), px: d => st + PIX.part('bishop', 'armR', d) },
+        },
+      };
+    },
     zombie: () => {
       const P = id => ({ svg: PIX.part('zombie', id), px: d => PIX.part('zombie', id, d) });
       return {
@@ -453,6 +489,36 @@ const ART = (() => {
       };
     },
 
+    // 無聲修道院：哥德式尖窗透進月光、破碎的彩繪玻璃、祭壇和燭台、倒掉的長椅、垂下來的鐘繩
+    abbey: () => {
+      const win = (x, w, top, bot, i) => {
+        const cx = x + w / 2, glass = ['#2a3a5a', '#4a2a3a', '#2a4a4a', '#3a3050'];
+        return `<path d="M${x} ${bot}V${top + w * 0.6}Q${x} ${top} ${cx} ${top - w * 0.35}Q${x + w} ${top} ${x + w} ${top + w * 0.6}V${bot}Z" fill="#0a0c12" stroke="#3a3a38" stroke-width="5"/>
+          <g clip-path="url(#winClip${i})">${Array.from({ length: 10 }, (_, k) => `<rect x="${x + (k % 2) * w / 2}" y="${top - w * 0.35 + Math.floor(k / 2) * (bot - top + w * 0.35) / 5}" width="${w / 2}" height="${(bot - top + w * 0.35) / 5}" fill="${glass[(k + i) % 4]}" opacity="${hash(i * 10 + k) > 0.25 ? 0.75 : 0}"/>`).join('')}</g>
+          <clipPath id="winClip${i}"><path d="M${x + 3} ${bot - 3}V${top + w * 0.6}Q${x + 3} ${top + 3} ${cx} ${top - w * 0.35 + 4}Q${x + w - 3} ${top + 3} ${x + w - 3} ${top + w * 0.6}V${bot - 3}Z"/></clipPath>
+          <path d="M${cx} ${top - w * 0.35}V${bot}M${x} ${top + (bot - top) * 0.45}H${x + w}" stroke="#1a1a1a" stroke-width="3"/>
+          <path d="M${x + w * 0.2} ${top + 30}l${w * 0.3} ${w * 0.4}l-${w * 0.15} ${w * 0.3}" stroke="#8a9ab8" stroke-width="1" fill="none" opacity=".5"/>`;
+      };
+      const pew = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0H90V-8H0Z" fill="#2a1a10" stroke="${INK}" stroke-width="2"/><path d="M4 0V22M86 0V22" stroke="#1e130b" stroke-width="5"/><path d="M0-8V-34H8V-8" fill="#22150c" stroke="${INK}" stroke-width="2"/></g>`;
+      return {
+        back: `<rect width="800" height="340" fill="url(#abbeyStones)"/>
+      ${win(40, 70, 70, 210, 0)}${win(170, 56, 90, 200, 1)}${win(574, 56, 90, 200, 2)}${win(690, 70, 70, 210, 3)}
+      ${[30, 150, 250, 550, 650, 770].map(x => `<path d="M${x - 10} 292V20H${x + 10}V292Z" fill="#1c1c1a" stroke="#2c2c28" stroke-width="2"/><path d="M${x - 14} 40H${x + 14}" stroke="#2c2c28" stroke-width="5"/>`).join('')}
+      <path d="M290 292V110Q400 10 510 110V292Z" fill="#0c0b0b" stroke="#34322e" stroke-width="6"/>
+      <circle cx="400" cy="92" r="34" fill="#151824" stroke="#34322e" stroke-width="5"/>${Array.from({ length: 8 }, (_, k) => `<path d="M400 92L${(400 + 32 * Math.cos(k * Math.PI / 4)).toFixed(1)} ${(92 + 32 * Math.sin(k * Math.PI / 4)).toFixed(1)}" stroke="#34322e" stroke-width="2"/>`).join('')}<circle cx="400" cy="92" r="8" fill="#5a1418"/>
+      <path d="M332 240H468V292H332Z" fill="#2a2620" stroke="${INK}" stroke-width="2"/><path d="M326 232H474V242H326Z" fill="#cfc6b2" stroke="${INK}" stroke-width="2"/><path d="M340 242H460V262H340Z" fill="#6a1410" opacity=".85"/><path d="M396 246h8v14h-8Z" fill="#b88a34"/>
+      <path d="M400 232V180M388 196H412" stroke="#8a6420" stroke-width="4" transform="rotate(180 400 206)"/>
+      ${[[350, 232, 14], [362, 232, 20], [438, 232, 18], [450, 232, 12]].map(([x, y, h]) => candle(x, y, h)).join('')}
+      <path class="sway" style="transform-origin:470px 0px" d="M470 0V200q-4 10 0 20q4 10 0 18" stroke="#5a4a32" stroke-width="4" fill="none"/>
+      <path d="M0 292H800V340H0Z" fill="#161616"/><ellipse cx="400" cy="292" rx="420" ry="40" fill="url(#floorLightB)"/>
+      ${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 100} 292L${i * 100 - 40} 340" stroke="#0a0a0a" stroke-width="2"/>`).join('')}<path d="M0 292.5H800M0 314H800" stroke="#0a0a0a" stroke-width="2"/>
+      <path d="M330 340L360 292H440L470 340Z" fill="#4a0e0e" opacity=".55"/>
+      ${pew(-20, 296, 0)}${pew(90, 304, -14)}${pew(650, 300, 10)}${pew(730, 292, -4)}
+      ${[[60, 118], [740, 118]].map(([x, y]) => `<path d="M${x - 40} ${y + 120}L${x - 10} 292" stroke="#9ab0d8" stroke-width="60" opacity=".05"/>`).join('')}`,
+        light: `<g pointer-events="none"><rect width="800" height="340" fill="url(#abbeyS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#moonL)" style="mix-blend-mode:screen"/></g>${vig}`,
+      };
+    },
+
     // 廢棄屠宰場：髒白磁磚牆、一路掛著豬屍的吊軌、排水溝、剁肉檯；吊燈偏紅的光
     abattoir: () => {
       const carcass = (x, top, len, k) => `<g class="sway" style="transform-origin:${x}px 30px;animation-delay:-${(hash(x) * 4).toFixed(2)}s">
@@ -492,7 +558,7 @@ const ART = (() => {
     const bg = (BG[region] || BG.dungeon)();
     const k = body(knightDef(eq), pStates, false, wounds.p);
     const m = body(MON[monsterId](), eStates, true, wounds.e);
-    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0 }[monsterId] || 1.0;
+    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92 }[monsterId] || 1.0;
     const fall = (d, dir) => d ? ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"` : '';
     return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
       ${bg.back}

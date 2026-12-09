@@ -173,6 +173,33 @@ const MONSTERS = {
       { name: '頭槌', part: 'head', w: 0.6, say: '{A}低頭撞了過來', hit: '{A}的額頭撞在{D}的{L}上', target: ['head', 'torso'], weapon: { name: '額頭', weight: 1.5, base: 4, type: 'blunt', acc: 0, crit: 10, critPen: 0.5 }, fx: { sanity: -2, why: '眼前一陣發白。' } },
     ],
   },
+  cultist: {
+    name: '修道士', level: '中', terror: 11,
+    desc: '兜帽底下的臉被針線縫住了嘴，只剩一雙發黃的眼睛。牠一手拿著收割用的鐮刀，一手拖著自己抽打自己用的鐵鏈。',
+    hint: '動作快、刀很利，但身體跟你一樣是血肉。牠的禱文會啃你的理智，速戰速決。',
+    attrs: { str: 10, con: 10, agi: 11, skl: 12, wil: 14 },
+    armor: {}, hide: null, traits: {}, ai: 'smart',
+    parts: { armR: { name: '持鐮手' }, armL: { name: '持鏈手' }, head: { name: '兜帽下的頭' } },
+    attacks: [
+      { name: '鐮刀', part: 'armR', w: 4, say: '{A}的鐮刀從下往上勾向你的{L}', target: ['legR', 'legL', 'armR', 'armL', 'torso', 'head'], weapon: { name: '鐮刀', weight: 0.9, base: 7, type: 'slash', acc: 5, crit: 15, critPen: 0.75 } },
+      { name: '鐵鏈', part: 'armL', w: 2, say: '{A}甩起鐵鏈抽向你', hit: '鐵鏈纏上{D}的{L}', fx: { sanity: -3, why: '鏈子上還黏著牠自己的皮。' }, weapon: { name: '苦修鐵鏈', weight: 1.4, base: 5, type: 'blunt', acc: 0, crit: 5, critPen: 0.5 } },
+      { name: '禱文', part: 'head', w: 1, say: '{A}貼到你耳邊，從縫住的嘴裡擠出禱文', hit: '那些字鑽進{D}的腦子裡', target: ['head'], fx: { sanity: -9, why: '你聽懂了其中一句。' }, weapon: { name: '低語', weight: 0.1, base: 2, type: 'blunt', acc: 15, crit: 0, critPen: 0 } },
+    ],
+  },
+  bishop: {
+    name: '主教', level: '極難', terror: 20,
+    desc: '他還穿著主持彌撒的白袍和金冠，只是眼睛被自己縫上了。他一開口，整張臉就從中間裂開。',
+    hint: '權杖很重，但他是老人。廢掉持杖的手，他就只剩那隻枯手和那張嘴；他的話比他的手更危險。',
+    attrs: { str: 14, con: 16, agi: 7, skl: 13, wil: 20 },
+    armor: { torso: 'gambeson' }, hide: { slash: 1, pierce: 1, blunt: 0 },
+    traits: { big: true }, ai: 'smart',
+    parts: { head: { name: '戴冠的頭', hp: 0.55 }, armR: { name: '持杖手' }, armL: { name: '枯手' } },
+    attacks: [
+      { name: '權杖', part: 'armR', w: 3, say: '{A}高舉金色權杖，朝你的{L}砸下', weapon: { name: '主教權杖', weight: 3.2, base: 9, type: 'blunt', acc: 0, crit: 8, critPen: 0.5 } },
+      { name: '枯手', part: 'armL', w: 2, say: '{A}伸出那隻又長又細的手，掐向你的{L}', target: ['head', 'torso', 'armR'], fx: { sanity: -5, why: '那隻手冷得像井水。' }, weapon: { name: '枯手', weight: 0.6, base: 6, type: 'slash', acc: 10, crit: 10, critPen: 0.75 } },
+      { name: '裂口', part: 'head', w: 1.2, say: '{A}的臉從中間裂開，咬向你的{L}', hit: '那張直立的嘴咬住了{D}的{L}', target: ['armR', 'armL', 'torso', 'head'], fx: { sanity: -10, why: '你看到他嘴裡還有一張臉。' }, weapon: { name: '裂口', weight: 0.4, base: 10, type: 'pierce', acc: -5, crit: 15, critPen: 0.75 } },
+    ],
+  },
   butcher: {
     name: '屠宰者', level: '極難', terror: 18,
     desc: '頭上套著浸透血的麻袋，一手是剁骨刀，一手是穿過手腕的肉鉤。它不想殺你，它想把你分成好幾塊。',
@@ -219,6 +246,13 @@ const INTRO = [
   '上個月，墓園的守夜人失蹤了。接著是兩個孩子，然後是一個神父。夜裡，關了十年的舊屠宰場又傳出剁肉的聲音。',
   '鎮長用鎮上最後一點錢貼出了告示：徵求騎士，生死不論。',
   '你是唯一一個來的。',
+];
+
+const ENDING = [
+  '鐘聲停了。',
+  '你在祭壇底下找到了失蹤的守夜人、那兩個孩子，還有那個神父。他們還在呼吸，但已經不會說話了。主教一直在用他們餵那些東西——墓園裡的、屠宰場裡的，全都是。',
+  '天亮的時候，你拖著那頂金冠走回灰燼鎮。那是三十年來，山谷裡第一個沒有霧的早晨。',
+  '鎮長說要給你一座房子。你沒有要。你只是坐在教堂的台階上，等自己的手不再發抖。',
 ];
 
 const DEFAULT_BUILD = {
