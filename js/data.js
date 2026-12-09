@@ -152,5 +152,5 @@ const MONSTERS = {
 
 const DEFAULT_BUILD = {
   attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 },
-  eq: { weapon: 'longsword', shield: 'kite', head: 'coif', torso: 'mail', arms: 'mail', legs: 'mail' },
+  eq: { weapon: 'longsword', shield: 'none', head: 'coif', torso: 'mail', arms: 'mail', legs: 'mail' },
 };

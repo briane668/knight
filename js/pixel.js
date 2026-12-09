@@ -268,7 +268,7 @@ const PIX = (() => {
     }
     if (id === 'armL' || id === 'armR') {
       const R = id === 'armR';
-      const pts = R ? [[20, -156], [28, -132], [44, -128]] : [[-24, -154], [-24, -126], [-2, -114]];
+      const pts = R ? [[18, -154], [22, -122], [40, -106]] : eq.shield && eq.shield !== 'none' ? [[-24, -154], [-24, -126], [-2, -114]] : [[-24, -154], [-26, -124], [-16, -100]];
       const L = [
         { shape: capsule(...pts[0], ...pts[1], 11, 9.5), ...mat(A) },
         { shape: capsule(...pts[1], ...pts[2], 9.5, 8), ...mat(A) },
@@ -276,7 +276,7 @@ const PIX = (() => {
       if (plateA) L.push({ shape: ellipse(...pts[1], 9.5, 9.5), ramp: STEEL, bias: 0.1 });
       L.push({ shape: ellipse(...pts[2], 8.5, 8.5), ramp: plateA ? STEEL : LEATHER.slice(0, 5) });
       L.push({ shape: ellipse(pts[0][0], pts[0][1] - 3, A === 'none' || A === 'leath' ? 11 : 15, A === 'none' || A === 'leath' ? 10 : 12, R ? 10 : -10), ...mat(A === 'none' ? T : A) });
-      const sh = !R && eq.shield;
+      const sh = !R && eq.shield !== 'none' && eq.shield;
       if (sh === 'kite') {
         L.push({ shape: poly([[-20, -155], [4, -160], [28, -155], [30, -112], [4, -66], [-22, -112]]), ramp: STEEL });
         L.push({ shape: poly([[-16, -151], [4, -156], [24, -151], [26, -113], [4, -73], [-18, -113]], [-0.1, -0.15]), ramp: RED, line: false });
@@ -286,7 +286,7 @@ const PIX = (() => {
         L.push({ shape: ellipse(4, -114, 7, 7), ramp: STEEL, bias: 0.1 });
       }
       return {
-        amb: 0.3, hurt: R ? [26, -142, 9] : [-24, -138, 9], box: R ? [-2, -180, 60, -110] : sh ? [-40, -180, 44, -56] : [-46, -180, 14, -96], layers: L,
+        amb: 0.3, hurt: R ? [22, -132, 9] : [-24, -138, 9], box: R ? [-4, -180, 60, -88] : sh ? [-40, -180, 44, -56] : [-46, -180, 36, -116], layers: L,
         detail: d => {
           if (sh === 'kite') { d.line(4, -150, 4, -82, '#e0b858'); d.line(-10, -130, 18, -130, '#e0b858'); d.line(5, -150, 5, -82, '#8a6420'); }
           if (sh === 'round') for (let a = 0; a < 6.28; a += 1.05) d.set(4 + Math.cos(a) * 22, -114 + Math.sin(a) * 22, '#c3cbd1');
