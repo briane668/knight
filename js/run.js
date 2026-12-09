@@ -89,6 +89,7 @@ function newRun(build) {
     v: 1, row: -1, map: genMap(), attrs: { ...build.attrs },
     eq: { weapon: build.eq.weapon, shield: 'none', head: 'cap', torso: 'gambeson', arms: 'leath', legs: 'leath' },
     hp: null, san: null, parts: {}, bandages: 3, potions: 1, gold: 10, relics: [], kills: 0, over: null,
+    bag: [], lvl: 1, xp: 0, points: 0,
   };
 }
 
@@ -146,13 +147,67 @@ function describe(o) {
   return { title: '?', sub: '', note: '' };
 }
 
+// ---------- 背包與裝備 ----------
+const BAG_MAX = 8;
+const itemName = it => it.kind === 'weapon' ? WEAPONS[it.id].name : it.slot === 'shield' ? SHIELDS[it.id].name : ARMOR[it.slot][it.id].name;
+const isEmpty = (slot, id) => id === 'none';
+// 撿到的裝備放進背包；背包滿了就拿不了
 function take(run, o) {
-  if (o.kind === 'armor') { run.eq[o.slot] = o.id; if (o.slot === 'shield') { /* 雙手武器已排除 */ } }
-  if (o.kind === 'weapon') { run.eq.weapon = o.id; if (WEAPONS[o.id].hands === 2) run.eq.shield = 'none'; }
+  if (o.kind === 'armor' || o.kind === 'weapon') {
+    if (run.bag.length >= BAG_MAX) return false;
+    run.bag.push({ kind: o.kind, slot: o.kind === 'weapon' ? 'weapon' : o.slot, id: o.id });
+    return true;
+  }
   if (o.kind === 'relic') run.relics.push(o.id);
   if (o.kind === 'supply') { run.bandages += o.bandages || 0; run.potions += o.potions || 0; }
-  // 換了護甲，生命上限不變，但目前生命不能超過上限
-  run.hp = Math.min(run.hp ?? 1e9, runStats(run).d.maxHP);
+  return true;
+}
+// 穿上背包裡第 i 件，換下來的放回背包
+function equip(run, i) {
+  const it = run.bag[i];
+  if (!it) return '';
+  const old = run.eq[it.slot];
+  run.bag.splice(i, 1);
+  run.eq[it.slot] = it.id;
+  if (old && !isEmpty(it.slot, old)) run.bag.push({ kind: it.kind, slot: it.slot, id: old });
+  // 雙手武器：盾收進背包
+  if (it.slot === 'weapon' && WEAPONS[it.id].hands === 2 && run.eq.shield !== 'none') { run.bag.push({ kind: 'armor', slot: 'shield', id: run.eq.shield }); run.eq.shield = 'none'; }
+  if (it.slot === 'shield' && WEAPONS[run.eq.weapon].hands === 2) return `${itemName(it)}：雙手武器沒辦法同時持盾，先換成單手武器才有效果。`;
+  clampHP(run);
+  return `你換上了${itemName(it)}。`;
+}
+// 卸下某個欄位（武器、軀幹不能空著）
+function unequip(run, slot) {
+  if (slot === 'weapon' || slot === 'torso' || run.eq[slot] === 'none' || run.bag.length >= BAG_MAX) return;
+  run.bag.push({ kind: 'armor', slot, id: run.eq[slot] });
+  run.eq[slot] = 'none';
+}
+function clampHP(run) { if (run.hp != null) run.hp = Math.min(run.hp, runStats(run).d.maxHP); }
+// 背包裡的東西可以賣給商人，或直接丟掉
+const sellPrice = it => it.kind === 'weapon' ? 8 : 4 + 4 * TIERS[it.slot].indexOf(it.id);
+
+// ---------- 經驗與升級 ----------
+const XP_FOR = { fight: 10, elite: 25, boss: 40 };
+const xpNeed = lvl => 15 + lvl * 10; // 升到下一級要的經驗（25、35、45…）
+const ATTR_CAP = 20;
+// 回傳這次升了幾級
+function gainXP(run, n) {
+  run.xp += n;
+  let ups = 0;
+  while (run.xp >= xpNeed(run.lvl)) {
+    run.xp -= xpNeed(run.lvl); run.lvl++; run.points += 2; ups++;
+    const max = runStats(run).d.maxHP;
+    run.hp = Math.min(max, (run.hp ?? max) + Math.round(max * 0.3));
+  }
+  return ups;
+}
+function raise(run, id) {
+  if (run.points <= 0 || run.attrs[id] >= ATTR_CAP) return;
+  const before = runStats(run).d.maxHP;
+  run.attrs[id]++; run.points--;
+  // 體質加了，生命上限跟著漲，目前生命也一起漲
+  const after = runStats(run).d.maxHP;
+  if (run.hp != null) run.hp += after - before;
 }
 
 function shopStock(run) {
@@ -197,11 +252,11 @@ const EVENTS = [
     title: '垂死的同袍', text: '一個和你一樣的騎士靠在牆上，盔甲被撕開了。「拜託……給我一卷繃帶……」',
     choices: [
       { label: '給他一卷繃帶', ok: run => run.bandages > 0, go: run => { run.bandages -= 1; calm(run, 10); if (Math.random() < 0.5) { const g = 20; run.gold += g; return `他塞給你一袋錢幣。「拿著……我用不到了。」（錢幣 +${g}、理智 +10）`; } return '他握了握你的手，閉上了眼睛。（理智 +10）'; } },
-      { label: '拿走他的裝備', go: run => { calm(run, -12); const up = lootOffers(run, false).find(o => o.kind === 'armor'); if (up) { take(run, up); return `你扯下他的${describe(up).title}，他看著你，什麼也沒說。（理智 -12）`; } run.gold += 15; return '他的裝備對你沒用，你拿走了他的錢袋。（理智 -12、錢幣 +15）'; } },
+      { label: '拿走他的裝備', go: run => { calm(run, -12); const up = lootOffers(run, false).find(o => o.kind === 'armor'); if (up && take(run, up)) return `你扯下他的${describe(up).title}，塞進背包。他看著你，什麼也沒說。（理智 -12）`; run.gold += 15; return '他的裝備對你沒用，你拿走了他的錢袋。（理智 -12、錢幣 +15）'; } },
       { label: '離開', go: () => '你沒有回頭。' },
     ],
   },
 ];
 const pickEvent = () => pick(EVENTS);
 
-if (typeof module !== 'undefined') module.exports = { genMap, makeMonster, newRun, lootOffers, take, EVENTS };
+if (typeof module !== 'undefined') module.exports = { genMap, makeMonster, newRun, lootOffers, take, equip, gainXP, EVENTS };

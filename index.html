@@ -197,6 +197,22 @@ th{color:var(--mute);font-weight:600}
 .offer:hover:not(:disabled){border-color:var(--bone)}
 .offer b{font-size:17px}.offer small{display:block;color:var(--mute);font-size:13px;margin-top:2px}.offer span{display:block;font-size:14px;margin-top:4px;color:var(--bone)}
 .offer .pr{float:right;color:#e0b858;font-weight:700}
+.rungrid #char{margin-top:14px}
+.eqgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.eqs{border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:8px 10px;font-size:14px;line-height:1.35}
+.eqs small{display:block;color:var(--mute);font-size:12px}
+.eqs .x{float:right;font-size:12px;padding:0 6px;min-height:0;border:1px solid var(--line);border-radius:2px;background:none;color:var(--mute)}
+.bag{display:grid;gap:6px;margin-top:8px}
+.bag .bi{display:flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--panel2);border-radius:3px;padding:6px 10px;font-size:14px}
+.bag .bi div{flex:1}.bag .bi small{display:block;color:var(--mute);font-size:12px}
+.bag .bi button{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:2px;background:var(--panel);color:var(--ink)}
+.bag .bi button.eq{border-color:var(--bone);color:var(--bone)}
+.cmp{font-size:12px}.cmp.up{color:#8fc28a}.cmp.dn{color:#e07a6c}
+.lvl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
+.lvl .xp{flex:1;min-width:160px;height:8px;background:#000;border:1px solid var(--line);border-radius:2px;overflow:hidden}.lvl .xp i{display:block;height:100%;background:#c9a45a}
+.ups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:10px}
+.ups button{border:1px solid #c9a45a;background:#1f1a12;border-radius:3px;min-height:44px;color:var(--ink)}
+.ups button small{display:block;color:var(--mute);font-size:12px}
 .result{border-left:3px solid var(--bone);padding:6px 10px;background:var(--panel2)}
 </style>
 </head>
@@ -239,7 +255,7 @@ th{color:var(--mute);font-weight:600}
     <div class="runbar" id="runbar"></div>
     <div class="rungrid">
       <section class="panel"><h2>地牢</h2><div class="map" id="map"></div></section>
-      <section class="panel" id="room"></section>
+      <div><section class="panel" id="room"></section><section class="panel" id="char"></section></div>
     </div>
   </main>
 

@@ -32,7 +32,9 @@
 
   const RUN_KEY = 'knight.run.v1';
   const saveRun = () => { try { run ? localStorage.setItem(RUN_KEY, JSON.stringify({ run, room })) : localStorage.removeItem(RUN_KEY); } catch (e) {} };
-  const loadRun = () => { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); return s && s.run && s.run.v === 1 && !s.run.over ? s : null; } catch (e) { return null; } };
+  const loadRun = () => { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); if (!(s && s.run && s.run.v === 1 && !s.run.over)) return null;
+    Object.assign(s.run, { bag: s.run.bag || [], lvl: s.run.lvl || 1, xp: s.run.xp || 0, points: s.run.points || 0 }); // 舊存檔補欄位
+    return s; } catch (e) { return null; } };
   // 一局開始時的裝備：只挑武器，護甲在地牢裡撿
   const startEq = () => newRun(build).eq;
 
@@ -609,7 +611,7 @@
       <span class="it">藥水 <b>${run.potions}</b></span>
       <button class="chip" id="drink" ${run.potions && hp < d.maxHP && !run.over ? '' : 'disabled'}>喝藥水<small>回復 40% 生命</small></button>
       <span class="it">骨折 <b>${fr.length ? fr.map(id => PNAME[id]).join('、') : '無'}</b></span>
-      <span class="it">裝備 <b>${WEAPONS[run.eq.weapon].name}・${LOCS.map(l => { const a = ARMOR[l.id][run.eq[l.id]]; return a && a.name !== '無' ? a.name : null; }).filter(Boolean).join('・')}${run.eq.shield !== 'none' ? '・' + SHIELDS[run.eq.shield].name : ''}</b></span>
+      <span class="it">等級 <b>${run.lvl}</b>${run.points ? ` <b style="color:#c9a45a">（${run.points} 點可分配）</b>` : ''}</span>
       <div class="rel">${run.relics.map(k => `<span title="${esc(RELICS[k].note)}">${esc(RELICS[k].name)}：${esc(RELICS[k].note)}</span>`).join('')}</div>`;
 
     const canMove = !run.over && (!room || room.done);
@@ -619,6 +621,41 @@
     }).join('')}</div>`).join('');
 
     $('room').innerHTML = `<div class="room">${roomHtml()}</div>`;
+    $('char').innerHTML = charHtml();
+  }
+
+  const SLOTN = { weapon: '武器', shield: '盾', head: '頭', torso: '軀幹', arms: '手臂', legs: '腿' };
+  const protSum = (slot, id) => { const a = slot === 'shield' ? null : ARMOR[slot][id]; return a ? a.prot.slash + a.prot.pierce + a.prot.blunt : 0; };
+  // 背包物品跟身上那件比：護甲比防護總和，武器比傷害，盾比格擋
+  function compare(it) {
+    let a, b, unit = '';
+    if (it.slot === 'weapon') { const str = run.attrs.str; const dm = k => WEAPONS[k].base + WEAPONS[k].weight * str * 0.25; a = dm(it.id); b = dm(run.eq.weapon); unit = ' 傷害'; }
+    else if (it.slot === 'shield') { a = SHIELDS[it.id].block; b = SHIELDS[run.eq.shield].block; unit = '% 格擋'; }
+    else { a = protSum(it.slot, it.id); b = protSum(it.slot, run.eq[it.slot]); unit = ' 防護'; }
+    const d = Math.round((a - b) * 10) / 10;
+    return d ? `<span class="cmp ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${d}${unit}</span>` : '<span class="cmp">相同</span>';
+  }
+
+  function charHtml() {
+    const { f, d } = runStats(run);
+    const need = xpNeed(run.lvl);
+    const ups = run.points && !run.over ? `<p>升級了！分配屬性點（剩 ${run.points} 點）：</p><div class="ups">${ATTRS.map(a => `<button data-up="${a.id}" ${run.attrs[a.id] >= ATTR_CAP ? 'disabled' : ''}>${a.name} ${run.attrs[a.id]} → ${run.attrs[a.id] + 1}<small>${a.note}</small></button>`).join('')}</div>` : '';
+    const slots = ['weapon', 'shield', 'head', 'torso', 'arms', 'legs'].map(slot => {
+      const id = run.eq[slot];
+      const t = slot === 'weapon' ? describe({ kind: 'weapon', id }) : id === 'none' ? { title: '（空）', note: '' } : describe({ kind: 'armor', slot, id });
+      const off = !['weapon', 'torso'].includes(slot) && id !== 'none' && run.bag.length < BAG_MAX && !run.over;
+      return `<div class="eqs">${off ? `<button class="x" data-off="${slot}">卸下</button>` : ''}<small>${SLOTN[slot]}</small><b>${esc(t.title)}</b><small>${esc(slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>`;
+    }).join('');
+    const shop = room && room.type === 'shop' && !room.done;
+    const bag = run.bag.map((it, i) => { const t = describe(it); return `<div class="bi"><div><b>${esc(t.title)}</b> ${compare(it)}<small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>
+      ${run.over ? '' : `<button class="eq" data-eq="${i}">裝備</button>${shop ? `<button data-sell="${i}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${i}">丟掉</button>`}`}</div>`; }).join('');
+    return `<h2>角色</h2>
+      <div class="lvl"><b>等級 ${run.lvl}</b><span class="xp"><i style="width:${run.xp / need * 100}%"></i></span><span class="it">經驗 ${run.xp} / ${need}</span></div>
+      ${ups}
+      <p class="it">${ATTRS.map(a => `${a.name} <b>${run.attrs[a.id]}</b>`).join('　')}　｜　命中 <b>${Math.round(d.acc)}</b>　閃避 <b>${Math.round(d.eva)}</b>　負重 <b>${d.tier.name}</b></p>
+      <div class="eqgrid">${slots}</div>
+      <h3 style="margin:14px 0 0">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
+      <div class="bag">${bag || '<p class="it">空的。打贏怪物撿到的裝備會放在這裡。</p>'}</div>`;
   }
 
   const offerBtn = (o, i, extra = '', dis = false) => { const t = o.kind === 'setbone' ? { title: '接骨', sub: '服務', note: '治好所有骨折' } : describe(o); return `<button class="offer" data-o="${i}" ${dis ? 'disabled' : ''}>${extra}<b>${esc(t.title)}</b><small>${esc(t.sub)}</small><span>${esc(t.note)}</span></button>`; };
@@ -633,7 +670,7 @@
     }
     if (!room) return run.row < 0 ? `<h3>地牢入口</h3><p>石階往下延伸，盡頭有火光，也有別的東西。</p><p>從左邊的地圖選第一間房間。越往上越深。</p>` : `<h3>這裡暫時安全</h3><p>選擇下一間房間。</p>`;
     const res = room.result ? `<p class="result">${esc(room.result)}</p>` : '';
-    if (room.type === 'loot') return `<h3>戰利品</h3><p>你在屍體旁找到 ${room.gold} 枚錢幣。另外還有這些，只能帶走一樣：</p>
+    if (room.type === 'loot') return `<h3>戰利品</h3><p>經驗 +${room.xp}${room.lvMsg || ''}</p><p>你在屍體旁找到 ${room.gold} 枚錢幣。另外還有這些，只能帶走一樣（裝備會放進背包）：</p>
       <div class="offers">${room.done ? '' : room.offers.map((o, i) => offerBtn(o, i)).join('')}</div>${res}
       ${room.done ? '' : '<button class="chip" id="skip">什麼都不拿</button>'}`;
     if (room.type === 'event') {
@@ -668,11 +705,13 @@
     const c = combat;
     if (c.over === 'lose') { run.over = 'dead'; saveRun(); return showRun(); }
     absorbFight(run, c); run.kills++;
+    const xp = XP_FOR[c.node.type], ups = gainXP(run, xp);
+    const lvMsg = ups ? `　你升到了第 ${run.lvl} 級！（屬性點 +${ups * 2}，生命回復）` : '';
     if (c.node.type === 'boss') { run.over = 'win'; saveRun(); return showRun(); }
     const elite = c.node.type === 'elite';
     const gold = (elite ? 22 : 8) + Math.floor(Math.random() * 10);
     run.gold += gold;
-    room = { type: 'loot', gold, offers: lootOffers(run, elite) };
+    room = { type: 'loot', gold, xp, lvMsg, offers: lootOffers(run, elite) };
     saveRun(); showRun();
   }
 
@@ -683,7 +722,12 @@
     if (d.r) return enterNode(+d.r, +d.c);
     if (b.id === 'newrun') { run = null; room = null; saveRun(); $('run').hidden = true; $('prep').hidden = false; $('sub').textContent = '整備你的騎士，然後步入黑暗。'; return renderPrep(); }
     if (b.id === 'drink') { run.potions--; heal(run, Math.round(runStats(run).d.maxHP * 0.4)); }
-    else if (room && room.type === 'loot' && d.o) { take(run, room.offers[+d.o]); room.result = `你帶走了${describe(room.offers[+d.o]).title}。`; room.done = true; }
+    else if (room && room.type === 'loot' && d.o) { if (!take(run, room.offers[+d.o])) { room.result = '背包滿了。先丟掉或裝備一些東西。'; } else { room.result = `你帶走了${describe(room.offers[+d.o]).title}。`; room.done = true; } }
+    else if (d.up) raise(run, d.up);
+    else if (d.eq) { const m = equip(run, +d.eq); if (room) room.note = m; }
+    else if (d.off) unequip(run, d.off);
+    else if (d.drop) run.bag.splice(+d.drop, 1);
+    else if (d.sell) { run.gold += sellPrice(run.bag[+d.sell]); run.bag.splice(+d.sell, 1); }
     else if (b.id === 'skip') { room.done = true; room.result = '你什麼都沒拿。'; }
     else if (room && room.type === 'event' && d.ev) { room.result = EVENTS[room.idx].choices[+d.ev].go(run); room.done = true; }
     else if (d.camp) {
@@ -698,7 +742,8 @@
       if (run.gold < o.price) return;
       run.gold -= o.price; room.sold.push(+d.o);
       if (o.kind === 'setbone') { run.parts = {}; room.result = '商人替你接好了骨頭，手法熟練得讓人不安。'; }
-      else { take(run, o); room.result = `你買下了${describe(o).title}。`; }
+      else if (!take(run, o)) { run.gold += o.price; room.sold.pop(); room.result = '背包滿了，先賣掉或丟掉一些東西。'; }
+      else room.result = `你買下了${describe(o).title}。`;
     }
     else if (b.id === 'leave') { room.done = true; room.result = '你點點頭，走了。'; }
     else return;

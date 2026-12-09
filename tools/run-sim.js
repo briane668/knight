@@ -5,6 +5,13 @@ const src = fs.readFileSync('tools/balance-sim.js', 'utf8');
 const skilledSrc = src.slice(src.indexOf('const skilled'), src.indexOf('const B = DEFAULT_BUILD'));
 eval(fs.readFileSync('js/data.js', 'utf8') + fs.readFileSync('js/engine.js', 'utf8').replace(/if \(typeof module[\s\S]*$/, '') +
   fs.readFileSync('js/run.js', 'utf8').replace(/if \(typeof module[\s\S]*$/, '') + skilledSrc + `
+// 背包裡比身上好的護甲都穿上；屬性點輪流加體質、力量、技巧
+function tidy(run) {
+  for (let i = run.bag.length - 1; i >= 0; i--) { const it = run.bag[i]; if (it.kind === 'armor' && TIERS[it.slot].indexOf(it.id) > TIERS[it.slot].indexOf(run.eq[it.slot]) && !(it.slot === 'shield' && WEAPONS[run.eq.weapon].hands === 2)) equip(run, i); }
+  run.bag = run.bag.filter(it => it.kind === 'armor' && TIERS[it.slot].indexOf(it.id) > TIERS[it.slot].indexOf(run.eq[it.slot]));
+  const order = ['con', 'str', 'skl', 'agi'];
+  for (let k = 0; run.points > 0; k++) raise(run, order[k % order.length]);
+}
 function playRun(build) {
   const run = newRun(build);
   for (let r = 0; r < RUN_ROWS; r++) {
@@ -21,18 +28,20 @@ function playRun(build) {
       const c = new Combat({ attrs: run.attrs, eq: run.eq }, id, mon, run); let g = 0;
       while (!c.over && g++ < 200) c.doRound(skilled(c));
       if (c.over !== 'win') return { dead: r, run };
-      absorbFight(run, c);
+      absorbFight(run, c); gainXP(run, XP_FOR[node.type]);
       if (node.type === 'boss') return { win: true, run };
       run.gold += (node.type === 'elite' ? 22 : 8) + Math.floor(Math.random() * 10);
       const offers = lootOffers(run, node.type === 'elite');
       const o = offers.find(o => o.kind === 'armor') || offers.find(o => o.kind === 'relic') || offers.find(o => o.kind === 'supply') || offers[0];
       if (o.kind !== 'weapon') take(run, o);
+      tidy(run);
     } else if (node.type === 'camp') {
       if (fractures(run).length && hpR > 0.4) { run.parts = {}; heal(run, Math.round(d.maxHP * 0.2)); } else { heal(run, Math.round(d.maxHP * 0.5)); calm(run, 15); }
     } else if (node.type === 'event') {
-      const ev = pick(EVENTS); const ch = ev.choices.filter(c => !c.ok || c.ok(run)); pick(ch).go(run);
+      const ev = pick(EVENTS); const ch = ev.choices.filter(c => !c.ok || c.ok(run)); pick(ch).go(run); tidy(run);
     } else if (node.type === 'shop') {
       for (const o of shopStock(run)) if (run.gold >= o.price && o.kind !== 'weapon') { run.gold -= o.price; if (o.kind === 'setbone') run.parts = {}; else take(run, o); }
+      tidy(run);
     }
   }
 }
