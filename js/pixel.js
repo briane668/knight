@@ -224,15 +224,15 @@ const PIX = (() => {
     if (id === 'head') {
       const L = [];
       if (Hd === 'helm') {
-        L.push({ shape: ellipse(2, -194, 18, 22), ...mat('helm') });
+        L.push({ shape: ellipse(2, -193, 15, 20), ...mat('helm') });
         L.push({ shape: poly([[4, -202], [22, -200], [26, -190], [22, -176], [6, -176]], [0.5, -0.2]), ...mat('helm'), bias: 0.08 });
-        L.push({ shape: ellipse(1, -171, 19, 5), ramp: STEEL, bias: -0.1 });
+        L.push({ shape: ellipse(1, -172, 15, 4), ramp: STEEL, bias: -0.1 });
       } else if (Hd === 'coif') {
-        L.push({ shape: ellipse(0, -190, 20, 22), ...mat('coif') });
-        L.push({ shape: ellipse(10, -188, 9, 12), ramp: HSKIN, line: false, bias: 0.2 });
+        L.push({ shape: ellipse(1, -189, 16, 20), ...mat('coif') });
+        L.push({ shape: ellipse(10, -188, 7, 10), ramp: HSKIN, line: false, bias: 0.2 });
       } else {
-        L.push({ shape: ellipse(2, -190, 16, 18), ramp: HSKIN, bias: 0.15 });
-        L.push({ shape: ellipse(-2, -201, 15, 8, -10), ramp: Hd === 'cap' ? LEATHER : CLOTH.slice(0, 3) });
+        L.push({ shape: ellipse(3, -190, 12, 16), ramp: HSKIN, bias: 0.15 });
+        L.push({ shape: ellipse(0, -201, 13, 7, -10), ramp: Hd === 'cap' ? LEATHER : CLOTH.slice(0, 3) });
       }
       return {
         amb: 0.3, hurt: [0, -212, 13, true], box: [-26, -222, 34, -160], layers: L,
@@ -242,26 +242,27 @@ const PIX = (() => {
             for (let y = -186; y <= -180; y += 3) for (let x = 12; x <= 20; x += 3) d.set(x, y, '#0b0c0e');
             d.line(3, -214, 3, -176, '#eef2f4'); d.set(-4, -194, '#e0b858'); d.set(-4, -191, '#8a6420');
           } else {
-            d.set(12, -191, '#0b0806'); d.line(9, -180, 14, -181, '#3a1a10');
+            d.set(12, -192, '#0b0806'); d.line(4, -198, 13, -197, '#2a1a10'); d.line(14, -188, 15, -184, '#7a4a30'); d.line(9, -179, 13, -179, '#3a1a10');
           }
         },
       };
     }
     if (id === 'torso') {
       const L = [
-        { shape: ellipse(-1, -84, 28, 9), ...mat(G === 'plate' ? 'plate' : G) },
-        { shape: ellipse(0, -130, 33, 40), ...mat(T) },
-        ...(T === 'plate' ? [{ shape: ellipse(2, -136, 22, 24), ramp: STEEL, bias: 0.12 }] : []),
-        { shape: ellipse(0, -97, 26, 9), ramp: LEATHER, bias: -0.15 },
+        { shape: ellipse(-1, -86, 24, 9), ...mat(G === 'plate' ? 'plate' : G) },
+        { shape: ellipse(0, -114, 21, 24), ...mat(T) },
+        { shape: ellipse(0, -144, 34, 22), ...mat(T) },
+        ...(T === 'plate' ? [{ shape: ellipse(2, -142, 22, 16), ramp: STEEL, bias: 0.12 }] : []),
+        { shape: ellipse(0, -97, 22, 7), ramp: LEATHER, bias: -0.15 },
       ];
       if (T === 'mail') L.push({ shape: poly([[-13, -160], [13, -160], [17, -100], [-17, -100]]), ramp: RED });
       return {
         amb: 0.3, hurt: [6, -132, 13], box: [-38, -174, 38, -72], layers: L,
         detail: d => {
-          d.line(-26, -97, 26, -97, '#1a100a'); d.line(-2, -100, 4, -100, '#e0b858'); d.line(-2, -97, 4, -97, '#b88a34');
-          if (T === 'plate') { d.line(3, -166, 1, -104, '#eef2f4'); d.line(-6, -164, -6, -104, '#b88a34'); d.line(13, -162, 12, -104, '#b88a34'); [-148, -130, -114].forEach(y => d.line(-26, y, 26, y + 4, '#1c2024')); }
+          d.line(-22, -97, 22, -97, '#1a100a'); d.line(-2, -100, 4, -100, '#e0b858'); d.line(-2, -97, 4, -97, '#b88a34');
+          if (T === 'plate') { d.line(3, -166, 1, -104, '#eef2f4'); d.line(-6, -164, -6, -104, '#b88a34'); d.line(13, -162, 12, -104, '#b88a34'); [-150, -128].forEach(y => d.line(-24, y, 24, y + 4, '#1c2024')); }
           if (T === 'mail') { d.line(0, -152, 0, -108, '#e0b858'); d.line(-8, -136, 8, -136, '#e0b858'); }
-          d.line(-27, -84, 28, -84, '#0b0c0e');
+          d.line(-23, -86, 24, -86, '#0b0c0e');
         },
       };
     }
