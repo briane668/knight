@@ -317,7 +317,7 @@ class Combat {
     const wp = mods(p).weapon, L = bare(e.parts[g.part].name);
     if (choice === 'cut') {
       this.say(`你把${e.name}的${L}扯直，${wp.name}${wp.type === 'blunt' ? '狠狠砸了下去' : '沿著關節切了進去'}！`, 'good');
-      this.attack(p, e, 'attack', g.part, null, true, { sure: true, mult: 1.7 });
+      this.attack(p, e, 'attack', g.part, null, true, { sure: true, mult: 1.7, cut: true });
     } else if (choice === 'pommel') {
       this.say(`你拉近${e.name}，用${wp.name}的柄頭往牠頭上猛砸！`, 'good');
       this.attack(p, e, 'attack', 'head', null, true, { sure: true, stun: 100, wp: { name: '柄頭', weight: 1, base: 5, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
@@ -348,7 +348,7 @@ class Combat {
 
   // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
   attack(a, d, kind, partId, atk, aimed, opt = {}) {
-    this.fx(a, 'swing', { part: partId, power: kind === 'power' });
+    this.fx(a, 'swing', { part: partId, power: kind === 'power', cut: !!opt.cut });
     const ma = mods(a), wp = opt.wp || weaponFor(a, atk);
     const A = derive(a, wp), D = derive(d);
     const cost = attackCost(a, kind, atk);

@@ -267,6 +267,7 @@
     const p = combat.p, e = combat.e;
     addBlood();
     renderScene();
+    if (combat.grab) { hold = holdPose(combat.grab.part); applyHold(hold, 1); } else hold = null;
     $('pp').innerHTML = playerPlate(p);
     $('pe').innerHTML = enemyPlate(e, p);
     renderLog();
@@ -528,6 +529,82 @@
     if (who === 'p') { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
   }
 
+  // ---------- 擒拿：左手抓住怪物的肢體，右手的武器慢慢鋸下去 ----------
+
+  const SC = 0.74; // 騎士在場景裡的縮放（見 art.js 的 scene）
+  const sw = (b, id) => { const g = b && b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
+  // 算出抓住的姿勢：怪物被往前拖一點，騎士往前靠、左臂伸直扣住那條肢體
+  function holdPose(part) {
+    const kb = bodyOf('p'), mb = bodyOf('e'), L = sw(kb, 'armL');
+    if (!kb || !mb || !L) return null;
+    mb.setAttribute('transform', 'translate(40 4)'); // 怪物的座標是左右翻過來的：+x 往騎士那邊
+    const T = spot('e', part);
+    mb.removeAttribute('transform');
+    const sx = 262 + SC * L.px, sy = 300 + SC * L.py;
+    const a0 = Math.atan2(-130 - L.py, 44 - L.px), reach = Math.hypot(44 - L.px, -130 - L.py) * SC * 1.25;
+    const dx = clamp(T.x - sx - reach * 0.85, 0, 70); // 最多往前跨一小步，不會走進怪物身體裡
+    const a = Math.atan2(T.y - sy, T.x - (sx + dx));
+    // 手臂伸到肢體那裡要多長：手臂沿著指向拉長一點
+    const need = Math.hypot(T.x - (sx + dx), T.y - sy) / reach;
+    return { dx: dx / SC, arm: (a - a0) * 180 / Math.PI, lean: 8, pull: 40, stretch: clamp(need, 1, 1.6), a0 };
+  }
+  function applyHold(H, k) {
+    const kb = bodyOf('p'), mb = bodyOf('e');
+    if (!H || !kb || !mb) return;
+    const hipY = sw(kb, 'legR')?.py ?? -90, L = sw(kb, 'armL'), t = sw(kb, 'torso'), h = sw(kb, 'head');
+    kb.setAttribute('transform', `translate(${(H.dx * k).toFixed(1)} 0)`);
+    const lean = `rotate(${(H.lean * k).toFixed(2)} 0 ${hipY})`;
+    [t, h].forEach(p => p && p.sw.setAttribute('transform', lean));
+    if (L) {
+      // 抓人的那隻手畫到最前面，才看得到扣住的樣子
+      if (k > 0 && L.sw.parentNode.parentNode.lastElementChild !== L.sw.parentNode) L.sw.parentNode.parentNode.appendChild(L.sw.parentNode);
+      const st = 1 + (H.stretch - 1) * k, deg = H.a0 * 180 / Math.PI;
+      L.sw.setAttribute('transform', `${lean} rotate(${(H.arm * k).toFixed(2)} ${L.px} ${L.py}) translate(${L.px} ${L.py}) rotate(${deg.toFixed(2)}) scale(${st.toFixed(3)} 1) rotate(${(-deg).toFixed(2)}) translate(${-L.px} ${-L.py})`);
+    }
+    mb.setAttribute('transform', `translate(${(H.pull * k).toFixed(1)} ${(4 * k).toFixed(1)})`);
+  }
+  let hold = null;
+
+  // 鋸斷：右手的刃壓在被抓住的肢體上，來回拉三下，每一下都見血，最後斷開
+  async function grabCut(part, impact) {
+    const kb = bodyOf('p'), R = sw(kb, 'armR');
+    const H = hold || holdPose(part);
+    if (!kb || !R || !H) return impact();
+    applyHold(H, 1);
+    const tip = kb.querySelector('[data-part="armR"] .tip'), hilt = kb.querySelector('[data-part="armR"] .hilt');
+    const fx = $('fx'), T = spot('e', part);
+    const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM())); };
+    const lean = `rotate(${H.lean} 0 ${sw(kb, 'legR')?.py ?? -90})`;
+    const setR = a => R.sw.setAttribute('transform', `${lean} rotate(${a.toFixed(2)} ${R.px} ${R.py})`);
+    // 找出刃身中段剛好壓在肢體上的手臂角度
+    let best = { a: 0, d: 1e9 };
+    if (tip && hilt) for (let a = -80; a <= 120; a += 4) {
+      setR(a); const A = pt(tip), B = pt(hilt), M = { x: B.x + (A.x - B.x) * 0.55, y: B.y + (A.y - B.y) * 0.55 };
+      const d = Math.hypot(M.x - T.x, M.y - T.y); if (d < best.d) best = { a, d };
+    }
+    setR(0);
+    await tween(220, k => setR(best.a * easeOut(k)));
+    for (let i = 0; i < 3; i++) {
+      const G = sw(bodyOf('e'), part);
+      await tween(300, k => {
+        const s = Math.sin(k * Math.PI * 2);
+        setR(best.a + s * 9);
+        if (G) G.sw.setAttribute('transform', `rotate(${(Math.sin(k * 40) * 4 * (1 - k)).toFixed(2)} ${G.px} ${G.py})`); // 被鋸的肢體跟著抽搐
+        kb.setAttribute('transform', `translate(${(H.dx - s * 6).toFixed(1)} 0)`);
+      });
+      spray(spot('e', part), 1, 6 + i * 4, false, false);
+      addWound('e', part, spot('e', part), i === 2);
+    }
+    hold = null;
+    const res = impact() || {};
+    if (res.yank) res.yank();
+    if (res.after) res.after();
+    await wait(380);
+    const mb = bodyOf('e');
+    await tween(260, k => { applyHold(H, 1 - easeOut(k)); setR(best.a * (1 - easeOut(k))); });
+    if (mb) mb.removeAttribute('transform');
+  }
+
   let pending = [];
   async function playRound(evs) {
     pending = [];
@@ -545,7 +622,7 @@
       const crit = rest.some(x => x.who === def && x.crit);
       const grab = rest.find(x => x.kind === 'grab');
       const part = (hits.find(x => x.part) || ev).part || 'torso';
-      await swing(ev.who, ev.power, () => {
+      await (ev.cut ? (fn => grabCut(part, fn)) : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
         if (grab) setTimeout(() => popText(ev.who, '擒住！', '#e0b858', grab.part), 250);
@@ -574,8 +651,11 @@
           };
         } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); popText(def, '格擋', '#c9d4dc'); }
         else if (dodged) { popText(def, '閃避', '#b8d0e0'); react(def, 'torso', false, true); }
-      }, () => spot(def, part));
+      });
       await wait(120);
+      // 怪物這一擊被閃過、還被抓住：左手伸出去扣住那條肢體，停在這個姿勢等玩家選
+      const gr = rest.find(x => x.kind === 'grab');
+      if (gr) { hold = holdPose(gr.part); await tween(200, k => applyHold(hold, easeOut(k))); }
       await Promise.all(pending); pending = []; // 等慘叫抽搐演完，才換下一個出手
     }
   }
