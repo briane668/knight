@@ -535,7 +535,46 @@ const PIX = (() => {
     legR: (() => { const pts = [[8, -56], [18, -30], [14, -8]]; return { hurt: [16, -32, 7], box: [-6, -66, 40, 2], layers: [...limb(pts, 8, 6.5, GOB), { shape: poly([[4, -10], [26, -10], [32, 0], [2, 0]], [0, -0.4]), ramp: GOB, bias: -0.05 }] }; })(),
   };
 
-  const SPRITES = { ghoul: GHOUL, butcher: BUTCHER, orc: ORCS, goblin: GOBLIN };
+  // ---------- 殭屍 ----------
+  // 發青的死皮、破爛壽衣、露出的肋骨、雙手往前伸
+  const ZOM = ['#0a0c0e', '#151a1e', '#232b2e', '#34403f', '#485853', '#5f7168', '#7a8c80', '#9aab9c'];
+  const SHROUD = ['#0e0d0b', '#1e1c18', '#33302a', '#4a463c', '#615b4e', '#7a7262'];
+  const ZOMBIE = {
+    torso: {
+      hurt: [8, -136, 14], box: [-40, -192, 50, -74],
+      layers: [
+        { shape: ellipse(6, -170, 30, 15, 12), ramp: ZOM },                                       // 往前駝的肩
+        { shape: ellipse(4, -132, 22, 30, 10), ramp: ZOM, bias: -0.03 },
+        { shape: poly([[-20, -160], [-2, -164], [10, -150], [24, -152], [28, -118], [20, -84], [8, -94], [-2, -80], [-16, -92], [-24, -124]], [0, -0.2]), ramp: SHROUD, pattern: (i, j) => ((i * 2 + j) % 7 === 0 ? -1 : 0) },
+        { shape: poly([[10, -148], [26, -148], [26, -122], [12, -124]], [0.3, -0.1]), ramp: ZOM, bias: 0.05, line: false }, // 破洞露出的胸口
+      ],
+      detail: d => {
+        for (let k = 0; k < 3; k++) { d.line(12, -144 + k * 7, 24, -142 + k * 7, '#151a1e'); d.line(12, -142 + k * 7, 23, -140 + k * 7, '#c4b996'); } // 肋骨
+        d.line(-10, -112, -2, -100, '#4a0a07'); d.line(-8, -110, -4, -102, '#2a0604');
+        [[-14, -92], [-2, -82], [18, -86]].forEach(([x, y]) => d.line(x, y, x + 2, y + 8, '#1e1c18'));
+      },
+    },
+    head: {
+      hurt: [30, -190, 13, true], box: [2, -220, 62, -160],
+      layers: [
+        { shape: ellipse(30, -190, 20, 21, 20), ramp: ZOM },
+        { shape: poly([[30, -178], [52, -180], [54, -168], [34, -164]], [0.4, 0.1]), ramp: ZOM, bias: -0.06 },        // 垂下來的下巴
+        { shape: ellipse(20, -205, 11, 6, 20), ramp: ['#0a0908', '#16130f', '#221d17', '#2e271e'] },                // 稀疏的頭髮
+      ],
+      detail: d => {
+        for (let y = -196; y <= -188; y += 3) for (let x = 38; x <= 46; x += 3) if (Math.hypot(x - 42, y - 192) < 5) d.set(x, y, '#050404'); // 空的眼窩
+        d.set(30, -194, '#d8e0b0'); d.set(33, -194, '#0a0c0e');
+        d.line(34, -174, 52, -175, '#050404'); [37, 42, 47].forEach(x => d.force(x, -177, '#9c9178'));
+        d.line(18, -186, 22, -174, '#4a0a07'); d.set(46, -164, '#4a0a07'); d.set(46, -161, '#2a0604');
+      },
+    },
+    armR: (() => { const pts = [[28, -166], [60, -156], [92, -158]]; return { hurt: [60, -158, 9], box: boxOf(pts, 18), layers: [...limb(pts, 11, 9, ZOM), { shape: capsule(28, -166, 40, -162, 13, 12), ramp: SHROUD }], detail: claws(94, -158, [[10, -3], [11, 2], [9, 6]]) }; })(),
+    armL: (() => { const pts = [[-10, -172], [22, -170], [54, -172]]; return { hurt: [22, -170, 9], box: boxOf(pts, 18), layers: limb(pts, 10, 8.5, ZOM).map(l => ({ ...l, bias: -0.12 })), detail: claws(56, -172, [[9, -2], [10, 3], [8, 7]]) }; })(),
+    legL: (() => { const pts = [[-10, -84], [-18, -44], [-14, -10]]; return { hurt: [-16, -48, 10], box: [-44, -100, 8, 2], layers: [...limb(pts, 12, 10, SHROUD), { shape: capsule(-16, -32, -14, -10, 9, 9), ramp: ZOM }, { shape: poly([[-28, -12], [-4, -12], [0, 0], [-30, 0]], [0, -0.4]), ramp: ZOM, bias: -0.05 }] }; })(),
+    legR: (() => { const pts = [[14, -84], [26, -46], [20, -10]]; return { hurt: [24, -48, 10], box: [-6, -100, 52, 2], layers: [...limb(pts, 12, 10, SHROUD), { shape: capsule(25, -34, 20, -10, 9, 9), ramp: ZOM }, { shape: poly([[10, -12], [36, -12], [42, 0], [8, 0]], [0, -0.4]), ramp: ZOM, bias: -0.05 }] }; })(),
+  };
+
+  const SPRITES = { ghoul: GHOUL, butcher: BUTCHER, orc: ORCS, goblin: GOBLIN, zombie: ZOMBIE };
   const cache = {};
   function knightPart(eq, id, damaged = false) {
     const key = 'k' + id + [eq.head, eq.torso, eq.arms, eq.legs, eq.shield].join() + damaged;

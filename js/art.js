@@ -287,6 +287,21 @@ const ART = (() => {
         },
       };
     },
+    zombie: () => {
+      const P = id => ({ svg: PIX.part('zombie', id), px: d => PIX.part('zombie', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-12, -84], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-10, -172], droop: 60, lay: [-80, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [14, -84], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [22, -172], bite: [32, -196, 13], droop: 0, lay: [100, 40], ...P('head') },
+          armR: { pivot: [28, -166], droop: 70, lay: [100, 120], svg: PIX.part('zombie', 'armR') + marks(92, -158, 104, -158), px: d => PIX.part('zombie', 'armR', d) + marks(92, -158, 104, -158) },
+        },
+      };
+    },
     goblin: () => {
       const kn = `<g transform="translate(44 -90) rotate(60) scale(1.1)">${PIX.weapon('rondel')}${marks(0, 0, TIP.rondel[0], -TIP.rondel[1])}</g>`;
       const P = id => ({ svg: PIX.part('goblin', id), px: d => PIX.part('goblin', id, d) });
@@ -376,7 +391,7 @@ const ART = (() => {
   function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }) {
     const k = body(knightDef(eq), pStates, false, wounds.p);
     const m = body(MON[monsterId](), eStates, true, wounds.e);
-    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05 }[monsterId] || 1.0;
+    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0 }[monsterId] || 1.0;
     const fall = (d, dir) => d ? ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"` : '';
     return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
       <rect width="800" height="340" fill="url(#stones)"/>

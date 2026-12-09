@@ -147,6 +147,19 @@ const MONSTERS = {
       { name: '撕咬', part: 'head', w: 1, say: '{A}跳到你身上張嘴就咬', weapon: { name: '爛牙', weight: 0.2, base: 4, type: 'pierce', acc: -5, crit: 10, critPen: 0.5 } },
     ],
   },
+  zombie: {
+    name: '殭屍', level: '中', terror: 10,
+    desc: '從墓園裡爬出來的死人，皮膚發青發灰，壽衣爛成一條一條。牠走得很慢，但不會累、不會流血，也不知道痛。',
+    hint: '砍手砍腳只會讓牠爬得更慢。打爛牠的頭才會真的倒下。',
+    attrs: { str: 12, con: 13, agi: 4, skl: 6, wil: 14 },
+    armor: {}, hide: null, traits: { undead: true }, ai: 'feral',
+    parts: { armR: { name: '右手' }, armL: { name: '左手' }, head: { name: '腐爛的頭', hp: 0.45 } },
+    attacks: [
+      { name: '抓', part: 'armR', w: 3, say: '{A}伸直雙手往你的{L}抓過來', weapon: { name: '僵硬的手', weight: 1.0, base: 6, type: 'blunt', acc: 0, crit: 5, critPen: 0.5 } },
+      { name: '抓', part: 'armL', w: 2, say: '{A}的手指扣向你的{L}', weapon: { name: '僵硬的手', weight: 1.0, base: 6, type: 'blunt', acc: 0, crit: 5, critPen: 0.5 } },
+      { name: '啃咬', part: 'head', w: 1.5, say: '{A}張開黑色的嘴往你身上啃', hit: '{A}的牙齒啃進{D}的{L}', target: ['armR', 'armL', 'torso'], fx: { sanity: -5, why: '牠在嚼你的肉。' }, weapon: { name: '黑牙', weight: 0.3, base: 8, type: 'pierce', acc: -5, crit: 10, critPen: 0.75 } },
+    ],
+  },
   orc: {
     name: '獸人', level: '中', terror: 9,
     desc: '比你高一個頭，肩膀寬得像門板。灰綠色的皮膚上全是刀疤，下巴伸出兩根獠牙，手裡是一把缺口的戰斧。',
