@@ -104,7 +104,7 @@ const ART = (() => {
   // 16 世紀全身板甲：閉合式頭盔、層疊肩甲、蝕刻飾帶、腿裙甲、翼形膝甲
   // 像素版騎士（玩家）。墮落騎士（dark）仍用向量版
   function knightPx(eq, weaponKey) {
-    const w = `<g transform="translate(46 -128) rotate(62)">${PIX.weapon(weaponKey)}${TIP[weaponKey] ? marks(0, 0, TIP[weaponKey][0], -TIP[weaponKey][1]) : ''}</g>`;
+    const w = `<g transform="translate(46 -128) rotate(62) scale(1.3)">${PIX.weapon(weaponKey)}${TIP[weaponKey] ? marks(0, 0, TIP[weaponKey][0], -TIP[weaponKey][1]) : ''}</g>`;
     const P = (id, extra = '') => ({ svg: extra + PIX.knightPart(eq, id), px: d => extra + PIX.knightPart(eq, id, d) });
     return {
       pixel: true,
