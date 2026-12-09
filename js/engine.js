@@ -137,9 +137,6 @@ function mods(f) {
   return { tired, evaMult, evaFlat, acc, dmgMult, init, canBlock, weapon, grip, downed: !f.isPlayer && legs === 0, arms, legs };
 }
 
-// 測試用：true 時只要閃過怪物的攻擊就一定擒拿成功，正式版記得改回 false
-const GRAB_TEST = true;
-
 const KIND = {
   attack: { name: '攻擊', cost: 1,   acc: 0,   dmg: 1 },
   power:  { name: '重擊', cost: 1.8, acc: -10, dmg: 1.5 },
@@ -297,8 +294,19 @@ class Combat {
       if (this.over) break;
       if (f.stunned) { this.stunSkip(f); continue; }
       this.attack(f, target, act.type, act.part, act.atk, act.aimed ?? true);
+      if (!this.over && act.atk) this.tryGrab(f, target, act.atk);
     }
     if (!this.over) this.endRound();
+  }
+
+  // 擒拿：怪物出招之後（不管有沒有打中你），有機會抓住牠出招的那條肢體。機率看力量
+  grabChance(p) { return clamp(p.attrs.str * 1.2, 0, 30); }
+  tryGrab(a, d, atk) {
+    const limb = atk.part.find(id => ok(a, id));
+    if (!d.isPlayer || !limb || this.grab || d.parts.armL.state !== 'ok' || d.stunned || !roll(this.grabChance(d))) return;
+    this.grab = { part: limb };
+    this.say(`你趁牠出招的空檔，左手一把扣住了${nm(a)}的${bare(a.parts[limb].name)}！`, 'good');
+    this.fx(a, 'grab', { part: limb });
   }
 
   // 擒拿後的反擊：不算一回合，怪物被抓著，沒辦法還手
@@ -307,7 +315,7 @@ class Combat {
     const wp = mods(this.p).weapon, L = bare(this.e.parts[this.grab.part].name);
     const cut = wp.type === 'slash' ? `順勢割斷${L}` : wp.type === 'blunt' ? `砸碎${L}` : `刺穿${L}`;
     return [
-      { id: 'cut', label: cut, note: `必中・傷害 ×1.7，瞄準被抓住的${L}` },
+      { id: 'cut', label: cut, note: `必中・傷害 ×1.4，瞄準被抓住的${L}` },
       { id: 'pommel', label: '劍柄砸頭', note: '必中・鈍擊頭部，讓牠暈眩一回合' },
       { id: 'throw', label: '甩向牆壁', note: '必中・撞擊軀幹，牠的耐力大減' },
     ];
@@ -320,7 +328,7 @@ class Combat {
     const wp = mods(p).weapon, L = bare(e.parts[g.part].name);
     if (choice === 'cut') {
       this.say(`你把${e.name}的${L}扯直，${wp.name}${wp.type === 'blunt' ? '狠狠砸了下去' : '沿著關節切了進去'}！`, 'good');
-      this.attack(p, e, 'attack', g.part, null, true, { sure: true, mult: 1.7, cut: true });
+      this.attack(p, e, 'attack', g.part, null, true, { sure: true, mult: 1.4, cut: true });
     } else if (choice === 'pommel') {
       this.say(`你拉近${e.name}，用${wp.name}的柄頭往牠頭上猛砸！`, 'good');
       this.attack(p, e, 'attack', 'head', null, true, { sure: true, stun: 100, wp: { name: '柄頭', weight: 1, base: 5, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
@@ -376,13 +384,6 @@ class Combat {
     if (!opt.sure && !roll(hit)) {
       this.say(fill(pick(T.miss), a, d, partId, wp) + `（命中率 ${hit}%）`, 'dim');
       this.fx(d, 'dodge');
-      // 擒拿：主角閃過怪物的攻擊，有機會抓住出招的那條肢體
-      const limb = atk && atk.part.find(id => ok(a, id));
-      if (d.isPlayer && limb && !this.grab && d.parts.armL.state === 'ok' && roll(GRAB_TEST ? 100 : clamp(20 + d.attrs.agi * 1.5 + d.attrs.skl * 0.5, 0, 60))) {
-        this.grab = { part: limb };
-        this.say(`你側身讓過，左手一把扣住了${nm(a)}的${bare(a.parts[limb].name)}！`, 'good');
-        this.fx(a, 'grab', { part: limb });
-      }
       return;
     }
     if (wasHooked) this.say('你被鉤著，無處可躲。', 'bad');
