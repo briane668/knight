@@ -111,7 +111,7 @@ const ART = (() => {
     const P = (id, extra = '') => ({ svg: extra + PIX.knightPart(eq, id), px: d => extra + PIX.knightPart(eq, id, d) });
     return {
       pixel: true,
-      order: ['legL', 'legR', 'torso', 'head', 'armR', 'armL'],
+      order: ['legL', 'armR', 'legR', 'torso', 'head', 'armL'],
       parts: {
         legL: { pivot: [-13, -90], droop: 0, lay: [-46, 90], ...P('legL') },
         legR: { pivot: [10, -90], droop: 0, lay: [40, -90], ...P('legR') },
