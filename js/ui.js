@@ -438,11 +438,11 @@
     if (res.stuck && bodyOf(who) === b) {
       // 砍進肉裡：刃再往裡吃一點，卡住、使力，再猛地拔出來（像劈柴）
       const P3 = { ...P2, x: P2.x + 7, arm: P2.arm + (power ? 9 : 6), lean: P2.lean + 3, y: P2.y + 2 };
-      await tween(power ? 140 : 110, k => pose(mix(P2, P3, easeOut(k))));
-      await tween(power ? 380 : 280, k => pose({ ...P3, arm: P3.arm + Math.sin(k * 46) * 1.6 * (1 - k), lean: P3.lean + Math.sin(k * 31) * 0.8 }));
+      await tween(power ? 60 : 45, k => pose(mix(P2, P3, easeOut(k))));
+      await tween(power ? 140 : 100, k => pose({ ...P3, arm: P3.arm + Math.sin(k * 30) * 1.2 * (1 - k) }));
       const P4 = { ...P3, x: P3.x - 20, arm: P3.arm - 32, lean: P3.lean - 10, y: P3.y - 2 };
       if (res.yank) res.yank();
-      await tween(power ? 150 : 120, k => pose(mix(P3, P4, easeIn(k))));
+      await tween(power ? 80 : 65, k => pose(mix(P3, P4, easeOut(k))));
       end = P4;
     } else await wait(power ? 150 : 90); // 頓格
     if (res.after) res.after();
@@ -549,9 +549,9 @@
           // 卡住的時候，被砍的部位被刃拖著輕輕抖
           const g = bodyOf(def)?.querySelector(`[data-part="${part}"] > .sw`);
           return {
-            stuck: true,
+            stuck: ev.who === 'p', // 只有騎士的刀會卡進肉裡
             yank: () => { spray(spot(def, part), -dir, ev.power ? 22 : 14, ev.power, false); if (g) g.style.transform = ''; },
-            after: () => { react(def, part, ev.power, false, false); cracks(); },
+            after: () => { if (ev.who !== 'p') spray(spot(def, part), dir, ev.power ? 16 : 10, ev.power, false); react(def, part, ev.power, false, false); cracks(); },
           };
         } else if (blocked) { sparks(at, dir); react(def, 'armL', false, true); }
       }, () => spot(def, part));
