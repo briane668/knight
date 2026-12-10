@@ -442,6 +442,53 @@ const ART = (() => {
         },
       };
     },
+    ossuary: () => {
+      const sw = `<g transform="translate(62 -214) rotate(34) scale(1.1)">${PIX.weapon('bonesword')}${marks(0, 0, 0, -PIX.wtip('bonesword')[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('ossuary', id), px: d => extra + PIX.part('ossuary', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'legR', 'armL', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-12, -120], droop: 0, lay: [-60, 90], ...P('legL') },
+          legR: { pivot: [12, -120], droop: 0, lay: [60, -90], ...P('legR') },
+          armL: { pivot: [-24, -206], droop: 25, lay: [-90, 70], ...P('armL') },
+          torso: P('torso'),
+          head: { pivot: [4, -226], bite: [14, -228, 12], droop: 0, lay: [110, 30], ...P('head') },
+          armR: { pivot: [24, -208], droop: 120, lay: [90, 160], ...P('armR', sw) },
+        },
+      };
+    },
+    stitched: () => {
+      const P = (id, extra = '') => ({ svg: PIX.part('stitched', id) + extra, px: d => PIX.part('stitched', id, d) + extra });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-30, -92], droop: 0, lay: [-70, 90], ...P('legL') },
+          armL: { pivot: [-48, -196], droop: 20, lay: [-110, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [24, -92], droop: 0, lay: [80, -90], ...P('legR') },
+          head: { pivot: [30, -210], bite: [44, -216, 12], droop: 0, lay: [130, 40], ...P('head') },
+          armR: { pivot: [44, -196], droop: 100, lay: [120, 140], ...P('armR', marks(100, -150, 140, -120)) },
+        },
+      };
+    },
+    abbess: () => {
+      const cr = `<g transform="translate(68 -196) rotate(4) scale(1.05)">${PIX.weapon('ironcross')}${marks(0, 0, 0, -PIX.wtip('ironcross')[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('abbess', id), px: d => extra + PIX.part('abbess', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-14, -72], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-24, -204], droop: 20, lay: [-90, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [12, -72], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [8, -214], bite: [18, -232, 10], droop: 0, lay: [110, 40], ...P('head') },
+          armR: { pivot: [22, -204], droop: 110, lay: [110, 150], ...P('armR', cr) },
+        },
+      };
+    },
     // 像素版屠宰者
     butcher: () => {
       const cl = `<g transform="translate(104 -254) rotate(-12)">${PIX.weapon('cleaver')}${marks(0, 0, TIP.cleaver[0], -TIP.cleaver[1])}</g>`;
@@ -637,7 +684,7 @@ const ART = (() => {
     const bg = (BG[region] || BG.dungeon)();
     const k = body(knightDef(eq), pStates, false, wounds.p);
     const md = MON[monsterId](), m = body(md, eStates, true, wounds.e);
-    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92, rat: 1.4, hound: 1.05, doctor: 1.0, ringer: 0.9, gargoyle: 1.0, skeleton: 1.15 }[monsterId] || 1.0;
+    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92, rat: 1.4, hound: 1.05, doctor: 1.0, ringer: 0.9, gargoyle: 1.0, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9 }[monsterId] || 1.0;
     // 四腳動物（def.flip = 身高）：翻肚倒地；其他：往後倒
     const fall = (d, dir, def) => !d ? '' : def && def.flip ? ` transform="translate(0 ${-def.flip}) scale(1 -1)"` : ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"`;
     return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}

@@ -65,7 +65,7 @@ function genMap() {
 // opt.up：區域額外加的強度；opt.force：指定詞綴；opt.name：首領的名字
 function makeMonster(id, row, nAffix, opt = {}) {
   const m = JSON.parse(JSON.stringify(MONSTERS[id]));
-  const up = (['butcher', 'bishop'].includes(id) ? 0 : row < 2 ? -1 : Math.floor(row / 3)) + (opt.up || 0);
+  const up = (m.boss ? 0 : row < 2 ? -1 : Math.floor(row / 3)) + (opt.up || 0);
   for (const k in m.attrs) m.attrs[k] += up;
   const keys = opt.force || shuffle(Object.keys(AFFIXES)).slice(0, nAffix);
   const names = [];
@@ -80,6 +80,7 @@ function makeMonster(id, row, nAffix, opt = {}) {
   m.name = opt.name || names.join('') + m.name;
   m.affixes = keys.map(k => AFFIXES[k]);
   m.id = id;
+  if (opt.intro) m.intro = opt.intro;
   return m;
 }
 
@@ -101,33 +102,48 @@ const REGIONS = {
     name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢，死人從墳裡爬了出來，哥布林跟著來撿剩的。老鼠吃死人吃到跟狗一樣大，最深的墓室裡還有骷髏守著門。', up: 0, extra: 0,
     foes: [['ghoul', 32], ['zombie', 22], ['goblin', 18], ['rat', 20], ['skeleton', 8]],
     boss: { id: 'ghoul', name: '食屍鬼之母', force: ['huge', 'rotten', 'frenzied'], up: 1, say: '巢穴最深處，一個腫脹的身影從骨堆裡站了起來。' },
+    // 第一次一定是 boss；打倒之後，再來會從 bosses 裡隨機挑一個
+    alts: [
+      { id: 'ossuary', name: '納骨堂之王', say: '納骨堂的門自己開了。骨堆動了起來，一塊一塊拼成一個比門還高的東西，頭上的金冠在火光裡閃了一下。' },
+      { id: 'zombie', name: '腐王', force: ['huge', 'rotten'], up: 3, say: '最大的那座墳整個裂開。爬出來的東西胖得像頭牛，壽衣上還掛著主教的十字架。' },
+    ],
   },
   abattoir: {
     name: '廢棄屠宰場', note: '鎮上的舊屠宰場，十年前就關了。最近夜裡又傳出剁肉的聲音，還有獸人在門口站崗。被剝了皮的狗在院子裡遊蕩，一個戴鳥嘴面具的醫生在裡面「看診」。', up: 1, extra: 1, needs: 'crypt',
     foes: [['orc', 34], ['hound', 20], ['doctor', 16], ['ghoul', 12], ['zombie', 8], ['goblin', 10]],
     boss: { id: 'butcher', name: '屠宰者', force: [], up: 0, say: '鐵鉤上掛滿了東西。最大的那個轉過身來。' },
+    alts: [
+      { id: 'stitched', name: '縫合巨人', say: '冷藏室的門被從裡面撞開。走出來的東西身上有好幾種顏色的皮，每一塊都用粗麻線縫在一起。' },
+      { id: 'orc', name: '獸人督軍', force: ['huge', 'frenzied', 'hide'], up: 2, say: '屠宰場的院子裡插滿了長矛，每根上面都有一顆頭。一個比其他獸人都高的身影從後面走了出來。' },
+    ],
   },
   abbey: {
     name: '無聲修道院', note: '山上的修道院。主教上個月帶著修士們走進去之後，鐘聲就停了。最近又開始響，但沒有人在敲——至少不是活人在敲。屋簷上的石像鬼也不在原來的位置了。', up: 2, extra: 1, needs: 'abattoir', final: true,
     foes: [['cultist', 42], ['gargoyle', 12], ['ringer', 8], ['zombie', 12], ['ghoul', 10], ['orc', 8], ['doctor', 8]],
     boss: { id: 'bishop', name: '主教', force: [], up: 0, say: '祭壇前跪著一個穿白袍的人。他站起來轉過身，金冠底下那張臉，從中間慢慢裂開了。' },
+    alts: [
+      { id: 'abbess', name: '修道院長', say: '唱詩班的位置上只坐著一個人。她蒙著黑紗，一直在唱，聲音從四面八方的牆裡傳出來。' },
+      { id: 'gargoyle', name: '鐘樓的守望者', force: ['huge', 'frenzied'], up: 2, say: '鐘樓頂上傳來石頭摩擦的聲音。屋簷上最大的那一隻石像鬼，慢慢轉過頭來看你。' },
+    ],
   },
 };
 const REGION_ORDER = ['crypt', 'abattoir', 'abbey'];
 const regionOpen = (town, id) => !REGIONS[id].needs || town.cleared[REGIONS[id].needs];
 
 // 一趟出征：從騎士身上複製一份，地牢裡的變化都記在這份上，回城再寫回去
-function newRun(hero, region = 'crypt') {
-  const h = clone(hero);
+function newRun(hero, region = 'crypt', cleared = false) {
+  const h = clone(hero), alts = REGIONS[region].alts || [];
   return {
-    ...h, v: 2, region, row: -1, map: genMap(), hp: null, relics: [], kills: 0, over: null,
+    ...h, v: 2, region, bossIx: cleared ? Math.floor(Math.random() * (alts.length + 1)) : 0, row: -1, map: genMap(), hp: null, relics: [], kills: 0, over: null,
     tally: { kills: 0, elites: 0, arms: 0, legs: 0, boss: false },
     snap: clone({ gold: h.gold, bag: h.bag, eq: h.eq, bandages: h.bandages, potions: h.potions }),
   };
 }
+// 這一趟的首領：0 是主線首領，1 以後是 alts
+const runBoss = run => { const R = REGIONS[run.region || 'crypt']; return (run.bossIx && R.alts && R.alts[run.bossIx - 1]) || R.boss; };
 function runMonster(run, node) {
   const R = REGIONS[run.region || 'crypt'];
-  if (node.type === 'boss') return makeMonster(R.boss.id, run.row, 0, { force: R.boss.force, up: R.boss.up, name: R.boss.name });
+  if (node.type === 'boss') { const B = runBoss(run); return makeMonster(B.id, run.row, 0, { force: B.force || [], up: B.up || 0, name: B.name, intro: B.say }); }
   const n = node.type === 'elite' ? 2 : (Math.random() < 0.6 ? 1 : 0) + (R.extra && Math.random() < 0.5 ? 1 : 0);
   return makeMonster(wpick(R.foes), run.row, Math.min(3, n), { up: R.up });
 }

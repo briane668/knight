@@ -55,7 +55,7 @@ const hasEra = (f, id) => !!(f.isPlayer && f.eras && f.eras.has(id));
 function makeFighter(src, isPlayer, carry = null) {
   const f = {
     name: isPlayer ? '你' : src.name, isPlayer, attrs: { ...src.attrs }, ...resolveGear(src),
-    hide: src.hide || null, resist: src.resist || null, traits: src.traits || {},
+    hide: src.hide ? { ...src.hide } : null, resist: src.resist || null, traits: src.traits || {}, rage: src.rage || null, intro: src.intro || null,
     ai: src.ai || 'steady', armed: isPlayer || !!src.armed,
     attacks: isPlayer ? null : src.attacks.map(a => ({ ...a, weapon: resolveWeapon(a.weapon), part: asList(a.part) })),
     bleed: 0, stunned: false, stance: null, hooked: false, bandages: isPlayer ? 3 : 0,
@@ -249,7 +249,7 @@ class Combat {
     this.e = makeFighter(src, false);
     this.monsterId = monsterId;
     this.round = 0; this.log = []; this.over = null; this.events = [];
-    this.say(`火把的光在潮濕的石壁上搖晃。${this.e.name}從黑暗中爬了出來。`, 'intro');
+    this.say(this.e.intro || `火把的光在潮濕的石壁上搖晃。${this.e.name}從黑暗中爬了出來。`, 'intro');
     this.sanity(this.p, -src.terror, '你的胃一陣翻攪。');
     if (this.p.relics.has('beads')) this.sanity(this.p, 8, '你撥動念珠，低聲禱告。');
     const coat = this.p.armor.coat;
@@ -582,6 +582,7 @@ class Combat {
     if (P.max && P.hp <= 0 && P.state !== 'severed') this.cripple(a, d, partId, type, wp);
     if (this.over) return;
     if (d.hp <= 0) return this.finish(d);
+    this.enrage(d);
 
     if (!d.traits.undead) {
       if ((type === 'slash' && dmg >= 4 && roll(60)) || (type === 'pierce' && dmg >= 5 && roll(50))) {
@@ -601,6 +602,19 @@ class Combat {
       if (atk.fx.sanity) this.sanity(d, atk.fx.sanity, atk.fx.why || '');
       if (atk.fx.sta && !d.traits.undead) { d.sta = Math.max(0, d.sta + atk.fx.sta); this.say(`${atk.fx.sanity || !atk.fx.why ? nm(d) + '喘不過氣。' : atk.fx.why}（耐力 ${atk.fx.sta}）`, d.isPlayer ? 'bad' : 'good'); }
     }
+  }
+
+  // 首領的第二階段：血量掉到一定比例時變強（只觸發一次）
+  enrage(f) {
+    const R = f.rage;
+    if (!R || f.raged || f.hp <= 0 || f.hp > derive(f).maxHP * R.at) return;
+    f.raged = true;
+    for (const k in R.attrs || {}) f.attrs[k] += R.attrs[k];
+    if (R.hide && f.hide) for (const k in R.hide) f.hide[k] = Math.max(0, f.hide[k] + R.hide[k]);
+    f.stunned = false;
+    this.say(R.say, 'bad');
+    if (R.san) this.sanity(this.p, R.san, R.why || '');
+    this.fx(f, 'rage');
   }
 
   // 部位血量歸零：斬擊斬斷，其他打碎。打碎的部位再被斬到 0 也會斷。

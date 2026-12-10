@@ -717,8 +717,8 @@
     if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(46 0)'); mb.setAttribute('transform', 'translate(40 0)'); }
     else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
   }
-  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'] };
-  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff' };
+  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'] };
+  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud' };
   const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => { SFX[CUES[x.kind]](); popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true); }, 200 + i * 250));
   async function playRound(evs) {
     pending = [];
@@ -923,7 +923,7 @@
     if (run.over) {
       const win = run.over === 'win';
       return `<h3>${win ? '你走出了地牢' : '你倒在了黑暗裡'}</h3>
-        <p>${win ? `${esc(REGIONS[run.region].boss.name)}倒下了。你拖著一身的傷走上石階，外面在下雨。` : `你倒在第 ${run.row + 1} 間房間。黑暗裡有腳步聲靠近，有人抓住了你的腳踝……`}</p>
+        <p>${win ? `${esc(runBoss(run).name)}倒下了。你拖著一身的傷走上石階，外面在下雨。` : `你倒在第 ${run.row + 1} 間房間。黑暗裡有腳步聲靠近，有人抓住了你的腳踝……`}</p>
         <p>擊殺 ${run.kills} 隻怪物${win ? `・帶回 ${run.gold} 枚錢幣` : '・這趟撿到的東西和錢都會留在這裡'}</p>
         <button class="go" id="home">${win ? '回到鎮上' : '被拖回鎮上'}</button>`;
     }
@@ -1065,7 +1065,7 @@
     if (tab === 'go') return `<h3>出征</h3><p>出發時生命是滿的；理智和骨折會帶著走。</p>${REGION_ORDER.map(id => {
       const R = REGIONS[id], open = regionOpen(town, id), qs = town.quests.filter(q => q.region === id);
       return `<div class="region"><h3>${R.name}${town.cleared[id] ? '　<small style="color:#8fc28a">已討伐</small>' : ''}</h3><p>${R.note}</p>
-        <p>首領：${R.boss.name}${R.up ? '・怪物更強' : ''}</p>${qs.length ? `<p style="color:var(--bone)">委託：${qs.map(q => esc(questGoal(q))).join('、')}</p>` : ''}
+        <p>首領：${town.cleared[id] && R.alts ? [R.boss, ...R.alts].map(b => b.name).join('、') + '（隨機）' : R.boss.name}${R.up ? '・怪物更強' : ''}</p>${qs.length ? `<p style="color:var(--bone)">委託：${qs.map(q => esc(questGoal(q))).join('、')}</p>` : ''}
         ${open ? `<button class="go" data-go="${id}">出征${R.name}</button>` : `<p>要先討伐${REGIONS[R.needs].name}的${REGIONS[R.needs].boss.name}。</p>`}</div>`;
     }).join('')}`;
     if (tab === 'smith') {
@@ -1122,7 +1122,7 @@
     else if (d.stab) smithTab = d.stab;
     else if (d.take) { if (town.quests.length < QUEST_MAX) { const q = town.board.splice(+d.take, 1)[0]; q.prog = 0; town.quests.push(q); town.result = `你接下了委託：${questGoal(q)}。`; } }
     else if (d.dropQ) { town.quests.splice(+d.dropQ, 1); }
-    else if (d.go) { run = newRun(h, d.go); room = null; saveRun(); saveTown(); return showRun(); }
+    else if (d.go) { run = newRun(h, d.go, !!town.cleared[d.go]); room = null; saveRun(); saveTown(); return showRun(); }
     else if (d.o) {
       const o = [...SUPPLIES, ...smithStock()][+d.o];
       if (h.gold < o.price) return;

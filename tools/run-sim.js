@@ -53,6 +53,21 @@ if (process.argv[3] === 'swords') {
   builds = {};
   for (const k in WEAPONS) if (WEAPONS[k].blade) builds[WEAPONS[k].name + '（' + WEAPONS[k].blade + WEAPONS[k].grade + '）'] = { attrs: AT[WEAPONS[k].blade], eq: { weapon: k } };
 }
+// node tools/run-sim.js crypt bosses：只打首領，比較同一區每隻首領的難度（滿血、加了 6 點屬性的預設騎士）
+if (process.argv[3] === 'bosses') {
+  const R = REGIONS[REGION], list = [R.boss, ...(R.alts || [])];
+  list.forEach((B, ix) => {
+    let w = 0, hp = 0;
+    for (let i = 0; i < 1000; i++) {
+      const run = newRun(newHero(DEFAULT_BUILD), REGION); run.bossIx = ix; run.points = 6; tidy(run); run.row = RUN_ROWS - 1;
+      const mon = runMonster(run, { type: 'boss' }), c = new Combat({ attrs: run.attrs, eq: run.eq }, mon.id, mon, run); let g = 0;
+      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : 'finish') : c.doRound(skilled(c));
+      if (c.over === 'win') { w++; hp += c.p.hp / derive(c.p).maxHP; }
+    }
+    console.log(B.name.padEnd(8), '勝率', (w / 10).toFixed(0) + '%', ' 贏時剩血', (w ? hp / w * 100 : 0).toFixed(0) + '%');
+  });
+  builds = {};
+}
 for (const [n, b] of Object.entries(builds)) {
   let w = 0; const dead = Array(RUN_ROWS).fill(0);
   for (let i = 0; i < N; i++) { const r = playRun(b); if (r.win) w++; else dead[r.dead]++; }
