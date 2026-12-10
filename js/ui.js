@@ -885,8 +885,9 @@
       <div class="tals">${owned || '<span class="it">還沒有天賦</span>'}</div>
       <p class="it">${ATTRS.map(a => `${a.name} <b>${run.attrs[a.id]}</b>`).join('　')}　｜　命中 <b>${Math.round(d.acc)}</b>　閃避 <b>${Math.round(d.eva)}</b>　負重 <b>${d.tier.name}</b></p>
       <div class="eqgrid">${slots}</div>
+      ${armorSet(f) ? `<p class="setbonus">成套：<b>${ARMOR_SETS[armorSet(f)].name}</b>　${ARMOR_SETS[armorSet(f)].bonus}</p>` : ''}
       <h3 style="margin:14px 0 0">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
-      <div class="bag">${bag || '<p class="it">空的。撿到或買到的裝備會放在這裡。</p>'}</div>`;
+      <div class="bag">${bag || '<p class="it">空的。在鐵匠買的裝備會放在這裡。</p>'}</div>`;
   }
 
   const offerBtn = (o, i, extra = '', dis = false) => { const t = o.kind === 'setbone' ? { title: '接骨', sub: '服務', note: '治好所有骨折' } : describe(o); return `<button class="offer" data-o="${i}" ${dis ? 'disabled' : ''}>${extra}<b>${esc(t.title)}</b><small>${esc(t.sub)}</small><span>${esc(t.note)}</span></button>`; };
@@ -1013,6 +1014,7 @@
     renderTown();
     window.scrollTo({ top: 0 });
   }
+  let smithTab = 'armor';
   const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
   function renderTown() {
     const h = town.hero, { f, d } = runStats(h);
@@ -1043,8 +1045,24 @@
         <p>首領：${R.boss.name}${R.up ? '・怪物更強' : ''}</p>${qs.length ? `<p style="color:var(--bone)">委託：${qs.map(q => esc(questGoal(q))).join('、')}</p>` : ''}
         ${open ? `<button class="go" data-go="${id}">出征${R.name}</button>` : `<p>要先討伐${REGIONS[R.needs].name}的${REGIONS[R.needs].boss.name}。</p>`}</div>`;
     }).join('')}`;
-    if (tab === 'smith') return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「要買就買，要賣就把東西放桌上。」（買的東西放進背包；右邊背包可以賣）</p>
-      <div class="offers">${[...SUPPLIES, ...smithStock(h)].map((o, i) => offerBtn(o, i, `<i class="pr">${o.price} 幣</i>`, h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX))).join('')}</div>${res}`;
+    if (tab === 'smith') {
+      const all = [...SUPPLIES, ...smithStock()];
+      const owned = o => o.kind !== 'supply' && (h.eq[o.slot] === o.id || h.bag.some(b => b.slot === o.slot && b.id === o.id));
+      const btn = o => { const i = all.indexOf(o), own = owned(o); return offerBtn(o, i, `<i class="pr">${own ? '已有' : o.price + ' 幣'}</i>`, own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX)); };
+      const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
+      const STABS = [['armor', '護甲'], ['shield', '盾牌'], ['weapon', '武器'], ['supply', '補給']];
+      let body = '';
+      if (smithTab === 'armor') body = ['basic', ...Object.keys(ARMOR_SETS)].map(g => {
+        const S = ARMOR_SETS[g], items = all.filter(o => o.group === g);
+        const worn = S ? ['head', 'torso', 'arms', 'legs'].filter(k => ARMOR[k][h.eq[k]] && ARMOR[k][h.eq[k]].set === g).length : 0;
+        return `<div class="setgroup"><h4>${S ? S.name : '一般護甲'}${S ? `<small>穿著 ${worn}/4</small>` : ''}</h4>${S ? `<p>${S.note}<br><b class="${worn === 4 ? 'on' : ''}">${S.bonus}</b></p>` : '<p>不成套，沒有額外效果。</p>'}</div>${grid(items)}`;
+      }).join('');
+      if (smithTab === 'shield') body = grid(all.filter(o => o.group === 'shield'));
+      if (smithTab === 'weapon') body = `<h4 class="sub">常見武器</h4>${grid(all.filter(o => o.group === 'weapon' && !WEAPONS[o.id].rare))}<h4 class="sub">特殊武器</h4>${grid(all.filter(o => o.group === 'weapon' && WEAPONS[o.id].rare))}`;
+      if (smithTab === 'supply') body = grid(all.filter(o => o.kind === 'supply'));
+      return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」（買的東西放進背包，再從右邊背包裝備；背包裡的東西可以賣）</p>
+        <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}${body}`;
+    }
     if (tab === 'doctor') { const fr = fractures(h); return `<h3>醫師</h3><p>「躺好。會痛，但比長歪了好。」每根骨頭 ${BONE_PRICE} 幣。</p>
       <div class="offers"><button class="offer" data-bone ${fr.length && h.gold >= BONE_PRICE * fr.length ? '' : 'disabled'}><b>接骨</b><span>${fr.length ? `${fr.map(id => PNAME[id]).join('、')}・共 ${BONE_PRICE * fr.length} 幣` : '你沒有骨折'}</span></button></div>${res}`; }
     if (tab === 'church') { const { f } = runStats(h), san = h.san ?? f.maxSan; return `<h3>教堂</h3><p>燭光，焚香，神父低聲念著你聽不懂的經文。</p>
@@ -1057,11 +1075,12 @@
     const d = b.dataset, h = town.hero;
     town.result = '';
     if (d.tab) { tab = d.tab; town.log = []; }
+    else if (d.stab) smithTab = d.stab;
     else if (d.take) { if (town.quests.length < QUEST_MAX) { const q = town.board.splice(+d.take, 1)[0]; q.prog = 0; town.quests.push(q); town.result = `你接下了委託：${questGoal(q)}。`; } }
     else if (d.dropQ) { town.quests.splice(+d.dropQ, 1); }
     else if (d.go) { run = newRun(h, d.go); room = null; saveRun(); saveTown(); return showRun(); }
     else if (d.o) {
-      const o = [...SUPPLIES, ...smithStock(h)][+d.o];
+      const o = [...SUPPLIES, ...smithStock()][+d.o];
       if (h.gold < o.price) return;
       if (!take(h, o)) { town.result = '背包滿了，先賣掉一些東西。'; }
       else { h.gold -= o.price; town.result = `你買下了${describe(o).title}。`; }

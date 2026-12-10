@@ -56,6 +56,10 @@ const WEAPONS = {
   flail:      { name: '連枷',     weight: 2.3, base: 9, type: 'blunt',  hands: 1, req: 11, acc: -3,  crit: 5,  critPen: 0.5, rare: true, sp: { stun: 20, unblock: true }, note: '鏈球會繞過盾牌（格擋減半），暈眩機率 +20%' },
   halberd:    { name: '斧槍',     weight: 3.4, base: 8, type: 'slash', hands: 2, req: 13, acc: -5,  crit: 8,  critPen: 0.5, rare: true, sp: { reach: 3, limb: 1.1 }, note: '斧刃加槍尖：閃避 +3，攻擊四肢傷害 +10%' },
   blessed:    { name: '聖別長劍', weight: 1.5, base: 8, type: 'slash',  hands: 1, req: 9,  acc: 5,   crit: 5,  critPen: 0.5, rare: true, sp: { holy: 1.4 }, note: '在灰燼鎮的教堂祝聖過：對不死者與邪教徒傷害 +40%' },
+  morningstar:{ name: '晨星錘',   weight: 2.0, base: 9, type: 'blunt',  hands: 1, req: 10, acc: -3,  crit: 5,  critPen: 0.5, rare: true, sp: { stun: 10 }, note: '鐵球上一圈尖刺：暈眩機率 +10%' },
+  warpick:    { name: '戰鎬',     weight: 1.8, base: 8, type: 'pierce', hands: 1, req: 10, acc: 0,   crit: 8,  critPen: 1.0, rare: true, note: '尖嘴能鑿穿板甲：暴擊時完全無視護甲' },
+  sabre:      { name: '騎兵軍刀', weight: 1.2, base: 7, type: 'slash',  hands: 1, req: 7,  acc: 10,  crit: 12, critPen: 0.5, rare: true, sp: { limb: 1.1 }, note: '又輕又快：命中高、暴擊高，砍手腳傷害 +10%' },
+  bardiche:   { name: '長柄大刀', weight: 3.2, base: 9, type: 'slash',  hands: 2, req: 12, acc: -5,  crit: 8,  critPen: 0.5, rare: true, sp: { bleed: 35 }, note: '月牙形的大刀片：砍中時額外造成出血的機率 +35%' },
   headsman:   { name: '斬首劍',   weight: 3.6, base: 10, type: 'slash', hands: 2, req: 14, acc: -5,  crit: 10, critPen: 0.5, rare: true, sp: { head: 1.35 }, note: '劍尖是平的，只為了砍頭：攻擊頭部傷害 +35%' },
 };
 
@@ -63,9 +67,9 @@ const WEAPONS = {
 const SHIELDS = {
   none:  { name: '無盾',   weight: 0,   block: 0 },
   round: { name: '圓木盾', weight: 3.0, block: 15 },
-  buckler: { name: '小圓盾', weight: 1.2, block: 10 },
+  buckler: { name: '小圓盾', weight: 1.2, block: 10, look: 'round' },
   kite:  { name: '鳶形盾', weight: 5.5, block: 25 },
-  tower: { name: '塔盾',   weight: 9.0, block: 34 },
+  tower: { name: '塔盾',   weight: 9.0, block: 34, look: 'kite' },
 };
 
 // 護甲：prot = 對 斬/刺/鈍 的減傷；acc = 命中修正（視野受限）
@@ -74,12 +78,22 @@ const ARMOR = {
     none:   { name: '無',       weight: 0,   prot: { slash: 0, pierce: 0, blunt: 0 } },
     cap:    { name: '皮帽',     weight: 0.8, prot: { slash: 2, pierce: 1, blunt: 2 } },
     coif:   { name: '鎖子頭巾', weight: 2.5, prot: { slash: 6, pierce: 3, blunt: 2 } },
-    sallet: { name: '輕盔',     weight: 3.0, prot: { slash: 7, pierce: 5, blunt: 3 }, acc: -2 },
+    sallet: { name: '輕盔',     weight: 3.0, prot: { slash: 7, pierce: 5, blunt: 3 }, acc: -2, look: 'helm' },
+    hood:      { name: '獵人兜帽',   weight: 1.0, prot: { slash: 3, pierce: 2, blunt: 2 }, set: 'hunter', look: 'coif', tint: 'HUNT' },
+    scalecoif: { name: '鱗片頭巾',   weight: 3.0, prot: { slash: 6, pierce: 4, blunt: 3 }, set: 'scale', look: 'coif', tint: 'BRONZE' },
+    greathelm: { name: '聖殿大盔',   weight: 4.2, prot: { slash: 9, pierce: 7, blunt: 4 }, acc: -6, set: 'templar', look: 'helm', tint: 'BRIGHT' },
+    blackhelm: { name: '黑鐵面盔',   weight: 4.8, prot: { slash: 10, pierce: 8, blunt: 5 }, acc: -7, set: 'blackiron', look: 'helm', tint: 'BLACK' },
+    gothhelm:  { name: '哥德式頭盔', weight: 4.0, prot: { slash: 11, pierce: 9, blunt: 5 }, acc: -4, set: 'gothic', look: 'helm', tint: 'GOTH' },
     helm:   { name: '桶盔',     weight: 4.0, prot: { slash: 9, pierce: 7, blunt: 4 }, acc: -6 },
   },
   torso: {
     gambeson: { name: '棉甲',         weight: 3.0,  prot: { slash: 3,  pierce: 2, blunt: 3 } },
-    brig:     { name: '鑲釘皮甲',     weight: 6.5,  prot: { slash: 5,  pierce: 4, blunt: 4 } },
+    brig:     { name: '鑲釘皮甲',     weight: 6.5,  prot: { slash: 5,  pierce: 4, blunt: 4 }, look: 'gambeson', tint: 'LEATHER' },
+    huntjack:   { name: '硬皮甲',     weight: 4.5,  prot: { slash: 5,  pierce: 3, blunt: 3 }, set: 'hunter', look: 'gambeson', tint: 'HUNT' },
+    scale:      { name: '鱗甲',       weight: 12.0, prot: { slash: 8,  pierce: 5, blunt: 5 }, set: 'scale', look: 'mail', tint: 'BRONZE', tab: 'BRONZE' },
+    templar:    { name: '聖殿罩袍',   weight: 11.0, prot: { slash: 7,  pierce: 5, blunt: 4 }, set: 'templar', look: 'mail', tab: 'WHITE' },
+    blackplate: { name: '黑鐵胸甲',   weight: 16.0, prot: { slash: 11, pierce: 9, blunt: 6 }, set: 'blackiron', look: 'plate', tint: 'BLACK' },
+    gothplate:  { name: '哥德式胸甲', weight: 13.0, prot: { slash: 12, pierce: 10, blunt: 6 }, set: 'gothic', look: 'plate', tint: 'GOTH' },
     mail:     { name: '鎖子甲＋棉甲', weight: 11.0, prot: { slash: 7,  pierce: 4, blunt: 4 } },
     plate:    { name: '板甲胸甲',     weight: 14.0, prot: { slash: 10, pierce: 8, blunt: 5 } },
   },
@@ -88,12 +102,22 @@ const ARMOR = {
     leath: { name: '皮護臂',   weight: 1.0, prot: { slash: 2, pierce: 1, blunt: 1 } },
     mail:  { name: '鎖甲袖',   weight: 3.0, prot: { slash: 6, pierce: 3, blunt: 2 } },
     plate: { name: '板甲臂鎧', weight: 4.5, prot: { slash: 9, pierce: 7, blunt: 4 } },
+    huntarm:    { name: '硬皮護臂',   weight: 1.2, prot: { slash: 3, pierce: 2, blunt: 2 }, set: 'hunter', look: 'leath', tint: 'HUNT' },
+    scalearm:   { name: '鱗甲袖',     weight: 3.4, prot: { slash: 7, pierce: 4, blunt: 3 }, set: 'scale', look: 'mail', tint: 'BRONZE' },
+    templararm: { name: '聖殿鎖甲袖', weight: 3.0, prot: { slash: 6, pierce: 4, blunt: 2 }, set: 'templar', look: 'mail' },
+    blackarm:   { name: '黑鐵臂鎧',   weight: 5.2, prot: { slash: 10, pierce: 8, blunt: 5 }, set: 'blackiron', look: 'plate', tint: 'BLACK' },
+    gotharm:    { name: '哥德式臂鎧', weight: 4.2, prot: { slash: 11, pierce: 9, blunt: 5 }, set: 'gothic', look: 'plate', tint: 'GOTH' },
   },
   legs: {
     none:  { name: '無',       weight: 0,   prot: { slash: 0, pierce: 0, blunt: 0 } },
     leath: { name: '皮護腿',   weight: 1.5, prot: { slash: 2, pierce: 1, blunt: 1 } },
     mail:  { name: '鎖甲褲',   weight: 4.0, prot: { slash: 6, pierce: 3, blunt: 2 } },
     plate: { name: '板甲腿鎧', weight: 6.0, prot: { slash: 9, pierce: 7, blunt: 4 } },
+    huntleg:    { name: '硬皮護腿',   weight: 1.8, prot: { slash: 3, pierce: 2, blunt: 2 }, set: 'hunter', look: 'leath', tint: 'HUNT' },
+    scaleleg:   { name: '鱗甲褲',     weight: 4.4, prot: { slash: 7, pierce: 4, blunt: 3 }, set: 'scale', look: 'mail', tint: 'BRONZE' },
+    templarleg: { name: '聖殿鎖甲褲', weight: 4.0, prot: { slash: 6, pierce: 4, blunt: 2 }, set: 'templar', look: 'mail' },
+    blackleg:   { name: '黑鐵腿鎧',   weight: 7.2, prot: { slash: 10, pierce: 8, blunt: 5 }, set: 'blackiron', look: 'plate', tint: 'BLACK' },
+    gothleg:    { name: '哥德式腿鎧', weight: 5.6, prot: { slash: 11, pierce: 9, blunt: 5 }, set: 'gothic', look: 'plate', tint: 'GOTH' },
   },
 };
 
@@ -266,9 +290,25 @@ const ENDING = [
   '鎮長說要給你一座房子。你沒有要。你只是坐在教堂的台階上，等自己的手不再發抖。',
 ];
 
-// 外觀：新裝備借用現有的畫法
-const LOOK = { sallet: 'helm', brig: 'mail', buckler: 'round', tower: 'kite' };
-const lookEq = eq => ({ ...eq, head: LOOK[eq.head] || eq.head, torso: LOOK[eq.torso] || eq.torso, shield: LOOK[eq.shield] || eq.shield });
+// 成套護甲：頭、軀幹、手、腿四件都是同一套時有額外效果（寫在 engine.js）
+const ARMOR_SETS = {
+  hunter:    { name: '獵人皮甲',   note: '墨綠色的硬皮，輕、不出聲。', bonus: '整套：閃避 +8' },
+  scale:     { name: '鱗甲',       note: '一片片青銅鱗片縫在皮革上，走起來沙沙響。', bonus: '整套：每回合出血 -1' },
+  templar:   { name: '聖殿騎士',   note: '白罩袍、紅十字。穿上它，好像真的有人在看著你。', bonus: '整套：理智上限 +20，每場戰鬥開始理智 +10' },
+  blackiron: { name: '黑鐵板甲',   note: '又厚又重，黑得像在火裡燒過。', bonus: '整套：生命上限 +20' },
+  gothic:    { name: '哥德式板甲', note: '有凹槽的亮鋼，每一片都貼合身體。貴得離譜。', bonus: '整套：攻擊的體力消耗 -20%' },
+};
+// 外觀：每件護甲借用一種基本畫法（look），再換顏色（tint）；罩袍顏色是 tab
+const lookEq = eq => {
+  const o = { ...eq, _r: {}, _k: [eq.head, eq.torso, eq.arms, eq.legs, eq.shield].join() };
+  for (const s of ['head', 'torso', 'arms', 'legs']) {
+    const it = ARMOR[s][eq[s]];
+    if (it && it.look) { o[s] = it.look; if (it.tint) o._r[s] = it.tint; if (it.tab) o._tab = it.tab; }
+  }
+  const sh = SHIELDS[eq.shield];
+  if (sh && sh.look) o.shield = sh.look;
+  return o;
+};
 
 const DEFAULT_BUILD = {
   attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 },

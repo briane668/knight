@@ -25,6 +25,12 @@ function resolveGear(src) {
   return { weapon, shield: weapon.hands === 2 ? SHIELDS.none : shield, armor };
 }
 
+// 四件護甲都是同一套 → 回傳套裝 id
+function armorSet(f) {
+  const ids = ['head', 'torso', 'arms', 'legs'].map(k => f.armor && f.armor[k] && f.armor[k].set);
+  return ids[0] && ids.every(x => x === ids[0]) ? ids[0] : null;
+}
+
 // carry：一局裡從上一場帶過來的狀態（生命、理智、骨折、繃帶、遺物）
 function makeFighter(src, isPlayer, carry = null) {
   const f = {
@@ -44,7 +50,7 @@ function makeFighter(src, isPlayer, carry = null) {
     f.parts[p.id] = { id: p.id, name: o.name || p.name, max, hp: max, state: 'ok', vital: o.vital ?? p.id === 'head' };
   }
   if (isPlayer) { f.parts.armR.name = '右臂（武器）'; f.parts.armL.name = '左臂'; }
-  f.maxSan = 40 + f.attrs.wil * 5;
+  f.maxSan = 40 + f.attrs.wil * 5 + (isPlayer && armorSet(f) === 'templar' ? 20 : 0);
   f.san = f.maxSan;
   f.relics = new Set(isPlayer && carry && carry.relics || []);
   if (isPlayer && carry) {
@@ -74,7 +80,7 @@ function derive(f, wp = f.weapon) {
   const load = weight / carry;
   const tier = LOAD_TIERS.find(t => load <= t.max);
   const deficit = Math.max(0, (wp.req || 0) - a.str);
-  const big = f.traits.big;
+  const big = f.traits.big, set = armorSet(f);
   const prot = id => {
     const slot = partDef(id) ? partDef(id).slot : id;
     const it = f.armor[slot], h = f.hide || {};
@@ -83,14 +89,14 @@ function derive(f, wp = f.weapon) {
   };
   return {
     weight, carry, load, tier, deficit,
-    maxHP: Math.round((20 + a.con * 5 + (big ? 40 : 0)) * (f.talents && f.talents.has('thick') ? 1.15 : 1)),
+    maxHP: Math.round((20 + a.con * 5 + (big ? 40 : 0)) * (f.talents && f.talents.has('thick') ? 1.15 : 1)) + (set === 'blackiron' ? 20 : 0),
     maxSTA: 30 + a.con * 2 + a.wil * 3,
     regen: (3 + a.con * 0.5 + a.wil * 0.3) / tier.sta,
     acc: 58 + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
-    eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1) + (f.armed && wp.sp && wp.sp.reach || 0),
+    eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1) + (f.armed && wp.sp && wp.sp.reach || 0) + (set === 'hunter' ? 8 : 0),
     init: a.agi + a.skl * 0.5 - wp.weight * 1.5 + tier.init,
     dmg: wp.base + wp.weight * a.str * 0.25 + (f.relics && f.relics.has('whetstone') && wp.type === 'slash' ? 2 : 0) + (f.relics && f.relics.has('lead') && wp.type === 'blunt' ? 2 : 0),
-    atkCost: (5 + wp.weight * 3) * tier.sta * (1 + deficit * 0.1),
+    atkCost: (5 + wp.weight * 3) * tier.sta * (1 + deficit * 0.1) * (set === 'gothic' ? 0.8 : 1),
     crit: a.skl * 0.8 + (wp.crit || 0) + (f.relics && f.relics.has('rabbit') ? 6 : 0),
     block: sh.block,
     prot,
@@ -223,6 +229,7 @@ class Combat {
     this.say(`火把的光在潮濕的石壁上搖晃。${this.e.name}從黑暗中爬了出來。`, 'intro');
     this.sanity(this.p, -src.terror, '你的胃一陣翻攪。');
     if (this.p.relics.has('beads')) this.sanity(this.p, 8, '你撥動念珠，低聲禱告。');
+    if (armorSet(this.p) === 'templar') this.sanity(this.p, 10, '你摸了摸胸前的紅十字。');
     this.intent = this.enemyAction();
   }
   say(t, cls = '') { this.log.push({ t, cls, r: this.round }); }
@@ -556,6 +563,7 @@ class Combat {
         d.bleed = Math.min(6, d.bleed + 1);
         this.say(`鮮血從${nm(d)}的${bare(P.name)}湧出。（出血 ${d.bleed}）`, d.isPlayer ? 'bad' : '');
       }
+      if (wp.sp && wp.sp.bleed && dmg >= 3 && roll(wp.sp.bleed)) { d.bleed = Math.min(6, d.bleed + 1); this.say(`刀口很寬，${nm(d)}的血止不住。（出血 ${d.bleed}）`, d.isPlayer ? 'bad' : 'good'); }
       let stun = 0;
       if (partId === 'head' && dmg >= 5) stun = 35 + (type === 'blunt' ? 35 : 0) + (kind === 'power' ? 15 : 0);
       if (partId === 'torso' && type === 'blunt' && kind === 'power' && dmg >= 12) stun = 25;
@@ -619,6 +627,7 @@ class Combat {
     for (const f of [this.p, this.e]) {
       const D = derive(f);
       if (f.bleed > 0 && f.relics.has('stomach')) f.bleed = Math.max(0, f.bleed - 1);
+      if (f.bleed > 0 && f.isPlayer && armorSet(f) === 'scale') f.bleed = Math.max(0, f.bleed - 1);
       if (f.isPlayer && f.relics.has('censer') && f.san < f.maxSan) f.san = Math.min(f.maxSan, f.san + 1);
       if (f.bleed > 0) {
         f.hp -= f.bleed;
