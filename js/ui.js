@@ -955,7 +955,16 @@
   // 背包物品跟身上那件比：護甲比防護總和，武器比傷害，盾比格擋
   function compare(it, run) {
     let a, b, unit = '';
-    if (it.slot === 'weapon') { const str = run.attrs.str; const dm = k => wpDmg(WEAPONS[k], run.attrs); a = dm(it.id); b = dm(run.eq.weapon); unit = ' 傷害'; }
+    if (it.slot === 'weapon') {
+      const W = WEAPONS[it.id], dm = k => wpDmg(WEAPONS[k], run.attrs);
+      a = dm(it.id); b = dm(run.eq.weapon);
+      const d = Math.round((a - b) * 10) / 10, warn = [];
+      if (W.req > run.attrs.str) warn.push(`力量不足 ${W.req - run.attrs.str}：命中 -${(W.req - run.attrs.str) * 5}`);
+      if (W.reqAgi > run.attrs.agi) warn.push(`敏捷不足 ${W.reqAgi - run.attrs.agi}`);
+      if (W.hands === 2 && run.eq.shield !== 'none' && WEAPONS[run.eq.weapon].hands !== 2) warn.push('雙手：要放下盾');
+      const acc = (W.acc || 0) - (WEAPONS[run.eq.weapon].acc || 0);
+      return `<span class="cmp ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">傷害 ${b.toFixed(1)} → ${a.toFixed(1)}（${d > 0 ? '+' : ''}${d || '相同'}）</span>${acc ? `<span class="cmp ${acc > 0 ? 'up' : 'dn'}">命中 ${acc > 0 ? '+' : ''}${acc}</span>` : ''}${warn.map(w => `<span class="cmp dn">${w}</span>`).join('')}`;
+    }
     else if (it.slot === 'shield') { a = SHIELDS[it.id].block; b = SHIELDS[run.eq.shield].block; unit = '% 格擋'; }
     else { a = protSum(it.slot, it.id); b = protSum(it.slot, run.eq[it.slot]); unit = ' 防護'; }
     const d = Math.round((a - b) * 10) / 10;
@@ -966,15 +975,31 @@
     const { f, d } = runStats(run);
     const need = xpNeed(run.lvl);
     const ups = run.points && !run.over ? `<p>升級了！分配屬性點（剩 ${run.points} 點）：</p><div class="ups">${ATTRS.map(a => `<button data-up="${a.id}" ${run.attrs[a.id] >= ATTR_CAP ? 'disabled' : ''}>${a.name} ${run.attrs[a.id]} → ${run.attrs[a.id] + 1}<small>${a.note}</small></button>`).join('')}</div>` : '';
+    // 暗黑風格的裝備欄：每格一個圖示，點一下在下方看詳細
+    const itemOf = slot => { const id = run.eq[slot]; return slot === 'weapon' ? { kind: 'weapon', slot, id } : id === 'none' ? null : { kind: 'armor', slot, id }; };
+    if (sel && ((sel.bag != null && !run.bag[sel.bag]) || (sel.slot && !itemOf(sel.slot)))) sel = null;
     const slots = EQ_SLOTS.map(slot => {
-      const id = run.eq[slot];
-      const t = slot === 'weapon' ? describe({ kind: 'weapon', id }) : id === 'none' ? { title: '（空）', note: '' } : describe({ kind: 'armor', slot, id });
-      const off = slot !== 'weapon' && id !== 'none' && run.bag.length < BAG_MAX && !run.over;
-      return `<div class="eqs">${off ? `<button class="x" data-off="${slot}">卸下</button>` : ''}<small>${SLOTN[slot]}</small><b>${esc(t.title)}</b><small>${esc(slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>`;
+      const it = itemOf(slot), on = sel && sel.slot === slot;
+      return `<button class="d2s s-${slot}${on ? ' on' : ''}" data-sels="${slot}" title="${esc(it ? describe(it).title : SLOTN[slot] + '（空）')}">${it ? ART.itemIcon(it) : `<i>${SLOTN[slot]}</i>`}</button>`;
     }).join('');
     const shop = sell;
-    const bag = run.bag.map((it, i) => { const t = describe(it); return `<div class="bi"><div><b>${esc(t.title)}</b> ${compare(it, run)}<small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>
-      ${run.over ? '' : `<button class="eq" data-eq="${i}">裝備</button>${shop ? `<button data-sell="${i}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${i}">丟掉</button>`}`}</div>`; }).join('');
+    const cells = Array.from({ length: BAG_MAX }, (_, i) => { const it = run.bag[i];
+      if (!it) return '<div class="d2c"></div>';
+      const dmg = compare(it, run), better = /cmp up/.test(dmg.split('</span>')[0]);
+      return `<button class="d2c full${sel && sel.bag === i ? ' on' : ''}${better ? ' better' : ''}" data-selb="${i}" title="${esc(describe(it).title)}">${ART.itemIcon(it)}</button>`; }).join('');
+    // 選中的物品：名稱、數值、跟身上那件比較、能做的事
+    let info = '<p class="it d2hint">點一下裝備欄或背包裡的物品看詳細。綠框是比身上那件好的。</p>';
+    if (sel) {
+      const it = sel.slot ? itemOf(sel.slot) : run.bag[sel.bag], t = describe(it);
+      const acts = run.over ? '' : sel.slot ? (sel.slot !== 'weapon' && run.bag.length < BAG_MAX ? `<button data-off="${sel.slot}">卸下</button>` : '')
+        : `<button class="eq" data-eq="${sel.bag}">裝備</button>${shop ? `<button data-sell="${sel.bag}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${sel.bag}">丟掉</button>`}`;
+      const dmg = it.slot === 'weapon' ? `<span class="cmp">傷害 ${wpDmg(WEAPONS[it.id], run.attrs).toFixed(1)}</span>` : '';
+      info = `<div class="d2info"><b class="${it.kind === 'weapon' && WEAPONS[it.id].grade ? 'g' + WEAPONS[it.id].grade : ''}">${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}
+        <small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.sub.replace(/^[^・]*・/, ''))}</small>
+        <small>${esc(it.slot === 'weapon' ? t.note.replace('（替換現在的武器）', '') : t.note)}</small>
+        <div class="cmps">${sel.slot ? dmg : compare(it, run)}</div><div class="d2act">${acts}</div></div>`;
+    }
+    const bag = `<div class="d2bag">${cells}</div>${info}`;
     const offer = !run.over && talentOffer(run);
     const tal = offer ? `<p>新的天賦！選一個：</p><div class="ups">${offer.map(k => `<button data-tal="${k}">${TALENTS[k].name}<small>${TALENTS[k].note}</small></button>`).join('')}</div>` : '';
     const owned = (run.talents || []).map(k => `<span class="tal" title="${esc(TALENTS[k].note)}"><b>${TALENTS[k].name}</b>${esc(TALENTS[k].note)}</span>`).join('');
@@ -982,11 +1007,14 @@
       <div class="lvl"><b>等級 ${run.lvl}</b><span class="xp"><i style="width:${run.xp / need * 100}%"></i></span><span class="it">經驗 ${run.xp} / ${need}</span></div>
       ${ups}${tal}
       <div class="tals">${owned || '<span class="it">還沒有天賦</span>'}</div>
-      <p class="it">${ATTRS.map(a => `${a.name} <b>${run.attrs[a.id]}</b>`).join('　')}　｜　命中 <b>${Math.round(d.acc)}</b>　閃避 <b>${Math.round(d.eva)}</b>　負重 <b>${d.tier.name}</b></p>
-      <div class="eqgrid">${slots}</div>
-      ${protRow(d)}${eraHtml(f)}
-      <h3 style="margin:14px 0 0">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
-      <div class="bag">${bag || '<p class="it">空的。在鐵匠買的裝備會放在這裡。</p>'}</div>`;
+      <div class="d2">
+        <div class="d2eq">${slots}</div>
+        <div class="d2stats">${ATTRS.map(a => `<span>${a.name}<b>${run.attrs[a.id]}</b></span>`).join('')}
+          <span>傷害<b>${d.dmg.toFixed(1)}</b></span><span>命中<b>${Math.round(d.acc)}</b></span><span>閃避<b>${Math.round(d.eva)}</b></span><span>負重<b>${d.tier.name}</b></span></div>
+        ${protRow(d)}${eraHtml(f)}
+        <h3 class="d2h">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
+        ${bag}
+      </div>`;
   }
 
   const offerBtn = (o, i, extra = '', dis = false) => { const t = o.kind === 'setbone' ? { title: '接骨', sub: '服務', note: '治好所有骨折' } : describe(o); return `<button class="offer" data-o="${i}" ${dis ? 'disabled' : ''}>${extra}<b>${esc(t.title)}</b><small>${esc(t.sub)}</small><span>${esc(t.note)}</span></button>`; };
@@ -1048,6 +1076,7 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.eq != null || d.sell != null || d.drop != null || d.off != null) sel = null;
     if (d.r) return enterNode(+d.r, +d.c);
     if (b.id === 'retreat') { run.over = 'retreat'; return goHome(); }
     if (b.id === 'home') return goHome();
@@ -1075,6 +1104,8 @@
       else room.result = `你買下了${describe(o).title}。`;
     }
     else if (b.id === 'leave') { room.done = true; room.result = '你點點頭，走了。'; }
+    else if (d.selb != null) sel = sel && sel.bag === +d.selb ? null : { bag: +d.selb };
+    else if (d.sels) sel = sel && sel.slot === d.sels ? null : { slot: d.sels };
     else return;
     saveRun(); renderRun();
   });
@@ -1110,6 +1141,7 @@
     window.scrollTo({ top: 0 });
   }
   let smithTab = 'era';
+  let sel = null; // 角色面板選中的物品：{ bag: i } 或 { slot }
   const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
   function renderTown() {
     const h = town.hero, { f, d } = runStats(h);
@@ -1145,12 +1177,13 @@
       const owned = o => o.kind !== 'supply' && (h.eq[o.slot] === o.id || h.bag.some(b => b.slot === o.slot && b.id === o.id));
       const btn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX);
         const gr = o.kind === 'weapon' && WEAPONS[o.id].grade ? `<em class="grade g${WEAPONS[o.id].grade}">${['', '粗製', '普通', '精良', '名匠'][WEAPONS[o.id].grade]}</em>` : '';
-        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span></div></button>`; };
+        const cmp = o.kind === 'supply' ? '' : `<div class="cmps">${compare({ ...o, slot: o.kind === 'weapon' ? 'weapon' : o.slot }, h)}</div>`;
+        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small>${cmp}<span>${esc(t.note)}</span></div></button>`; };
       const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
       const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '劍'], ['axe', '斧'], ['blunt', '錘'], ['pole', '長柄'], ['supply', '補給']];
       // 護甲按鈕：多一行歷史說明
       const abtn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || h.bag.length >= BAG_MAX;
-        return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
+        return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><div class="cmps">${compare(o, h)}</div><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
       const agrid = list => `<div class="offers">${list.map(abtn).join('')}</div>`;
       const bySlot = slot => all.filter(o => o.kind === 'armor' && o.slot === slot);
       const SLOTH = { head: '頭盔', under: '內襯（最裡層）', torso: '身甲', coat: '外衣（最外層）', arms: '臂甲', legs: '腿甲' };
@@ -1189,9 +1222,12 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const d = b.dataset, h = town.hero;
+    if (d.eq != null || d.sell != null || d.drop != null || d.off != null) sel = null;
     town.result = '';
     if (d.tab) { tab = d.tab; town.log = []; }
     else if (d.stab) smithTab = d.stab;
+    else if (d.selb != null) sel = sel && sel.bag === +d.selb ? null : { bag: +d.selb };
+    else if (d.sels) sel = sel && sel.slot === d.sels ? null : { slot: d.sels };
     else if (d.take) { if (town.quests.length < QUEST_MAX) { const q = town.board.splice(+d.take, 1)[0]; q.prog = 0; town.quests.push(q); town.result = `你接下了委託：${questGoal(q)}。`; } }
     else if (d.dropQ) { town.quests.splice(+d.dropQ, 1); }
     else if (d.go) { run = newRun(h, d.go, !!town.cleared[d.go]); room = null; saveRun(); saveTown(); return showRun(); }
