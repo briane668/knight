@@ -579,6 +579,63 @@ const PIX = (() => {
     { shape: capsule(0, -100, 4, -120, 5), ramp: GOLD, bias: 0.1 }, { shape: capsule(4, -120, 18, -128, 5), ramp: GOLD, bias: 0.1 }, { shape: capsule(18, -128, 28, -116, 5), ramp: GOLD, bias: 0.1 }, { shape: capsule(28, -116, 22, -104, 4.4), ramp: GOLD, bias: 0.1 }, { shape: capsule(22, -104, 14, -108, 3.6), ramp: GOLD, bias: 0.1 },
     { shape: ellipse(0, -92, 8, 6), ramp: GOLD, bias: 0.15 }],
     detail: d => { d.set(0, -92, '#c0201a'); d.set(3, -92, '#801010'); [-60, -30, 0].forEach(y => d.line(-4, y, 4, y + 2, '#5a3e12')); } };
+  // ---------- 劍：用同一個組裝函式，換劍身、護手、握把、柄頭 ----------
+  const wrapPat = (i, j) => (j % 2 ? -1 : 0);
+  function sword(o) {
+    const Ln = o.len, w = o.w, tp = o.taper ?? 0.6, tl = o.tipL ?? w * 2.4, BR = o.blade || STEEL, HR = o.hilt || STEEL;
+    const layers = [], det = [];
+    const bp = o.single
+      ? [[-w * 0.8, -2], [-w * 0.8, -Ln + 6], [w * 0.2, -Ln], [w * 1.2, -Ln + tl], [w * 1.25, -Ln * 0.55], [w, -2]]
+      : [[-w, -2], [-w * tp, -Ln + tl], [0, -Ln], [w * tp, -Ln + tl], [w, -2]];
+    layers.push({ shape: poly(bp, [-0.35, -0.4]), ramp: BR, bias: o.bb ?? 0.3 });
+    if (o.ricasso) layers.push({ shape: poly([[-w * 0.85, -2], [-w * 0.85, -o.ricasso], [w * 0.85, -o.ricasso], [w * 0.85, -2]], [0, 0]), ramp: LEATHER, pattern: wrapPat });
+    if (o.lugs) layers.push({ shape: capsule(-w - 6, -o.ricasso - 2, w + 6, -o.ricasso - 2, 2.2), ramp: HR, bias: 0.15 });
+    // 護手：可以往劍身方向彎（up 為負）
+    const [gw, gr0, up = 0] = o.guard, gr = Math.max(gr0, 3.8);
+    layers.push({ shape: capsule(-gw, up, 0, 0, gr), ramp: HR, bias: 0.2 }, { shape: capsule(0, 0, gw, up, gr), ramp: HR, bias: 0.2 });
+    if (o.quatrefoil) [-1, 1].forEach(sx => layers.push({ shape: ellipse(sx * (gw + 2), up - 1, 3.2, 3.2), ramp: HR, bias: 0.15 }));
+    if (o.curls) [-1, 1].forEach(sx => layers.push({ shape: ellipse(sx * (gw + 1), up + 3, 3.5, 4), ramp: HR, bias: 0.1 }));
+    if (o.shell) layers.push({ shape: ellipse(0, -1, o.shell, o.shell * 0.6), ramp: HR, bias: 0.2 });
+    if (o.ring) layers.push({ shape: ellipse(0, -7, o.ring, o.ring * 0.7), ramp: HR, bias: 0.1 }, { shape: ellipse(0, -7, o.ring - 2.6, (o.ring - 2.6) * 0.7), ramp: BR, bias: 0.3, line: false });
+    // 握把與柄頭
+    const [gl, gpr0, gR = LEATHER] = o.grip, gpr = Math.max(gpr0, 3.4);
+    layers.push({ shape: capsule(0, 2, 0, gl, gpr), ramp: gR, pattern: o.wire ? wrapPat : undefined });
+    const [pr0, pR = HR, pk = 'disc'] = o.pommel, pr = Math.max(pr0, 4.6);
+    if (pk === 'pear') layers.push({ shape: ellipse(0, gl + pr * 1.1, pr * 0.8, pr * 1.3), ramp: pR, bias: 0.25 });
+    else if (pk === 'cap') layers.push({ shape: poly([[-3, gl - 1], [6, gl + 1], [7, gl + 6], [-3, gl + 4]], [-0.3, -0.3]), ramp: pR, bias: 0.2 });
+    else layers.push({ shape: ellipse(0, gl + pr - 1, pr, pr), ramp: pR, bias: 0.25 });
+    // 護指弓：從護手一路彎到柄頭
+    if (o.bow) layers.push({ shape: capsule(gw * 0.7, 0, gw * 0.75, gl * 0.55, 2.2), ramp: HR, bias: 0.2 }, { shape: capsule(gw * 0.75, gl * 0.55, pr * 0.6, gl + 1, 2.2), ramp: HR, bias: 0.2 });
+    if (o.nagel) layers.push({ shape: capsule(w * 0.6, -1, w + 5, -4, 1.4), ramp: HR, bias: 0.2 });
+    const hi = BR[BR.length - 1], mid = BR[3];
+    det.push(d => {
+      const fx = o.single ? -w * 0.2 : 0;
+      if (o.fuller && w >= 5) d.line(fx, -6, fx, -Ln * o.fuller, BR[Math.max(2, BR.length - 4)]);
+      d.line(o.single ? w * 0.7 : w * 0.45, -6, o.single ? w * 0.9 : 1, -Ln + tl * 0.7, hi);
+      if (o.rust) [[-2, -22], [2, -40], [-1, -58], [3, -30], [1, -66]].forEach(([x, y]) => d.set(x * w / 6, y * Ln / 76, '#5a2e14'));
+      if (o.wolf) { d.set(-1, -16, '#e0b858'); d.set(1, -19, '#e0b858'); d.set(-1, -22, '#b88a34'); }
+      if (o.sweep) for (let k = 0; k < 3; k++) { const r = 6 + k * 3; for (let a = 0.3; a < 2.9; a += 0.18) d.force(Math.cos(a) * r * 0.9, -2 + Math.sin(a) * r * 0.9 + k * 2, k % 2 ? HR[3] : HR[HR.length - 1]); }
+    });
+    const X = Math.ceil(Math.max(gw + 6, w + 8, o.ring || 0, o.shell || 0, 12) / PX) * PX + PX / 2; // 讓劍身中線落在像素中心，左右對稱
+    return { box: [-X, -Ln - 6, X + (o.single ? 6 : 0), gl + pr * 2.6 + 4], layers, detail: d => det.forEach(f => f(d)), tip: [o.single ? Math.round(w * 0.3) : 0, Ln] };
+  }
+  const SWORDS = {
+    oldarming:  { len: 76, w: 6, taper: 0.75, tipL: 9, blade: IRON, hilt: IRON, bb: 0.18, fuller: 0.7, rust: true, guard: [14, 3], grip: [13, 2.4, LEATHER.slice(0, 4)], pommel: [4.5, IRON] },
+    arming:     { len: 78, w: 6.5, taper: 0.7, tipL: 10, guard: [15, 3.2], fuller: 0.75, grip: [13, 2.4], pommel: [5] },
+    finelong:   { len: 88, w: 6, taper: 0.62, tipL: 22, bb: 0.36, guard: [15, 3, -2], grip: [16, 2.4], wire: true, pommel: [4, STEEL, 'pear'] },
+    passau:     { len: 90, w: 6, taper: 0.62, tipL: 22, bb: 0.4, hilt: GOLD, wolf: true, fuller: 0.35, guard: [16, 3, -3], grip: [16, 2.5, RED], wire: true, pommel: [4.2, GOLD, 'pear'] },
+    warsword:   { len: 96, w: 7.5, taper: 0.7, tipL: 12, fuller: 0.8, guard: [17, 3.4], grip: [16, 2.6], pommel: [5.5] },
+    bastard:    { len: 100, w: 6.5, taper: 0.65, tipL: 20, fuller: 0.5, guard: [17, 3.2, -2], grip: [22, 2.6], wire: true, pommel: [4.5, STEEL, 'pear'] },
+    claymore:   { len: 116, w: 7, taper: 0.65, tipL: 18, fuller: 0.3, guard: [20, 3, -10], quatrefoil: true, grip: [26, 2.8], pommel: [5] },
+    zweihander: { len: 128, w: 8, taper: 0.55, tipL: 20, bb: 0.32, ricasso: 20, lugs: true, hilt: IRON, guard: [26, 3.4], curls: true, grip: [30, 3, LEATHER], wire: true, pommel: [5, IRON, 'pear'] },
+    estoc:      { len: 104, w: 4, taper: 0.8, tipL: 10, bb: 0.34, guard: [15, 3], grip: [20, 2.6], pommel: [5] },
+    messer:     { len: 78, w: 6, single: true, tipL: 14, fuller: 0.6, nagel: true, hilt: IRON, guard: [11, 2.8], grip: [14, 3.2, WOOD], pommel: [4, IRON, 'cap'] },
+    sidesword:  { len: 86, w: 4.5, taper: 0.5, tipL: 18, bb: 0.36, fuller: 0.25, guard: [15, 2.6], ring: 7, bow: true, grip: [12, 2.3], wire: true, pommel: [4, STEEL, 'pear'] },
+    rapier:     { len: 106, w: 3.2, taper: 0.6, tipL: 14, bb: 0.38, guard: [16, 2.4, -3], ring: 7.5, bow: true, sweep: true, grip: [13, 2.3], wire: true, pommel: [4.8, STEEL, 'pear'] },
+    smallsword: { len: 82, w: 2.6, taper: 0.45, tipL: 20, bb: 0.4, hilt: GOLD, guard: [9, 2], shell: 9, bow: true, grip: [10, 2.2, GOLD], wire: true, pommel: [3.8, GOLD] },
+  };
+  for (const k in SWORDS) WSPEC[k] = sword(SWORDS[k]);
+
   const weapon = k => WSPEC[k] ? (cache['w' + k] ||= render(WSPEC[k])) : '';
 
   // ---------- 屠宰者 ----------
@@ -841,5 +898,5 @@ const PIX = (() => {
   const snap = v => Math.round(v / PX) * PX;
   const blocks = list => list.map(([x, y, c, w = 1, h = 1]) => `<rect x="${snap(x)}" y="${snap(y)}" width="${PX * w}" height="${PX * h}" fill="${c}"/>`).join('');
 
-  return { PX, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, blocks, snap, has: m => !!SPRITES[m] };
+  return { PX, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, blocks, snap, has: m => !!SPRITES[m] };
 })();

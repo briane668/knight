@@ -93,7 +93,7 @@
     $('stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
 
     const warns = [];
-    if (d.deficit) warns.push(`力量不足 ${d.deficit} 點：命中 -${d.deficit * 5}、耗耐 +${d.deficit * 10}%。`);
+    if (d.deficit) warns.push(`屬性不足 ${d.deficit} 點：命中 -${d.deficit * 5}、耗耐 +${d.deficit * 10}%。`);
     if (d.load > 1) warns.push('超載：幾乎無法閃避，每一擊都耗盡體力。');
     else if (d.load > 0.85) warns.push('極重負擔：閃避只剩兩成，耐力消耗大增。');
     $('warns').innerHTML = warns.map(t => `<p class="warn">${t}</p>`).join('');
@@ -863,7 +863,7 @@
   // 背包物品跟身上那件比：護甲比防護總和，武器比傷害，盾比格擋
   function compare(it, run) {
     let a, b, unit = '';
-    if (it.slot === 'weapon') { const str = run.attrs.str; const dm = k => WEAPONS[k].base + WEAPONS[k].weight * str * 0.25; a = dm(it.id); b = dm(run.eq.weapon); unit = ' 傷害'; }
+    if (it.slot === 'weapon') { const str = run.attrs.str; const dm = k => wpDmg(WEAPONS[k], run.attrs); a = dm(it.id); b = dm(run.eq.weapon); unit = ' 傷害'; }
     else if (it.slot === 'shield') { a = SHIELDS[it.id].block; b = SHIELDS[run.eq.shield].block; unit = '% 格擋'; }
     else { a = protSum(it.slot, it.id); b = protSum(it.slot, run.eq[it.slot]); unit = ' 防護'; }
     const d = Math.round((a - b) * 10) / 10;
@@ -1052,7 +1052,8 @@
       const all = [...SUPPLIES, ...smithStock()];
       const owned = o => o.kind !== 'supply' && (h.eq[o.slot] === o.id || h.bag.some(b => b.slot === o.slot && b.id === o.id));
       const btn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX);
-        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b><small>${esc(t.sub)}</small><span>${esc(t.note)}</span></div></button>`; };
+        const gr = o.kind === 'weapon' && WEAPONS[o.id].grade ? `<em class="grade g${WEAPONS[o.id].grade}">${['', '粗製', '普通', '精良', '名匠'][WEAPONS[o.id].grade]}</em>` : '';
+        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span></div></button>`; };
       const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
       const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '武器'], ['supply', '補給']];
       // 護甲按鈕：多一行歷史說明
@@ -1073,7 +1074,11 @@
       if (smithTab === 'body') body = `<p class="it">由內到外一層層穿：內襯 → 身甲 → 外衣，三層的防護會疊在一起。鎖子長甲的長袖和下襬也會護住手臂和腿。</p>` + ['under', 'torso', 'coat'].map(section).join('');
       if (smithTab === 'limbs') body = ['arms', 'legs'].map(section).join('');
       if (smithTab === 'shield') body = agrid(all.filter(o => o.group === 'shield'));
-      if (smithTab === 'weapon') body = `<h4 class="sub">常見武器</h4>${grid(all.filter(o => o.group === 'weapon' && !WEAPONS[o.id].rare))}<h4 class="sub">特殊武器</h4>${grid(all.filter(o => o.group === 'weapon' && WEAPONS[o.id].rare))}`;
+      const GRADE = ['', '粗製', '普通', '精良', '名匠'];
+      const BLADES = [['bal', '劍・均衡', '砍刺都行，看力量。'], ['str', '劍・力量', '又重又長，力量越高越痛，力量不夠就揮不好。'], ['agi', '劍・敏捷', '輕快、準、容易暴擊；傷害主要看敏捷，也要有足夠的敏捷。']];
+      const byPrice = list => list.sort((x, y) => x.price - y.price);
+      if (smithTab === 'weapon') body = BLADES.map(([b, n, t]) => `<h4 class="sub">${n}</h4><p class="it">${t}</p>${grid(byPrice(all.filter(o => o.group === 'weapon' && WEAPONS[o.id].blade === b)))}`).join('')
+        + `<h4 class="sub">其他武器</h4>${grid(byPrice(all.filter(o => o.group === 'weapon' && !WEAPONS[o.id].blade)))}`;
       if (smithTab === 'supply') body = grid(all.filter(o => o.kind === 'supply'));
       return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」（買的東西放進背包，再從右邊背包裝備；背包裡的東西可以賣）</p>
         <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}${body}`;

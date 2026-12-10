@@ -89,6 +89,9 @@ const ok = (f, id) => f.parts[id].state === 'ok';
 
 // ---------- 衍生數值（來自屬性與裝備） ----------
 
+// 武器傷害：一般武器看重量×力量；靈巧的劍（fin）主要看敏捷
+const wpDmg = (wp, a) => wp.base + (wp.fin ? wp.weight * a.str * 0.1 + a.agi * 0.3 : wp.weight * a.str * 0.25);
+
 function derive(f, wp = f.weapon) {
   const a = f.attrs, sh = f.shield || SHIELDS.none;
   let weight = (f.armed ? f.weapon.weight : 0) + sh.weight, helmAcc = 0, gearEva = 0;
@@ -99,7 +102,7 @@ function derive(f, wp = f.weapon) {
   const carry = 20 + a.str * 3;
   const load = weight / carry;
   const tier = LOAD_TIERS.find(t => load <= t.max);
-  const deficit = Math.max(0, (wp.req || 0) - a.str);
+  const deficit = Math.max(0, (wp.req || 0) - a.str) + Math.max(0, (wp.reqAgi || 0) - a.agi);
   const big = f.traits.big, era = id => hasEra(f, id);
   const prot = id => {
     const slot = partDef(id) ? partDef(id).slot : id;
@@ -114,7 +117,7 @@ function derive(f, wp = f.weapon) {
     acc: 58 + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
     eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1) + (f.armed && wp.sp && wp.sp.reach || 0) + gearEva + (era('sergeant') ? 8 : 0) + (era('reiter') ? 6 : 0),
     init: a.agi + a.skl * 0.5 - wp.weight * 1.5 + tier.init,
-    dmg: wp.base + wp.weight * a.str * 0.25 + (f.relics && f.relics.has('whetstone') && wp.type === 'slash' ? 2 : 0) + (f.relics && f.relics.has('lead') && wp.type === 'blunt' ? 2 : 0),
+    dmg: wpDmg(wp, a) + (f.relics && f.relics.has('whetstone') && wp.type === 'slash' ? 2 : 0) + (f.relics && f.relics.has('lead') && wp.type === 'blunt' ? 2 : 0),
     atkCost: (5 + wp.weight * 3) * tier.sta * (1 + deficit * 0.1) * (era('gothic') ? 0.8 : 1),
     crit: a.skl * 0.8 + (wp.crit || 0) + (f.relics && f.relics.has('rabbit') ? 6 : 0),
     block: sh.block + (sh.block && era('norman') ? 10 : 0),

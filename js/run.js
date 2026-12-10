@@ -204,7 +204,8 @@ function armorPrice(slot, id) {
   for (const k in it.covers || {}) p += protTotal(it.covers[k]);
   return Math.round(6 + p * 3.3 + (it.san || 0) * 2 + (it.eva || 0) * 5);
 }
-const weaponPrice = id => 30 + Math.round(WEAPONS[id].base * 2) + (WEAPONS[id].rare ? 30 : 0);
+// 劍依做工等級定價；其他武器：基本價＋傷害，特殊的貴 30
+const weaponPrice = id => { const w = WEAPONS[id]; return w.grade ? [0, 30, 55, 110, 190][w.grade] + w.base * 3 : 30 + Math.round(w.base * 2) + (w.rare ? 30 : 0); };
 // 鐵匠：武器和護甲只有這裡買得到。group 給畫面分頁用
 function smithStock() {
   const out = [];
@@ -276,7 +277,7 @@ function describe(o) {
     return { title: it.name, en: it.en || '', years: it.years || '', hist: it.note || '', sub: `${where}・${it.weight} kg${it.years ? '・' + it.years : ''}`,
       note: o.slot === 'shield' ? `格擋 ${it.block}%` : `斬/刺/鈍 ${pr(it.prot)}${cov ? '・' + cov : ''}${extra ? '・' + extra : ''}` };
   }
-  if (o.kind === 'weapon') { const w = WEAPONS[o.id]; return { title: w.name, sub: `武器・${w.weight} kg・${DMG[w.type]} ${w.base}${w.hands === 2 ? '・雙手' : ''}・力量 ${w.req}`, note: w.note + '（替換現在的武器）' }; }
+  if (o.kind === 'weapon') { const w = WEAPONS[o.id]; return { title: w.name, years: w.years || '', sub: `武器・${w.weight} kg・${DMG[w.type]} ${w.base}${w.hands === 2 ? '・雙手' : ''}・力量 ${w.req}${w.reqAgi ? '・敏捷 ' + w.reqAgi : ''}${w.years ? '・' + w.years : ''}`, note: w.note + '（替換現在的武器）' }; }
   if (o.kind === 'relic') return { title: RELICS[o.id].name, sub: '遺物', note: RELICS[o.id].note };
   if (o.kind === 'gold') return { title: `${o.n} 枚錢幣${o.bandages ? `＋繃帶 ×${o.bandages}` : ''}`, sub: '戰利品', note: '帶回鎮上，去鐵匠那裡換好裝備' };
   if (o.kind === 'supply') return o.potions ? { title: '療傷藥水', sub: '補給', note: '在地圖上喝，回復 40% 生命' } : { title: `繃帶 ×${o.bandages}`, sub: '補給', note: '戰鬥中止血' };

@@ -40,8 +40,14 @@ function playRun(build) {
   }
 }
 const REGION = process.argv[2] || 'crypt';
-const N = 2000;
-const builds = { '長劍（預設屬性）': DEFAULT_BUILD, '釘頭錘': { attrs: DEFAULT_BUILD.attrs, eq: { weapon: 'mace' } }, '雙手巨劍 力13': { attrs: { str: 13, con: 11, agi: 8, skl: 10, wil: 8 }, eq: { weapon: 'greatsword' } } };
+const N = process.argv[3] === 'swords' ? 500 : 2000;
+let builds = { '長劍（預設屬性）': DEFAULT_BUILD, '釘頭錘': { attrs: DEFAULT_BUILD.attrs, eq: { weapon: 'mace' } }, '雙手巨劍 力13': { attrs: { str: 13, con: 11, agi: 8, skl: 10, wil: 8 }, eq: { weapon: 'greatsword' } } };
+// node tools/run-sim.js crypt swords：每把劍配上適合的屬性（總點數相同）
+if (process.argv[3] === 'swords') {
+  const AT = { bal: DEFAULT_BUILD.attrs, str: { str: 14, con: 12, agi: 7, skl: 10, wil: 7 }, agi: { str: 8, con: 10, agi: 15, skl: 11, wil: 6 } };
+  builds = {};
+  for (const k in WEAPONS) if (WEAPONS[k].blade) builds[WEAPONS[k].name + '（' + WEAPONS[k].blade + WEAPONS[k].grade + '）'] = { attrs: AT[WEAPONS[k].blade], eq: { weapon: k } };
+}
 for (const [n, b] of Object.entries(builds)) {
   let w = 0; const dead = Array(RUN_ROWS).fill(0);
   for (let i = 0; i < N; i++) { const r = playRun(b); if (r.win) w++; else dead[r.dead]++; }

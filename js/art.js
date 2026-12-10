@@ -98,6 +98,7 @@ const ART = (() => {
 
   // 武器上的定位點：hilt 握把、tip 刃尖，動畫用來算出要衝多遠才砍得到
   const TIP = { longsword: [0, 84], greatsword: [0, 116], rondel: [0, 36], mace: [0, 72], axe: [26, 58], warhammer: [22, 96], rustsword: [0, 80], cleaver: [50, 58], sickle: [50, 52], crozier: [28, 128], falchion: [12, 80], spear: [0, 144], flail: [-14, 64], halberd: [26, 116], blessed: [0, 84], headsman: [0, 106], morningstar: [0, 66], warpick: [-24, 60], sabre: [7, 86], bardiche: [28, 146] };
+  for (const k in WEAPONS) if (!TIP[k] && PIX.wtip(k)) TIP[k] = PIX.wtip(k);
   const marks = (hx, hy, tx, ty) => `<circle class="hilt" cx="${hx}" cy="${hy}" r=".1" fill="none"/><circle class="tip" cx="${tx}" cy="${ty}" r=".1" fill="none"/>`;
   const wpn = k => WPN[k] ? WPN[k] + marks(0, 0, TIP[k][0], -TIP[k][1]) : '';
 
