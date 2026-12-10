@@ -1051,12 +1051,13 @@
     if (tab === 'smith') {
       const all = [...SUPPLIES, ...smithStock()];
       const owned = o => o.kind !== 'supply' && (h.eq[o.slot] === o.id || h.bag.some(b => b.slot === o.slot && b.id === o.id));
-      const btn = o => { const i = all.indexOf(o), own = owned(o); return offerBtn(o, i, `<i class="pr">${own ? '已有' : o.price + ' 幣'}</i>`, own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX)); };
+      const btn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX);
+        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b><small>${esc(t.sub)}</small><span>${esc(t.note)}</span></div></button>`; };
       const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
       const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '武器'], ['supply', '補給']];
       // 護甲按鈕：多一行歷史說明
       const abtn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || h.bag.length >= BAG_MAX;
-        return `<button class="offer arm" data-o="${i}" ${dis ? 'disabled' : ''}><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</button>`; };
+        return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
       const agrid = list => `<div class="offers">${list.map(abtn).join('')}</div>`;
       const bySlot = slot => all.filter(o => o.kind === 'armor' && o.slot === slot);
       const SLOTH = { head: '頭盔', under: '內襯（最裡層）', torso: '身甲', coat: '外衣（最外層）', arms: '臂甲', legs: '腿甲' };

@@ -259,6 +259,9 @@ th{color:var(--mute);font-weight:600}
 h4.sub{margin:14px 0 6px}
 .offers:has(.arm){grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 .offer.arm em{display:block;font-style:italic;color:var(--mute);font-size:12px}.offer .hist{color:var(--mute)!important;font-size:13px!important;line-height:1.45}
+.offer.withico{display:flex;gap:12px;align-items:flex-start}.offer.withico .txt{flex:1;min-width:0}
+.offer .ico{flex:0 0 104px;height:116px;background:radial-gradient(circle at 50% 40%,#2c2620,#141110);border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;justify-content:center}
+.offer .ico svg{width:100px;height:112px}.offer:disabled .ico{opacity:.55}
 .protrow{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:14px;color:var(--mute)}.protrow b{color:var(--bone)}.protrow small{font-size:12px}
 .setbonus{margin:8px 0 0;color:#8fc28a;font-size:14px}.setbonus b{color:#b8e0b0}
 .tabs button[aria-pressed=true]{border-color:var(--bone);color:var(--ink);box-shadow:inset 0 0 0 1px var(--bone)}

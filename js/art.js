@@ -624,5 +624,27 @@ const ART = (() => {
   const partSvg = (m, id, damaged) => MON[m]().parts[id].px(damaged);
   const knightPartSvg = (eq, id, damaged) => knightDef(eq).parts[id].px(damaged);
 
-  return { scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
+  // 鐵匠店的商品圖：只穿那一件，畫出對應的部位
+  const BARE = { weapon: 'longsword', shield: 'none', head: 'none', under: 'none', torso: 'none', coat: 'none', arms: 'none', legs: 'none' };
+  const ICON_VIEW = { head: ['head', '-34 -228 70 72'], under: ['torso', '-44 -180 88 140'], torso: ['torso', '-44 -180 88 140'], coat: ['torso', '-44 -180 88 140'], arms: ['armR', '-8 -188 74 106'], legs: ['legR', '-14 -100 66 104'], shield: ['armL', '-46 -190 98 150'] };
+  const iconSvg = (vb, inner) => `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated">${inner}</svg>`;
+  function itemIcon(o) {
+    if (o.kind === 'weapon') {
+      const b = PIX.wbox(o.id); if (!b) return '';
+      const c = Math.SQRT1_2, pts = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].map(([x, y]) => [x * c - y * c, x * c + y * c]);
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4;
+      return iconSvg(`${x0} ${y0} ${Math.max(...xs) - x0 + 4} ${Math.max(...ys) - y0 + 4}`, `<g transform="rotate(45)">${PIX.weapon(o.id)}</g>`);
+    }
+    if (o.kind === 'armor') {
+      const [part, vb] = ICON_VIEW[o.slot];
+      const eq = { ...BARE, [o.slot]: o.id };
+      if (o.slot === 'shield') eq.arms = 'earlyplate';
+      return iconSvg(vb, PIX.knightPart(eq, part));
+    }
+    if (o.kind === 'supply') return o.potions
+      ? iconSvg('0 0 32 32', '<path d="M13 4h6v6l6 9a6 6 0 0 1-5 9h-8a6 6 0 0 1-5-9l6-9z" fill="#2a1a14" stroke="#0b0806" stroke-width="2"/><path d="M8 20h16l1 2a5 5 0 0 1-5 5h-8a5 5 0 0 1-5-5z" fill="#8c1b14"/><rect x="12" y="2" width="8" height="4" fill="#6e4a2a"/>')
+      : iconSvg('0 0 32 32', '<rect x="5" y="9" width="22" height="14" rx="7" fill="#cbc1a8" stroke="#0b0806" stroke-width="2"/><path d="M12 10v12M18 10v12" stroke="#8e8468"/><path d="M20 22l8 6" stroke="#cbc1a8" stroke-width="5"/><circle cx="14" cy="16" r="2" fill="#8c1b14"/>');
+    return '';
+  }
+  return { itemIcon, scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
 })();
