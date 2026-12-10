@@ -368,7 +368,7 @@ const MONSTERS = {
     name: '敲鐘人', level: '難', terror: 13,
     desc: '修道院的鐘每晚都在響，就是他在敲。三十年的鐘聲把他震聾了，背上的駝峰比頭還大，手裡拖著從大鐘裡拆下來的鐵鐘舌。',
     hint: '鐘舌砸中很容易被打暈，但他慢得要命。他聽不見也轉不過身：砍他的腿，或廢掉拿鐘舌的手。',
-    attrs: { str: 17, con: 16, agi: 4, skl: 7, wil: 14 },
+    attrs: { str: 16, con: 14, agi: 4, skl: 6, wil: 14 },
     armor: {}, hide: { slash: 1, pierce: 1, blunt: 1 }, traits: { big: true }, ai: 'steady',
     parts: { head: { name: '包著布的頭', hp: 0.5 }, torso: { name: '駝背' }, armR: { name: '拿鐘舌的手', hp: 0.2 }, armL: { name: '左手', hp: 0.18 }, legR: { hp: 0.2 }, legL: { hp: 0.2 } },
     attacks: [
@@ -381,8 +381,8 @@ const MONSTERS = {
     name: '石像鬼', level: '難', terror: 12,
     desc: '本來蹲在修道院屋簷上排雨水的石頭怪物。鐘聲停了以後，牠們就一隻一隻爬了下來。',
     hint: '刀砍在石頭上只會崩口，刺更是沒用。拿錘子把牠敲碎。牠不會累，也不會流血。',
-    attrs: { str: 14, con: 14, agi: 10, skl: 9, wil: 15 },
-    armor: {}, hide: { slash: 2, pierce: 2, blunt: 0 }, resist: { slash: 0.65, pierce: 0.45, blunt: 1.35 },
+    attrs: { str: 13, con: 12, agi: 9, skl: 9, wil: 15 },
+    armor: {}, hide: { slash: 1, pierce: 1, blunt: 0 }, resist: { slash: 0.8, pierce: 0.55, blunt: 1.35 },
     traits: { undead: true, bones: true }, ai: 'steady',
     parts: { head: { name: '石頭' }, armR: { name: '右爪' }, armL: { name: '左爪' } },
     attacks: [

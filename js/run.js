@@ -99,7 +99,7 @@ function newHero(build) {
 const REGIONS = {
   crypt: {
     name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢，死人從墳裡爬了出來，哥布林跟著來撿剩的。老鼠吃死人吃到跟狗一樣大，最深的墓室裡還有骷髏守著門。', up: 0, extra: 0,
-    foes: [['ghoul', 32], ['zombie', 22], ['goblin', 18], ['rat', 16], ['skeleton', 12]],
+    foes: [['ghoul', 32], ['zombie', 22], ['goblin', 18], ['rat', 20], ['skeleton', 8]],
     boss: { id: 'ghoul', name: '食屍鬼之母', force: ['huge', 'rotten', 'frenzied'], up: 1, say: '巢穴最深處，一個腫脹的身影從骨堆裡站了起來。' },
   },
   abattoir: {
