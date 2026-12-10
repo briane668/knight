@@ -114,7 +114,7 @@ const REGIONS = {
     boss: { id: 'butcher', name: '屠宰者', force: [], up: 0, say: '鐵鉤上掛滿了東西。最大的那個轉過身來。' },
     alts: [
       { id: 'stitched', name: '縫合巨人', say: '冷藏室的門被從裡面撞開。走出來的東西身上有好幾種顏色的皮，每一塊都用粗麻線縫在一起。' },
-      { id: 'orc', name: '獸人督軍', force: ['huge', 'frenzied', 'hide'], up: 2, say: '屠宰場的院子裡插滿了長矛，每根上面都有一顆頭。一個比其他獸人都高的身影從後面走了出來。' },
+      { id: 'orc', name: '獸人督軍', force: ['huge', 'hide'], up: 1, say: '屠宰場的院子裡插滿了長矛，每根上面都有一顆頭。一個比其他獸人都高的身影從後面走了出來。' },
     ],
   },
   abbey: {
@@ -123,7 +123,7 @@ const REGIONS = {
     boss: { id: 'bishop', name: '主教', force: [], up: 0, say: '祭壇前跪著一個穿白袍的人。他站起來轉過身，金冠底下那張臉，從中間慢慢裂開了。' },
     alts: [
       { id: 'abbess', name: '修道院長', say: '唱詩班的位置上只坐著一個人。她蒙著黑紗，一直在唱，聲音從四面八方的牆裡傳出來。' },
-      { id: 'gargoyle', name: '鐘樓的守望者', force: ['huge', 'frenzied'], up: 2, say: '鐘樓頂上傳來石頭摩擦的聲音。屋簷上最大的那一隻石像鬼，慢慢轉過頭來看你。' },
+      { id: 'gargoyle', name: '鐘樓的守望者', force: ['huge'], up: 0, say: '鐘樓頂上傳來石頭摩擦的聲音。屋簷上最大的那一隻石像鬼，慢慢轉過頭來看你。' },
     ],
   },
 };

@@ -426,7 +426,7 @@ const MONSTERS = {
     name: '修道院長', level: '首領', terror: 18, boss: true,
     desc: '主教之後，修道院裡最老的修女。她用黑紗蓋著臉，一手拖著行刑用的鐵十字，一手是抽打自己用的苦鞭。她一直在唱詩，從來沒有換過氣。',
     hint: '苦鞭會讓你流血，鐵十字很重。打到一半，她會掀開面紗：做好心理準備。',
-    attrs: { str: 13, con: 14, agi: 10, skl: 15, wil: 22 },
+    attrs: { str: 14, con: 16, agi: 10, skl: 15, wil: 22 },
     armor: { under: 'gambeson' }, hide: null,
     traits: { unholy: true }, ai: 'smart',
     rage: { at: 0.5, attrs: { str: 2, skl: 2 }, say: '修道院長停下了唱詩。她慢慢掀開面紗——', san: -15, why: '面紗底下什麼都沒有，只有一張一直在動的嘴。' },
