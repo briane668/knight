@@ -109,7 +109,7 @@ const REGIONS = {
   },
   abbey: {
     name: '無聲修道院', note: '山上的修道院。主教上個月帶著修士們走進去之後，鐘聲就停了。最近又開始響，但沒有人在敲——至少不是活人在敲。屋簷上的石像鬼也不在原來的位置了。', up: 2, extra: 1, needs: 'abattoir', final: true,
-    foes: [['cultist', 36], ['gargoyle', 16], ['ringer', 10], ['zombie', 12], ['ghoul', 10], ['orc', 8], ['doctor', 8]],
+    foes: [['cultist', 42], ['gargoyle', 12], ['ringer', 8], ['zombie', 12], ['ghoul', 10], ['orc', 8], ['doctor', 8]],
     boss: { id: 'bishop', name: '主教', force: [], up: 0, say: '祭壇前跪著一個穿白袍的人。他站起來轉過身，金冠底下那張臉，從中間慢慢裂開了。' },
   },
 };
