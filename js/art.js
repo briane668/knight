@@ -534,7 +534,19 @@ const ART = (() => {
       const [px, py] = p.pivot || [0, -130];
       const follow = p.follow && st === 'ok' && (states.armR || 'ok') === 'ok';
       const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''}${follow ? ' data-follow="1"' : ''}${p.bite ? ` data-bite="${p.bite}"` : ''}${p.hand ? ` data-hand="${p.hand}"` : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
-      if (st === 'severed' && def.pixel) {
+      if (st === 'crushed') {
+        // 被砸爛的頭：沒有形狀，只剩一攤血肉和碎骨
+        const P = def.pixel ? PIX.PX : 3, X = def.pixel ? PIX.snap(px) : px, Y = def.pixel ? PIX.snap(py) : py, b = [];
+        const gore = ['#2a0402', '#4a0805', '#8e170c', '#b8361f', '#5a0a06'];
+        for (let i = -7; i <= 7; i++) for (let j = -9; j <= 2; j++) {
+          if (i * i * 0.8 + (j + 3) * (j + 3) > 34 + (i * 7 + j * 3) % 6) continue;
+          b.push([X + i * P, Y + j * P, gore[Math.abs(i * 3 + j * 5) % gore.length]]);
+        }
+        [[-2, -4], [1, -5], [3, -2], [-3, -1], [2, 0], [-5, -6], [5, -5], [0, -8], [-4, 1], [6, -1]].forEach(([i, j]) => b.push([X + i * P, Y + j * P, '#e8dfc8']));
+        for (let t = 1; t < 12; t++) b.push([X + (t % 3 - 1) * P, Y + (2 + t) * P, t < 4 ? '#8e170c' : '#5a0a06']);
+        floor += PIX.blocks([[px - 30, -6, '#3a0806', 20, 2], [px - 12, -9, '#5a0a06', 8, 1], [px + 8, -7, '#e8dfc8', 1, 1], [px - 20, -7, '#e8dfc8', 1, 1]]);
+        out += `<g${attrs}><g class="sw">${PIX.blocks(b)}</g></g>`;
+      } else if (st === 'severed' && def.pixel) {
         const [dx, rot] = p.lay, P = PIX.PX, X = PIX.snap(px), Y = PIX.snap(py);
         const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - 2 * P, '#2a0402', 2, 5], [X - P, Y - P, '#8e170c', 2, 3], [X - 2 * P, Y, '#5a0a06', 1, 1], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1],
           [X, Y + 2 * P, '#7d0f0a', 1, 4], [X - P, Y + 2 * P, '#5a0a06', 1, 2], [X, Y + 7 * P, '#7d0f0a', 1, 1]]);
@@ -775,5 +787,7 @@ const ART = (() => {
       : iconSvg('0 0 32 32', '<rect x="5" y="9" width="22" height="14" rx="7" fill="#cbc1a8" stroke="#0b0806" stroke-width="2"/><path d="M12 10v12M18 10v12" stroke="#8e8468"/><path d="M20 22l8 6" stroke="#cbc1a8" stroke-width="5"/><circle cx="14" cy="16" r="2" fill="#8c1b14"/>');
     return '';
   }
-  return { itemIcon, scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
+  // 怪物某個部位的關節與斷肢落點（處決動畫用）
+  const monPart = (id, part) => { const p = MON[id]().parts[part]; return p && { pivot: p.pivot || [0, -130], lay: p.lay || [60, 90] }; };
+  return { monPart, itemIcon, scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
 })();

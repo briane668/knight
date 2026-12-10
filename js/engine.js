@@ -52,6 +52,10 @@ function erasOf(ids) {
 const hasEra = (f, id) => !!(f.isPlayer && f.eras && f.eras.has(id));
 
 const WIELD_HP = 2.2;
+const PLAYER_ACC = 12; // 主角的基本命中加成
+// 速度：先攻越高越快；快的一方累積「節奏」，滿 1 就在同一回合多出手一次
+const TEMPO_CAP = 2; // 最多是對手的兩倍快
+function speed(f, atk) { return Math.max(4, 12 + derive(f, weaponFor(f, atk)).init + mods(f).init); }
 // carry：一局裡從上一場帶過來的狀態（生命、理智、骨折、繃帶、遺物）
 function makeFighter(src, isPlayer, carry = null) {
   const f = {
@@ -76,7 +80,7 @@ function makeFighter(src, isPlayer, carry = null) {
     const main = f.attacks.reduce((b, a) => a.w > b.w ? a : b);
     const arm = f.attacks.filter(a => a.w === main.w).length === 1 && main.part.find(id => id.startsWith('arm'));
     // 握著武器的手會擋、會躲：比較難砍斷
-    if (arm) { f.wieldArm = arm; const P = f.parts[arm]; P.max = P.hp = Math.round(P.max * WIELD_HP); }
+    if (arm) { f.wieldArm = arm; const P = f.parts[arm]; if (!src.boss) P.max = P.hp = Math.round(P.max * WIELD_HP); }
   }
   f.maxSan = 40 + f.attrs.wil * 5 + (hasEra(f, 'crusader') ? 20 : 0);
   f.san = f.maxSan;
@@ -122,7 +126,7 @@ function derive(f, wp = f.weapon) {
     maxHP: Math.round((20 + a.con * 5 + (big ? 40 : 0)) * (f.talents && f.talents.has('thick') ? 1.15 : 1)) + (era('white') ? 15 : 0) + (era('maximilian') ? 10 : 0),
     maxSTA: 30 + a.con * 2 + a.wil * 3,
     regen: (3 + a.con * 0.5 + a.wil * 0.3) / tier.sta,
-    acc: 58 + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
+    acc: 58 + (f.isPlayer ? PLAYER_ACC : 0) + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
     eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1) + (f.armed && wp.sp && wp.sp.reach || 0) + gearEva + (era('sergeant') ? 8 : 0) + (era('reiter') ? 6 : 0),
     init: a.agi + a.skl * 0.5 - wp.weight * 1.5 + tier.init,
     dmg: wpDmg(wp, a) + (f.relics && f.relics.has('whetstone') && wp.type === 'slash' ? 2 : 0) + (f.relics && f.relics.has('lead') && wp.type === 'blunt' ? 2 : 0),
@@ -201,6 +205,7 @@ function hitChance(a, d, kind, partId, atk, aimed = true) {
   if (ma.downed && atk && !atk.part.includes('head')) h -= 15;
   if (d.hooked) h += 25;
   if (d.exposed) h += 20;
+  if (d.stunned) h += 20; // 暈頭轉向的對手躲不開
   if (exhausted) h -= 25;
   return Math.round(clamp(h, 5, 95));
 }
@@ -358,9 +363,35 @@ class Combat {
       if (f.isPlayer) this.e.exposed = false;
       if (!this.over && act.atk) this.tryGrab(f, target, act.atk);
     }
+    this.extraAction(pAct, eAct);
     if (!this.over) this.endRound();
     if (!this.over && !this.grab && this.e.hp > 0 && mods(this.e).legs === 0 && (!this.moment || this.moment.type === 'down')) this.moment = { type: 'execute' };
     if (!this.over) this.intent = this.enemyAction();
+  }
+
+  // 速度快的一方累積節奏，滿了就在這回合再出手一次
+  extraAction(pAct, eAct) {
+    const p = this.p, e = this.e;
+    if (!this.tempo) this.tempo = { p: 0, e: 0 };
+    const sp = speed(p), se = speed(e, eAct.atk);
+    const fast = sp >= se ? 'p' : 'e', ratio = Math.min(TEMPO_CAP, Math.max(sp, se) / Math.min(sp, se));
+    this.tempo[fast] = Math.min(1.5, this.tempo[fast] + ratio - 1);
+    this.tempo[fast === 'p' ? 'e' : 'p'] = 0;
+    if (this.tempo[fast] < 1 || this.over || this.moment || this.grab) return;
+    const f = fast === 'p' ? p : e, act = fast === 'p' ? pAct : eAct;
+    if (!KIND[act.type] || f.stunned) return;
+    this.tempo[fast] -= 1;
+    if (f.isPlayer) {
+      if (act.part && e.parts[act.part].state === 'severed') return;
+      this.say('你比牠快，趁牠還沒回神又砍了一下！', 'good');
+      this.attack(p, e, act.type === 'power' ? 'attack' : act.type, act.part, null, true, {});
+    } else {
+      const a = this.enemyAction();
+      if (!KIND[a.type]) return;
+      this.say(`${e.name}的動作比你快，又撲了上來！`, 'bad');
+      this.attack(e, p, 'attack', a.part, a.atk, a.aimed ?? true, {});
+      if (!this.over && a.atk) this.tryGrab(e, p, a.atk);
+    }
   }
 
   // 怪物上回合就決定好的下一步；如果出招的肢體已經沒了，重新決定
@@ -487,6 +518,7 @@ class Combat {
     const evil = e.traits.undead || e.traits.unholy;
     const o = [];
     if (head && wp.type === 'slash') o.push({ id: 'behead', label: '斬首', note: '一刀砍下牠的頭・理智 +10' });
+    if (head && wp.blade) o.push({ id: 'pommel', label: '用劍柄砸爛', note: '倒轉劍身，一下一下砸到牠的頭爛掉・生命回復 15%、理智 -4' });
     if (head && wp.type === 'blunt') o.push({ id: 'crush', label: '碎顱', note: '一錘砸爛牠的頭・耐力全滿、理智 +6' });
     if (wp.type === 'pierce' || wp.thrust) o.push({ id: 'impale', label: '釘在地上', note: '從背後貫穿心臟・生命回復 10%、理智 +6' });
     if (head && wp === UNARMED) o.push({ id: 'neck', label: '扭斷脖子', note: '用雙手・理智 +4' });
@@ -499,14 +531,17 @@ class Combat {
     const p = this.p, e = this.e, D = derive(p), wp = mods(p).weapon;
     const heal = r => { const h = Math.min(Math.round(D.maxHP * r), D.maxHP - p.hp); if (h > 0) { p.hp += h; this.say(`（生命 +${h}）`, 'good'); } };
     const evil = e.traits.undead || e.traits.unholy;
-    let head = false;
-    this.fx(p, 'execute');
+    let head = false, crushed = false;
+    this.fx(e, 'exec', { how: choice });
     if (choice === 'behead') {
       this.say(`你踩住${e.name}的背，舉起${wp.name}。一刀，頭滾了出去。`, 'gore'); head = true;
       this.sanity(p, 10, '一切都結束得很乾淨。');
     } else if (choice === 'crush') {
       this.say(`你雙手舉起${wp.name}，對著${e.name}的頭砸下去。一下，兩下。直到沒有形狀。`, 'gore');
-      p.sta = D.maxSTA; this.sanity(p, 6, '你喘著氣，手臂卻充滿力量。');
+      p.sta = D.maxSTA; this.sanity(p, 6, '你喘著氣，手臂卻充滿力量。'); crushed = true;
+    } else if (choice === 'pommel') {
+      this.say(`你倒轉${wp.name}，握住劍身，用柄頭砸向${e.name}的頭。一下。兩下。骨頭塌下去的聲音變得很悶。你沒有停。`, 'gore');
+      heal(0.15); this.sanity(p, -4, '等你停手的時候，那已經不能叫做頭了。'); crushed = true;
     } else if (choice === 'impale') {
       this.say(`你把${wp.name}從${e.name}的背後刺進去，一直刺到石板上。牠抽搐了一陣才不動。`, 'gore');
       heal(0.1); this.sanity(p, 6, '');
@@ -524,7 +559,8 @@ class Combat {
       this.sanity(p, evil ? 20 : 12, evil ? '牠身上的黑氣散了。' : '你覺得自己還是個人。');
     }
     this.executed = choice;
-    if (head) { e.parts.head.state = 'severed'; this.fx(e, 'severed', { part: 'head' }); }
+    if (head) e.parts.head.state = 'severed';
+    if (crushed) e.parts.head.state = 'crushed';
     e.hp = 0;
     this.finish(e, head);
   }

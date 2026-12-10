@@ -715,13 +715,85 @@
     const kb = bodyOf('p'), mb = bodyOf('e');
     if (!kb || !mb) return;
     if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(46 0)'); mb.setAttribute('transform', 'translate(40 0)'); }
-    else if (m && (m.type === 'down' || m.type === 'execute')) mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
+    else if (m && m.type === 'execute') {
+      // 雙腿都沒了：身體落到斷腿上，跪坐在地
+      const hip = sw(mb, 'legR')?.py ?? -80;
+      mb.setAttribute('transform', `translate(0 ${(-hip * 0.85).toFixed(1)})`);
+    }
+    else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
   }
   const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'], execute: ['處決！', '#c02020'] };
   const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud', execute: 'thud' };
   const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => { SFX[CUES[x.kind]](); popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true); }, 200 + i * 250));
+  // ---------- 處決動畫 ----------
+  // 斬首：一刀下去，頭往上飛、劃一道弧線落地；脖子噴血
+  async function execBehead() {
+    const mb = bodyOf('e'), hg = mb && mb.querySelector('[data-part="head"]');
+    await swing('p', true, () => {
+      const at = spot('e', 'head');
+      SFX.sever(); spray(at, 1, 40, true);
+      [200, 450, 750, 1100, 1500].forEach((ms, i) => setTimeout(() => spray(at, 1, 22 - i * 3, i < 3, false), ms));
+      if (!hg) return;
+      const { pivot: [px, py], lay: [dx, rot] } = ART.monPart(combat.monsterId, 'head');
+      const off = (mb.getAttribute('transform') || '').match(/translate\(([-\d.]+) ([-\d.]+)\)/);
+      const ox = off ? +off[1] : 0, oy = off ? +off[2] : 0;
+      const fly = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      fly.innerHTML = hg.querySelector('.sw').innerHTML;
+      mb.parentNode.parentNode.parentNode.appendChild(fly); // 放到不會跟著身體倒下的那一層
+      hg.style.visibility = 'hidden';
+      const spin = rot + 360 * (rot > 0 ? 1 : -1);
+      pending.push(tween(900, k => {
+        const x = lerp(px + ox, px + dx, k), y = lerp(py + oy, -8, easeIn(k)) - 90 * Math.sin(Math.PI * Math.min(1, k * 1.1)) * (1 - k * 0.4);
+        fly.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(spin * easeOut(k)).toFixed(1)}) translate(${-px} ${-py})`);
+      }).then(() => { SFX.thud(); return wait(150); }));
+    }, () => spot('e', 'head'));
+    await Promise.all(pending); pending = [];
+  }
+  // 用劍柄（或錘頭）一下一下砸頭，砸到爛掉
+  async function execSmash(pommel) {
+    const kb = bodyOf('p'), mb = bodyOf('e'), R = sw(kb, 'armR'), hg = mb && mb.querySelector('[data-part="head"] > .sw');
+    const T = spot('e', 'head'), n = 5;
+    const crush = i => {
+      const at = spot('e', 'head');
+      (i > 1 ? SFX.crack : SFX.thunk)(); if (i > 2) SFX.flesh(true);
+      spray(at, 1, 8 + i * 5, i > 2, false); sparks(at, 1);
+      popText('e', ['砰！', '喀！', '喀啦！', '噗滋', '……'][i], '#e0b0a0', 'head', i > 2);
+      if (hg) { const k = (i + 1) / n; hg.style.filter = `brightness(${(1 - k * 0.5).toFixed(2)}) sepia(${k.toFixed(2)}) saturate(${(1 + k * 3).toFixed(1)}) hue-rotate(-30deg)`;
+        const g = hg.parentNode, px = +g.dataset.px, py = +g.dataset.py;
+        hg.setAttribute('transform', `translate(0 ${py}) scale(${(1 + k * 0.25).toFixed(2)} ${(1 - k * 0.45).toFixed(2)}) translate(0 ${-py})`); }
+      cracks();
+    };
+    if (!pommel || !kb || !R) { for (let i = 0; i < n; i++) { await swing('p', i === n - 1, () => crush(i), () => T); await wait(60); } return; }
+    // 劍柄：走近、倒轉劍，找柄頭最接近頭的角度，反覆往下砸
+    const hilt = kb.querySelector('[data-part="armR"] .hilt'), fx = $('fx');
+    const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM())); };
+    const hipY = sw(kb, 'legR')?.py ?? -90;
+    const dx = clamp(T.x - 262 - 120, 0, 150) / SC;
+    const setR = (a, lean, x) => { kb.setAttribute('transform', `translate(${x.toFixed(1)} 0)`); R.sw.setAttribute('transform', `rotate(${lean.toFixed(2)} 0 ${hipY}) rotate(${a.toFixed(2)} ${R.px} ${R.py})`); };
+    await tween(300, k => setR(0, 6 * k, dx * easeOut(k)));
+    let best = { a: -60, d: 1e9 };
+    if (hilt) for (let a = -170; a <= 40; a += 4) { setR(a, 14, dx); const P = pt(hilt), d = Math.hypot(P.x - T.x, P.y - T.y); if (d < best.d) best = { a, d }; }
+    const up = best.a - 75;
+    for (let i = 0; i < n; i++) {
+      await tween(i ? 160 : 240, k => setR(lerp(i ? best.a : 0, up, easeOut(k)), lerp(14, 2, k), dx));
+      await tween(80, k => setR(lerp(up, best.a, k * k), lerp(2, 16, k), dx));
+      crush(i);
+      await wait(i === n - 1 ? 380 : 120);
+    }
+    await tween(320, k => setR(best.a * (1 - easeOut(k)), 16 * (1 - easeOut(k)), dx * (1 - easeOut(k))));
+  }
+  async function playExec(how) {
+    if (how === 'behead') await execBehead();
+    else if (how === 'pommel' || how === 'crush') await execSmash(how === 'pommel');
+    else await swing('p', true, () => { const at = spot('e', how === 'neck' ? 'head' : 'torso'); SFX.flesh(true); spray(at, 1, 24, true); hurt('e'); }, () => spot('e', how === 'neck' ? 'head' : 'torso'));
+    await wait(200);
+    renderScene();
+  }
+
   async function playRound(evs) {
     pending = [];
+    const ex = evs.find(x => x.kind === 'exec');
+    if (ex) return playExec(ex.how);
     const first = evs.findIndex(x => x.kind === 'swing');
     popEvents(first < 0 ? evs : evs.slice(0, first));
     // 依 swing 事件把本回合切成一次次出手
