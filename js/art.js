@@ -269,26 +269,22 @@ const ART = (() => {
         armR: { pivot: [36, -126], droop: 35, lay: [90, -70], svg: PIX.part('ghoul', 'armR') + marks(76, -32, 84, -8), px: d => PIX.part('ghoul', 'armR', d) + marks(76, -32, 84, -8) },
       },
     }),
-    skeleton: () => ({
-      order: ['legL', 'legR', 'torso', 'head', 'armR', 'armL'],
-      parts: {
-        legL: { pivot: [-6, -92], droop: 0, lay: [-40, 90], svg: `${bone([-6, -92], [-14, -50], 5.5)}${bone([-14, -50], [-11, -8], 5)}${shp('M-20-8h16l2 7h-20Z', '#a49b86')}` },
-        torso: { svg: `${shp('M-20-100Q-24-92-16-86H16Q24-92 20-100Z', 'url(#boneG)')}
-          <path d="M0-92V-164" stroke="${INK}" stroke-width="8"/>${Array.from({ length: 9 }, (_, i) => `<rect x="-3.5" y="${-164 + i * 8}" width="7" height="6" rx="1.5" fill="#d9d0bb" stroke="${INK}" stroke-width="1"/>`).join('')}
-          ${shp('M-23-164Q0-172 23-164L19-102Q0-96-19-102Z', 'url(#mailR)', 'opacity=".95"')}<path d="M-19-102l4 8l5-6l5 7l5-7l5 7l5-6l4 6" stroke="#2e241b" stroke-width="2" fill="none"/>
-          <path d="M-8-150h16v18h-16Z" fill="#0d0b09" opacity=".6"/>
-          ${[0, 1, 2, 3].map(i => `<path d="M-${15 - i}${-150 + i * 12}q${15 - i} ${7} ${30 - i * 2} 0" stroke="${INK}" stroke-width="5" fill="none"/><path d="M-${15 - i}${-150 + i * 12}q${15 - i} ${7} ${30 - i * 2} 0" stroke="url(#boneG)" stroke-width="3" fill="none"/>`).join('')}
-          ${shade('M-23-164Q0-172 23-164L19-102Q0-96-19-102Z')}<path d="M-23-166Q0-174 23-166" stroke="url(#boneG)" stroke-width="5"/>` },
-        legR: { pivot: [6, -92], droop: 0, lay: [44, -90], svg: `${bone([6, -92], [13, -50], 5.5)}${bone([13, -50], [20, -8], 5)}${shp('M14-8h18l2 7h-22Z', '#cfc6b2')}` },
-        head: { pivot: [0, -166], bite: [0, -201, 15], droop: 0, lay: [90, 30], svg: `${shp('M-15-180Q-16-200 2-200Q18-200 18-182Q18-172 12-170H-8Q-15-172-15-180Z', 'url(#boneG)')}
-          ${shp('M-2-172h15v8q-8 3-15 0Z', '#c4bba6')}<path d="M1-171v6M5-171v7M9-171v6" stroke="#4a4436" stroke-width="1"/>
-          <ellipse cx="7" cy="-184" rx="5" ry="5.5" fill="#080706"/><ellipse cx="-5" cy="-184" rx="3.8" ry="5" fill="#080706"/>${eye(7, -184, 'eyeC', 4.5)}
-          <path d="M14-176l2 3h-3Z" fill="#080706"/><path d="M-6-198l6 8l-3 6M10-198l-2 6" stroke="#5a5446" stroke-width="1.2" fill="none"/>
-          ${shp('M-17-188Q-18-206 2-208Q22-206 20-188L16-192Q2-198-13-192Z', 'url(#mailR)')}` },
-        armL: { pivot: [-14, -154], droop: 25, lay: [-70, 70], svg: `${bone([-14, -154], [-16, -126], 4.5)}${bone([-16, -126], [0, -114], 4)}${shield('round')}` },
-        armR: { pivot: [18, -156], droop: 120, lay: [60, 160], svg: `<g transform="translate(44 -172) rotate(14)">${wpn('rustsword')}</g>${bone([18, -156], [32, -164], 4.5)}${bone([32, -164], [44, -172], 4)}<circle cx="18" cy="-156" r="7" fill="url(#boneG)" stroke="${INK}" stroke-width="1.4"/>` },
-      },
-    }),
+    skeleton: () => {
+      const sw = `<g transform="translate(44 -172) rotate(14)">${PIX.weapon('oldarming')}${marks(0, 0, TIP.oldarming[0], -TIP.oldarming[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('skeleton', id), px: d => extra + PIX.part('skeleton', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'legR', 'torso', 'head', 'armR', 'armL'],
+        parts: {
+          legL: { pivot: [-7, -92], droop: 0, lay: [-40, 90], ...P('legL') },
+          legR: { pivot: [7, -92], droop: 0, lay: [44, -90], ...P('legR') },
+          torso: P('torso'),
+          head: { pivot: [0, -166], bite: [10, -170, 10], droop: 0, lay: [90, 30], ...P('head') },
+          armR: { pivot: [18, -158], droop: 120, lay: [60, 160], ...P('armR', sw) },
+          armL: { pivot: [-14, -156], droop: 25, lay: [-70, 70], ...P('armL') },
+        },
+      };
+    },
     fallen: () => knight({ head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail', shield: 'none' }, 'greatsword', true),
     orc: () => {
       const ax = `<g transform="translate(80 -172) rotate(18) scale(1.3)">${PIX.weapon('axe')}${marks(0, 0, TIP.axe[0], -TIP.axe[1])}</g>`;
@@ -366,6 +362,83 @@ const ART = (() => {
           legR: { pivot: [8, -56], droop: 0, lay: [44, -90], ...P('legR') },
           head: { pivot: [6, -100], bite: [14, -118, 10], droop: 0, lay: [80, 40], ...P('head') },
           armR: { pivot: [14, -96], droop: 90, lay: [70, 120], svg: kn + PIX.part('goblin', 'armR'), px: d => kn + PIX.part('goblin', 'armR', d) },
+        },
+      };
+    },
+    rat: () => {
+      const P = (id, extra = '') => ({ svg: PIX.part('rat', id) + extra, px: d => PIX.part('rat', id, d) + extra });
+      return {
+        pixel: true, flip: 56,
+        order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-32, -32], droop: 0, lay: [-40, 90], ...P('legL') },
+          armL: { pivot: [18, -34], droop: 20, lay: [40, 90], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [-20, -34], droop: 0, lay: [-30, -90], ...P('legR') },
+          head: { pivot: [36, -46], bite: [82, -40, 11], droop: 0, lay: [70, 60], ...P('head') },
+          armR: { pivot: [30, -36], droop: 30, lay: [60, -90], ...P('armR', marks(46, -12, 60, -2)) },
+        },
+      };
+    },
+    hound: () => {
+      const P = (id, extra = '') => ({ svg: PIX.part('hound', id) + extra, px: d => PIX.part('hound', id, d) + extra });
+      return {
+        pixel: true, flip: 120,
+        order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-44, -92], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [22, -92], droop: 20, lay: [40, 90], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [-30, -94], droop: 0, lay: [-40, -90], ...P('legR') },
+          head: { pivot: [50, -112], bite: [104, -114, 14], droop: 0, lay: [110, 60], ...P('head') },
+          armR: { pivot: [36, -94], droop: 30, lay: [80, -90], ...P('armR', marks(50, -24, 66, -2)) },
+        },
+      };
+    },
+    doctor: () => {
+      const kn = `<g transform="translate(64 -158) rotate(70)">${PIX.weapon('rondel')}${marks(0, 0, TIP.rondel[0], -TIP.rondel[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('doctor', id), px: d => extra + PIX.part('doctor', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-12, -72], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-20, -176], droop: 20, lay: [-80, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [12, -72], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [10, -186], bite: [62, -192, 10], droop: 0, lay: [100, 40], ...P('head') },
+          armR: { pivot: [20, -176], droop: 100, lay: [100, 140], ...P('armR', kn) },
+        },
+      };
+    },
+    ringer: () => {
+      const cl = `<g transform="translate(92 -154) rotate(48) scale(1.05)">${PIX.weapon('clapper')}${marks(0, 0, 0, -PIX.wtip('clapper')[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('ringer', id), px: d => extra + PIX.part('ringer', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'armR', 'head'],
+        parts: {
+          legL: { pivot: [-26, -86], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [-40, -196], droop: 25, lay: [-100, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [22, -86], droop: 0, lay: [70, -90], ...P('legR') },
+          head: { pivot: [40, -170], bite: [72, -166, 12], droop: 0, lay: [120, 40], ...P('head') },
+          armR: { pivot: [26, -168], droop: 130, lay: [110, 150], ...P('armR', cl) },
+        },
+      };
+    },
+    gargoyle: () => {
+      const P = (id, extra = '') => ({ svg: PIX.part('gargoyle', id) + extra, px: d => PIX.part('gargoyle', id, d) + extra });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-20, -88], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-4, -150], droop: 25, lay: [-60, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [10, -92], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [26, -160], bite: [68, -160, 12], droop: 0, lay: [100, 40], ...P('head') },
+          armR: { pivot: [22, -148], droop: 60, lay: [90, 120], ...P('armR', marks(70, -128, 84, -128)) },
         },
       };
     },
@@ -563,15 +636,16 @@ const ART = (() => {
   function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '') {
     const bg = (BG[region] || BG.dungeon)();
     const k = body(knightDef(eq), pStates, false, wounds.p);
-    const m = body(MON[monsterId](), eStates, true, wounds.e);
-    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92 }[monsterId] || 1.0;
-    const fall = (d, dir) => d ? ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"` : '';
+    const md = MON[monsterId](), m = body(md, eStates, true, wounds.e);
+    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92, rat: 1.4, hound: 1.05, doctor: 1.0, ringer: 0.9, gargoyle: 1.0, skeleton: 1.15 }[monsterId] || 1.0;
+    // 四腳動物（def.flip = 身高）：翻肚倒地；其他：往後倒
+    const fall = (d, dir, def) => !d ? '' : def && def.flip ? ` transform="translate(0 ${-def.flip}) scale(1 -1)"` : ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"`;
     return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
       ${bg.back}
       <g>${blood.map(b => `<ellipse cx="${b.x}" cy="${b.y}" rx="${b.r}" ry="${b.r * 0.28}" fill="#4a0a08" opacity="${b.o}"/>`).join('')}</g>
       <ellipse cx="262" cy="300" rx="60" ry="10" fill="url(#shadow)"/><ellipse cx="540" cy="300" rx="${70 * ms}" ry="11" fill="url(#shadow)"/>
       <g transform="translate(262 300) scale(.74)"><g id="kn">${k.floor}<g${fall(dead.p, -1)}><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g></g>
-      <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
+      <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1, md)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
       ${bg.light}
       <g id="pops"></g>
     </svg>`;

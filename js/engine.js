@@ -599,6 +599,7 @@ class Combat {
     if (atk && atk.fx) {
       if (atk.fx.hook && !wasHooked) { d.hooked = true; this.say('肉鉤穿進了你的皮肉，把你往它拖過去。下一擊你躲不開了。', 'bad'); }
       if (atk.fx.sanity) this.sanity(d, atk.fx.sanity, atk.fx.why || '');
+      if (atk.fx.sta && !d.traits.undead) { d.sta = Math.max(0, d.sta + atk.fx.sta); this.say(`${atk.fx.sanity || !atk.fx.why ? nm(d) + '喘不過氣。' : atk.fx.why}（耐力 ${atk.fx.sta}）`, d.isPlayer ? 'bad' : 'good'); }
     }
   }
 

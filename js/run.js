@@ -98,18 +98,18 @@ function newHero(build) {
 // ---------- 區域 ----------
 const REGIONS = {
   crypt: {
-    name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢，死人從墳裡爬了出來，哥布林跟著來撿剩的。', up: 0, extra: 0,
-    foes: [['ghoul', 45], ['zombie', 30], ['goblin', 25]],
+    name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢，死人從墳裡爬了出來，哥布林跟著來撿剩的。老鼠吃死人吃到跟狗一樣大，最深的墓室裡還有骷髏守著門。', up: 0, extra: 0,
+    foes: [['ghoul', 32], ['zombie', 22], ['goblin', 18], ['rat', 16], ['skeleton', 12]],
     boss: { id: 'ghoul', name: '食屍鬼之母', force: ['huge', 'rotten', 'frenzied'], up: 1, say: '巢穴最深處，一個腫脹的身影從骨堆裡站了起來。' },
   },
   abattoir: {
-    name: '廢棄屠宰場', note: '鎮上的舊屠宰場，十年前就關了。最近夜裡又傳出剁肉的聲音，還有獸人在門口站崗。', up: 1, extra: 1, needs: 'crypt',
-    foes: [['orc', 45], ['ghoul', 25], ['zombie', 15], ['goblin', 15]],
+    name: '廢棄屠宰場', note: '鎮上的舊屠宰場，十年前就關了。最近夜裡又傳出剁肉的聲音，還有獸人在門口站崗。被剝了皮的狗在院子裡遊蕩，一個戴鳥嘴面具的醫生在裡面「看診」。', up: 1, extra: 1, needs: 'crypt',
+    foes: [['orc', 34], ['hound', 20], ['doctor', 16], ['ghoul', 12], ['zombie', 8], ['goblin', 10]],
     boss: { id: 'butcher', name: '屠宰者', force: [], up: 0, say: '鐵鉤上掛滿了東西。最大的那個轉過身來。' },
   },
   abbey: {
-    name: '無聲修道院', note: '山上的修道院。主教上個月帶著修士們走進去之後，鐘聲就停了。最近又開始響，但沒有人在敲。', up: 2, extra: 1, needs: 'abattoir', final: true,
-    foes: [['cultist', 50], ['zombie', 20], ['ghoul', 15], ['orc', 15]],
+    name: '無聲修道院', note: '山上的修道院。主教上個月帶著修士們走進去之後，鐘聲就停了。最近又開始響，但沒有人在敲——至少不是活人在敲。屋簷上的石像鬼也不在原來的位置了。', up: 2, extra: 1, needs: 'abattoir', final: true,
+    foes: [['cultist', 36], ['gargoyle', 16], ['ringer', 10], ['zombie', 12], ['ghoul', 10], ['orc', 8], ['doctor', 8]],
     boss: { id: 'bishop', name: '主教', force: [], up: 0, say: '祭壇前跪著一個穿白袍的人。他站起來轉過身，金冠底下那張臉，從中間慢慢裂開了。' },
   },
 };

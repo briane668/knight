@@ -1000,7 +1000,254 @@ const PIX = (() => {
     legR: (() => { const pts = [[14, -70], [22, -38], [20, -10]]; return { hurt: [22, -44, 11], box: [-8, -90, 52, 2], layers: [...limb(pts, 13, 11, VEST.slice(0, 4), false), { shape: poly([[8, -12], [38, -12], [44, 0], [6, 0]], [0, -0.4]), ramp: RED }] }; })(),
   };
 
-  const SPRITES = { ghoul: GHOUL, butcher: BUTCHER, orc: ORCS, goblin: GOBLIN, zombie: ZOMBIE, cultist: CULTIST, bishop: BISHOP };
+  // ======== 新怪物 ========
+  // ---------- 墓鼠：跟狗一樣大的老鼠，毛一塊塊脫落，粉紅色的長尾巴 ----------
+  const RATF = ['#0c0a09', '#1a1614', '#2a2420', '#3c332c', '#504339', '#665647', '#7e6b59', '#9a8670'];
+  const PINK = ['#1a0e0e', '#3a2020', '#5c3634', '#80504a', '#a06a62', '#c08a80'];
+  const mange = (i, j) => ((i * 7 + j * 3) % 11 === 0 ? -2 : (i + j * 2) % 5 === 0 ? -1 : 0);
+  const RAT = {
+    torso: {
+      hurt: [-6, -40, 10], box: [-104, -70, 40, 6],
+      layers: [
+        { shape: capsule(-34, -26, -70, -12, 5, 3.5), ramp: PINK, bias: -0.08 },
+        { shape: capsule(-70, -12, -100, -2, 3.5, 2.5), ramp: PINK, bias: -0.08 },
+        { shape: ellipse(-24, -32, 24, 24), ramp: RATF, pattern: mange },
+        { shape: ellipse(4, -38, 34, 22, -8), ramp: RATF, bias: 0.03, pattern: mange },
+      ],
+      detail: d => {
+        for (let k = 0; k < 6; k++) d.line(-76 + k * 4, -10 + k * 0.6, -76 + k * 4, -6 + k * 0.6, '#3a2020');       // 尾巴上的環紋
+        [[-8, -54], [14, -50], [-30, -48]].forEach(([x, y]) => { d.set(x, y, '#5c3634'); d.set(x + 3, y, '#80504a'); }); // 禿掉的皮
+        d.line(-4, -26, 8, -20, '#4a0a07'); d.set(2, -18, '#2a0604');
+      },
+    },
+    head: {
+      hurt: [52, -46, 9, true], box: [26, -76, 102, -22],
+      layers: [
+        { shape: ellipse(42, -62, 8, 10, -20), ramp: PINK, bias: -0.05 },                                           // 後耳
+        { shape: ellipse(54, -46, 19, 15, 10), ramp: RATF },
+        { shape: poly([[60, -58], [90, -46], [94, -38], [66, -32]], [0.4, -0.1]), ramp: RATF, bias: 0.06 },          // 尖鼻
+        { shape: ellipse(50, -60, 8, 10, -10), ramp: PINK, bias: 0.05 },                                             // 前耳
+      ],
+      detail: d => {
+        d.force(92, -42, '#c08a80'); d.force(95, -42, '#2a1010');                                                        // 鼻頭
+        d.set(66, -50, '#ff3a2a'); d.set(69, -50, '#7a0a06'); d.set(66, -53, '#2a0604');                                // 紅眼
+        d.force(86, -34, '#e8d890'); d.force(86, -31, '#c8b060'); d.force(89, -34, '#e8d890'); d.force(89, -31, '#c8b060'); // 門牙
+        [[80, -44, 100, -50], [80, -42, 102, -40], [78, -40, 96, -32]].forEach(([a, b, c, e]) => d.line(a, b, c, e, '#7e6b59', d.force)); // 鬍鬚
+      },
+    },
+    armR: (() => { const pts = [[30, -36], [40, -18], [48, -4]]; return { hurt: [38, -20, 6], box: boxOf([...pts, [60, 2]], 10), layers: [...limb(pts, 6.5, 4.5, RATF), { shape: ellipse(52, -2, 7, 3), ramp: PINK }], detail: claws(56, -2, [[6, 1], [7, -2]]) }; })(),
+    armL: (() => { const pts = [[18, -34], [24, -18], [30, -4]]; return { hurt: [22, -20, 6], box: boxOf([...pts, [42, 2]], 10), layers: [...limb(pts, 6, 4.5, RATF).map(l => ({ ...l, bias: -0.12 })), { shape: ellipse(34, -2, 6, 3), ramp: PINK, bias: -0.1 }] }; })(),
+    legR: (() => { const pts = [[-20, -34], [-4, -20], [-14, -4]]; return { hurt: [-8, -22, 7], box: [-34, -50, 10, 4], layers: [...limb(pts, 10, 6, RATF), { shape: ellipse(-8, -2, 10, 3), ramp: PINK }] }; })(),
+    legL: (() => { const pts = [[-34, -32], [-22, -18], [-32, -4]]; return { hurt: [-26, -20, 7], box: [-52, -48, -8, 4], layers: [...limb(pts, 9, 5.5, RATF).map(l => ({ ...l, bias: -0.12 })), { shape: ellipse(-26, -2, 9, 3), ramp: PINK, bias: -0.1 }] }; })(),
+  };
+
+  // ---------- 剝皮獵犬：皮被剝掉一半的大狗，露出肌肉和肋骨 ----------
+  const MUSCLE = ['#120303', '#2e0807', '#4e110c', '#6e1c14', '#8e2c1e', '#ad4430', '#c86a50', '#e0927a'];
+  const DFUR = ['#0b0a0a', '#181616', '#272322', '#38322f', '#4a423d', '#5e554e'];
+  const sinew = (i, j) => ((i * 2 + j) % 4 === 0 ? -1 : 0);
+  const HOUND = {
+    torso: {
+      hurt: [8, -96, 13], box: [-90, -140, 66, -64],
+      layers: [
+        { shape: capsule(-56, -104, -80, -128, 5, 3), ramp: MUSCLE, bias: -0.05 },
+        { shape: ellipse(-36, -94, 24, 24), ramp: MUSCLE, pattern: sinew },
+        { shape: ellipse(0, -96, 46, 24, -6), ramp: MUSCLE, pattern: sinew },
+        { shape: ellipse(34, -102, 26, 28), ramp: MUSCLE, bias: 0.04, pattern: sinew },
+        { shape: poly([[-58, -108], [-30, -120], [10, -122], [44, -128], [50, -116], [20, -108], [-20, -104], [-50, -96]], [0, -0.5]), ramp: DFUR, pattern: (i, j) => ((i + j) % 3 === 0 ? -1 : 0) }, // 背上還沒剝的毛
+      ],
+      detail: d => {
+        for (let k = 0; k < 5; k++) { const x = -6 + k * 9; d.line(x, -100, x - 4, -80, '#e8dcc0'); d.line(x + 3, -100, x - 1, -80, '#2a0604'); } // 露出的肋骨
+        [[-40, -112], [24, -114]].forEach(([x, y]) => { for (let t = 0; t < 4; t++) d.set(x + t * 3, y + 6, '#5e554e'); });                // 剝皮的邊
+        d.line(-30, -78, -30, -70, '#6e1c14'); d.set(-30, -67, '#4e110c');
+      },
+    },
+    head: {
+      hurt: [76, -126, 11, true], box: [40, -152, 122, -94],
+      layers: [
+        { shape: capsule(48, -112, 68, -126, 15, 12), ramp: MUSCLE, pattern: sinew },
+        { shape: poly([[64, -148], [58, -136], [70, -136]], [-0.3, -0.5]), ramp: DFUR },                         // 撕破的耳朵
+        { shape: ellipse(76, -128, 18, 15), ramp: DFUR },
+        { shape: poly([[80, -136], [112, -126], [114, -118], [84, -114]], [0.4, -0.2]), ramp: DFUR, bias: 0.05 }, // 上顎
+        { shape: poly([[82, -112], [110, -110], [104, -100], [82, -102]], [0.3, 0.2]), ramp: MUSCLE, bias: -0.08 }, // 下顎
+        { shape: poly([[84, -114], [112, -116], [110, -111], [84, -111]], [0, 0]), ramp: ['#0a0202', '#1a0404'], line: false }, // 張開的嘴
+      ],
+      detail: d => {
+        [88, 94, 100, 106].forEach(x => { d.force(x, -116, '#eee6cc'); d.force(x + 2, -110, '#d0c6a8'); });
+        d.set(80, -132, '#ffd040'); d.set(83, -132, '#8a4a00');
+        d.force(114, -122, '#1a1010');
+        d.line(96, -104, 98, -96, '#8e2c1e', d.force); d.force(98, -93, '#4e110c');                                // 口水和血
+      },
+    },
+    armR: (() => { const pts = [[36, -94], [44, -54], [48, -16], [56, -6]]; return { hurt: [44, -56, 7], box: boxOf([...pts, [70, 2]], 12), layers: limb(pts, 9, 5, MUSCLE, false), detail: claws(58, -4, [[8, 3], [10, 0], [7, -3]]) }; })(),
+    armL: (() => { const pts = [[22, -92], [26, -52], [28, -16], [36, -6]]; return { hurt: [26, -54, 7], box: boxOf([...pts, [48, 2]], 12), layers: limb(pts, 8.5, 5, MUSCLE, false).map(l => ({ ...l, bias: -0.14 })), detail: claws(38, -4, [[7, 3], [9, 0]]) }; })(),
+    legR: (() => { const pts = [[-30, -94], [-14, -62], [-32, -34], [-24, -6]]; return { hurt: [-18, -64, 8], box: boxOf([...pts, [-10, 2]], 14), layers: limb(pts, 13, 5.5, MUSCLE, false), detail: claws(-22, -4, [[8, 3], [10, 0]]) }; })(),
+    legL: (() => { const pts = [[-44, -92], [-30, -60], [-48, -32], [-42, -6]]; return { hurt: [-34, -62, 8], box: boxOf([...pts, [-28, 2]], 14), layers: limb(pts, 12, 5, MUSCLE, false).map(l => ({ ...l, bias: -0.14 })) }; })(),
+  };
+
+  // ---------- 瘟疫醫生：鳥嘴面具、寬邊帽、蠟布長袍，一手手術刀、一手香爐 ----------
+  const WAX = ['#060608', '#0f0f13', '#18181e', '#23232b', '#303039', '#3f3f4a', '#52525e'];
+  const GLASS = ['#2a1e08', '#5a4614', '#9a8030', '#d8c060', '#f8eeb0'];
+  const BRASS = ['#1e1406', '#3e2c0e', '#6a4e1c', '#967234', '#c09a50', '#e0c27a'];
+  const DOCTOR = {
+    torso: {
+      hurt: [4, -140, 13], box: [-48, -200, 50, -56],
+      layers: [
+        { shape: poly([[-26, -186], [26, -186], [36, -110], [46, -60], [-44, -60], [-34, -110]], [0, -0.15]), ramp: WAX, pattern: i => (i % 5 === 0 ? -1 : 0) },
+        { shape: ellipse(0, -176, 32, 15), ramp: WAX, bias: 0.06 },                                               // 披肩
+        { shape: ellipse(0, -120, 31, 4), ramp: LEATHER.slice(0, 5) },
+        { shape: ellipse(-18, -110, 7, 8), ramp: LEATHER.slice(0, 5), bias: 0.05 },                              // 腰包
+        { shape: ellipse(20, -110, 5, 9), ramp: GLASS, bias: -0.1 },                                              // 藥瓶
+      ],
+      detail: d => {
+        [-160, -146, -132].forEach(y => d.force(-4, y, '#967234'));                                               // 銅扣
+        d.line(-2, -176, -2, -64, '#060608');
+        [[-30, -90], [28, -80], [6, -70]].forEach(([x, y]) => { d.line(x, y, x + 2, y + 8, '#2a0604'); });
+        d.set(20, -116, '#5a8030'); d.set(20, -113, '#3a6020');                                                     // 瓶子裡綠色的東西
+      },
+    },
+    head: {
+      hurt: [14, -206, 9, true], box: [-28, -264, 82, -180],
+      layers: [
+        { shape: ellipse(12, -206, 18, 20), ramp: LEATHER.slice(0, 6), bias: -0.05 },
+        { shape: poly([[22, -214], [70, -194], [74, -188], [24, -190]], [0.4, -0.1]), ramp: LEATHER, bias: 0.05 },  // 鳥嘴
+        { shape: ellipse(22, -212, 6, 6), ramp: GLASS, bias: 0.1 },                                                // 玻璃眼
+        { shape: ellipse(10, -228, 36, 6), ramp: WAX, bias: 0.05 },                                                // 帽緣
+        { shape: poly([[-8, -230], [28, -230], [26, -258], [-6, -256]], [0, -0.3]), ramp: WAX },                  // 帽頂
+      ],
+      detail: d => {
+        d.force(24, -214, '#fffbe0'); d.line(18, -212, 26, -212, '#1e1406');
+        for (let x = 30; x <= 62; x += 6) d.force(x, -199 + (x - 30) * 0.32, '#22150c');                              // 鳥嘴上的縫線
+        d.force(40, -194, '#c09a50'); d.line(-6, -232, 26, -232, '#3e2c0e');
+      },
+    },
+    armR: (() => { const pts = [[20, -176], [40, -146], [60, -156]]; return { hurt: [40, -150, 9], box: boxOf([...pts, [70, -156]], 16), layers: [...limb(pts, 10, 8, WAX), { shape: ellipse(64, -156, 7, 7), ramp: LEATHER.slice(0, 5) }] }; })(),
+    armL: (() => { const pts = [[-20, -176], [-30, -140], [-16, -114]]; return { hurt: [-28, -142, 9], box: boxOf([...pts, [-32, -60], [0, -60]], 16), layers: [...limb(pts, 10, 8, WAX), { shape: ellipse(-14, -110, 7, 7), ramp: LEATHER.slice(0, 5) }, { shape: ellipse(-14, -76, 11, 10), ramp: BRASS }, { shape: poly([[-22, -86], [-6, -86], [-10, -94], [-18, -94]], [0, -0.4]), ramp: BRASS, bias: 0.1 }],
+      detail: d => {
+        for (let k = 0; k < 6; k++) d.force(-14 + (k % 2), -104 + k * 2.5, k % 2 ? '#967234' : '#3e2c0e');          // 鏈子
+        [[-14, -76], [-8, -72], [-18, -70]].forEach(([x, y]) => d.set(x, y, '#1e1406'));                              // 香爐上的孔
+        [[-6, -96, '#6a7a50'], [-2, -104, '#4e5c3a'], [-8, -112, '#3a4430'], [0, -118, '#2e3628']].forEach(([x, y, c]) => d.force(x, y, c)); // 綠煙
+      } }; })(),
+    legL: (() => { const pts = [[-12, -70], [-14, -38], [-14, -10]]; return { hurt: [-14, -44, 9], box: [-40, -90, 10, 2], layers: [...limb(pts, 11, 9, WAX), { shape: poly([[-26, -14], [-4, -14], [0, 0], [-28, 0]], [0, -0.4]), ramp: LEATHER.slice(0, 5) }] }; })(),
+    legR: (() => { const pts = [[12, -70], [18, -38], [18, -10]]; return { hurt: [18, -44, 9], box: [-8, -90, 46, 2], layers: [...limb(pts, 11, 9, WAX), { shape: poly([[8, -14], [32, -14], [38, 0], [6, 0]], [0, -0.4]), ramp: LEATHER.slice(0, 5) }] }; })(),
+  };
+
+  // ---------- 敲鐘人：被鐘聲震聾的駝子，拖著拆下來的鐵鐘舌 ----------
+  const PALL = ['#120c0a', '#2a1c16', '#463026', '#664638', '#86604c', '#a67c64', '#c49a80', '#dcb89c'];
+  const RAGS = ['#0d0a07', '#1d1710', '#2e251a', '#413526', '#564733', '#6c5b42'];
+  const RINGER = {
+    torso: {
+      hurt: [10, -150, 16], box: [-84, -248, 72, -70],
+      layers: [
+        { shape: ellipse(-22, -194, 48, 44, -20), ramp: RAGS, pattern: (i, j) => ((i * 3 + j) % 5 === 0 ? -1 : 0) },   // 駝峰
+        { shape: ellipse(8, -140, 50, 56), ramp: PALL },
+        { shape: poly([[-44, -126], [52, -130], [58, -76], [-50, -76]], [0, -0.15]), ramp: RAGS, pattern: (i, j) => (j % 5 === 0 ? -1 : 0) },
+        { shape: ellipse(4, -126, 50, 6), ramp: BURLAP, bias: 0.05 },                                                  // 腰上的鐘繩
+      ],
+      detail: d => {
+        for (let k = 0; k < 12; k++) d.set(-30 + k * 6, -200 + k * 6, k % 2 ? '#735936' : '#3f2e1a');               // 斜背的鐘繩
+        [[-10, -160], [24, -150], [0, -140]].forEach(([x, y]) => d.line(x, y, x + 8, y + 2, '#664638'));              // 肚子上的皺褶
+        d.line(30, -100, 34, -86, '#2a0604');
+      },
+    },
+    head: {
+      hurt: [58, -178, 11, true], box: [24, -212, 92, -144],
+      layers: [
+        { shape: ellipse(58, -178, 22, 23), ramp: PALL },
+        { shape: poly([[36, -186], [62, -184], [60, -174], [36, -176]], [0, -0.3]), ramp: ['#2e2a22', '#5a5444', '#8a8270', '#b8ae98', '#d8d0bc'] }, // 包住耳朵的布
+      ],
+      detail: d => {
+        d.set(68, -190, '#f0f0e8'); d.set(71, -190, '#c8c8c0'); d.set(68, -187, '#1a0806'); d.line(62, -196, 76, -195, '#463026'); d.set(80, -180, '#463026');               // 白濁的眼
+        d.line(64, -166, 78, -164, '#1a0806'); [67, 73].forEach(x => d.force(x, -168, '#c8b890'));                    // 缺牙的嘴
+        d.set(48, -186, '#6a2010'); d.set(51, -185, '#4a1008');                                                       // 布上滲出的血
+      },
+    },
+    armR: (() => { const pts = [[26, -168], [58, -128], [88, -150]]; return { hurt: [56, -134, 12], box: boxOf([...pts, [104, -152]], 22), layers: [...limb(pts, 17, 13, PALL), { shape: ellipse(92, -152, 13, 12), ramp: PALL, bias: 0.05 }] }; })(),
+    armL: (() => { const pts = [[-40, -196], [-64, -150], [-46, -110]]; return { hurt: [-60, -152, 12], box: boxOf([...pts, [-46, -90]], 22), layers: [...limb(pts, 16, 13, PALL).map(l => ({ ...l, bias: -0.08 })), { shape: ellipse(-44, -104, 13, 12), ramp: PALL, bias: -0.05 }],
+      detail: claws(-40, -96, [[-6, 12], [2, 13], [8, 10]]) }; })(),
+    legL: (() => { const pts = [[-26, -84], [-32, -46], [-28, -14]]; return { hurt: [-30, -50, 12], box: [-62, -104, 6, 2], layers: [...limb(pts, 18, 15, RAGS), { shape: poly([[-46, -14], [-12, -14], [-6, 0], [-50, 0]], [0, -0.4]), ramp: PALL, bias: -0.08 }] }; })(),
+    legR: (() => { const pts = [[22, -84], [30, -46], [30, -14]]; return { hurt: [28, -50, 12], box: [-4, -104, 64, 2], layers: [...limb(pts, 18, 15, RAGS), { shape: poly([[12, -14], [48, -14], [56, 0], [8, 0]], [0, -0.4]), ramp: PALL, bias: -0.08 }] }; })(),
+  };
+  WSPEC.clapper = { box: [-26, -156, 26, 34], tip: [0, 146], layers: [{ shape: capsule(0, 28, 0, -100, 5), ramp: IRON, bias: 0.1 }, { shape: ellipse(0, 30, 8, 6), ramp: IRON, bias: 0.15 }, { shape: ellipse(0, -122, 20, 30), ramp: IRON, bias: 0.05 }],
+    detail: d => { d.line(-8, -138, -10, -110, '#9aa0a0'); for (let y = -130; y <= -100; y += 9) d.set(10, y, '#5a2a10'); } };
+
+  // ---------- 石像鬼：從屋簷上爬下來的石頭怪物，蹲著、背上一對石翼 ----------
+  const STONE = ['#0c0c0e', '#1a1a1e', '#2a2a2e', '#3c3c40', '#504f52', '#676568', '#807d7e', '#9d9a98'];
+  const STONE_D = STONE.slice(0, 6);
+  const grain = (i, j) => ((i * 5 + j * 3) % 13 === 0 ? -2 : (i * 2 + j) % 7 === 0 ? -1 : 0);
+  const moss = (cx, cy) => d => { [[0, 0], [3, 0], [0, 3], [-3, 3], [3, 3]].forEach(([a, b], k) => d.set(cx + a, cy + b, k % 2 ? '#3a4a24' : '#56682e')); };
+  const GARGOYLE = {
+    torso: {
+      hurt: [8, -126, 13], box: [-112, -244, 60, -70],
+      layers: [
+        { shape: poly([[-6, -168], [-40, -236], [-62, -214], [-84, -240], [-96, -206], [-116, -214], [-112, -180], [-80, -170], [-60, -150], [-30, -140]], [-0.3, -0.4]), ramp: ['#08080a', '#121216', '#1c1c20', '#28282c', '#36363a'], pattern: grain }, // 後翼
+        { shape: ellipse(-2, -118, 34, 42, -20), ramp: STONE, pattern: grain },
+        { shape: ellipse(18, -140, 24, 26), ramp: STONE, bias: 0.04, pattern: grain },
+        { shape: poly([[6, -166], [-14, -232], [-32, -206], [-52, -228], [-62, -196], [-80, -200], [-70, -170], [-40, -152]], [-0.2, -0.45]), ramp: STONE.slice(1, 7), bias: -0.02, pattern: grain }, // 前翼
+      ],
+      detail: d => {
+        [[-14, -230], [-52, -226], [-80, -200]].forEach(([x, y]) => { d.line(2, -168, x, y, '#807d7e'); d.line(3, -166, x + 2, y + 2, '#1a1a1e'); }); // 翼骨
+        [[-40, -234], [-84, -238], [-116, -212]].forEach(([x, y]) => d.line(-8, -166, x, y, '#3c3c40'));
+        d.line(6, -150, 14, -120, '#0c0c0e'); d.line(14, -120, 8, -104, '#0c0c0e');                               // 裂縫
+        moss(-16, -100)(d); moss(24, -150)(d); moss(-40, -196)(d);
+      },
+    },
+    head: {
+      hurt: [44, -168, 12, true], box: [10, -212, 96, -132],
+      layers: [
+        { shape: poly([[30, -182], [20, -204], [38, -186]], [-0.3, -0.5]), ramp: STONE, bias: 0.05 },              // 角
+        { shape: ellipse(44, -168, 24, 21), ramp: STONE, pattern: grain },
+        { shape: poly([[54, -176], [88, -166], [86, -150], [56, -150]], [0.4, -0.1]), ramp: STONE, bias: 0.05, pattern: grain }, // 嘴
+        { shape: poly([[42, -184], [52, -200], [54, -182]], [-0.2, -0.5]), ramp: STONE, bias: 0.1 },              // 前角
+      ],
+      detail: d => {
+        d.force(60, -174, '#ff8a2a'); d.force(63, -174, '#ffd070'); d.force(60, -171, '#8a2a00'); d.line(52, -180, 66, -178, '#0c0c0e');               // 發光的眼
+        d.line(60, -158, 86, -159, '#0c0c0e'); [64, 70, 76, 82].forEach(x => { d.force(x, -161, '#c8c4bc'); d.force(x + 2, -155, '#a8a49c'); });
+        moss(32, -160)(d);
+      },
+    },
+    armR: (() => { const pts = [[22, -148], [48, -116], [70, -128]]; return { hurt: [46, -120, 8], box: boxOf([...pts, [86, -128]], 14), layers: limb(pts, 10, 8, STONE).map(l => ({ ...l, pattern: grain })), detail: claws(72, -128, [[10, -6], [13, 0], [10, 6]]) }; })(),
+    armL: (() => { const pts = [[-4, -150], [-12, -112], [6, -90]]; return { hurt: [-10, -116, 8], box: boxOf([...pts, [18, -76]], 14), layers: limb(pts, 9.5, 8, STONE_D).map(l => ({ ...l, bias: -0.08 })), detail: claws(8, -88, [[8, 8], [12, 4], [12, -2]]) }; })(),
+    legR: (() => { const pts = [[10, -92], [36, -66], [22, -34], [34, -8]]; return { hurt: [30, -64, 9], box: boxOf([...pts, [50, 2]], 16), layers: limb(pts, 14, 7, STONE).map(l => ({ ...l, pattern: grain })), detail: claws(36, -6, [[9, 4], [12, 1]]) }; })(),
+    legL: (() => { const pts = [[-20, -88], [-4, -60], [-26, -34], [-14, -8]]; return { hurt: [-8, -60, 9], box: boxOf([...pts, [0, 2]], 16), layers: limb(pts, 13, 7, STONE_D).map(l => ({ ...l, bias: -0.1 })), detail: claws(-12, -6, [[9, 4], [12, 1]]) }; })(),
+  };
+
+  // ---------- 骷髏衛兵：殘破的鎖子甲、圓盾、鏽劍 ----------
+  const BONE6 = ['#1a170f', '#2a261c', '#5c5442', '#958a6e', '#c4b996', '#e9e0c4'];
+  const bones = (pts, r) => limb(pts, r, r * 0.9, BONE6);
+  const SKELETON = {
+    torso: {
+      hurt: [0, -134, 11], box: [-30, -176, 30, -80],
+      layers: [
+        { shape: capsule(0, -94, 0, -166, 4.5), ramp: BONE6 },
+        { shape: poly([[-21, -102], [21, -102], [16, -86], [-16, -86]], [0, -0.3]), ramp: BONE6, bias: 0.05 },         // 骨盆
+        { shape: poly([[-23, -166], [23, -166], [21, -110], [12, -104], [2, -112], [-8, -104], [-21, -110]], [0, -0.15]), ramp: MAILR, pattern: mailPat }, // 破鎖甲
+        { shape: ellipse(0, -166, 25, 5), ramp: BONE6, bias: 0.1 },                                                    // 鎖骨
+      ],
+      detail: d => {
+        for (let k = 0; k < 3; k++) { const y = -150 + k * 12; d.line(-14 + k, y, 14 - k, y, '#1a170f'); d.line(-13 + k, y + 3, 13 - k, y + 3, '#c4b996'); } // 從破洞看到的肋骨
+        d.line(-12, -112, 10, -112, '#2b3034');
+      },
+    },
+    head: {
+      hurt: [4, -188, 9, true], box: [-22, -210, 28, -160],
+      layers: [
+        { shape: ellipse(3, -188, 16, 17), ramp: BONE6 },
+        { shape: poly([[-2, -176], [17, -176], [15, -164], [0, -164]], [0.3, 0.2]), ramp: BONE6, bias: -0.06 },     // 下顎
+      ],
+      detail: d => {
+        [[10, -190], [-2, -190]].forEach(([x, y], k) => { for (let a = -3; a <= 3; a += 3) for (let b = -3; b <= 3; b += 3) d.set(x + a, y + b, '#080706'); d.set(x, y, k ? '#3a1a10' : '#ff5a3a'); });
+        d.set(15, -182, '#080706'); d.line(1, -172, 15, -172, '#2a261c'); [4, 8, 12].forEach(x => d.set(x, -169, '#2a261c'));
+        d.line(-6, -202, 0, -194, '#5c5442');
+      },
+    },
+    armR: (() => { const pts = [[18, -158], [32, -150], [44, -170]]; return { hurt: [30, -152, 6], box: boxOf(pts, 12), layers: bones(pts, 5) }; })(),
+    armL: (() => { const pts = [[-14, -156], [-18, -128], [-2, -118]]; return { hurt: [-16, -132, 6], box: boxOf([...pts, [26, -92], [26, -152]], 16), layers: [...bones(pts, 5), { shape: ellipse(6, -122, 27, 29), ramp: STEEL.slice(0, 6), bias: -0.05 }, { shape: ellipse(6, -122, 23, 25), ramp: WOOD, pattern: (i, j) => (i % 3 === 0 ? -1 : 0) }, { shape: ellipse(8, -122, 7, 7), ramp: STEEL, bias: 0.1 }],
+      detail: d => { d.line(-10, -138, 18, -106, '#100905'); d.line(-6, -100, 10, -96, '#100905'); } }; })(),
+    legL: (() => { const pts = [[-7, -92], [-14, -50], [-11, -10]]; return { hurt: [-12, -54, 6], box: [-34, -104, 8, 2], layers: [...bones(pts, 5.5), { shape: poly([[-22, -10], [-2, -10], [2, 0], [-24, 0]], [0, -0.4]), ramp: BONE6, bias: -0.08 }] }; })(),
+    legR: (() => { const pts = [[7, -92], [13, -50], [18, -10]]; return { hurt: [12, -54, 6], box: [-6, -104, 40, 2], layers: [...bones(pts, 5.5), { shape: poly([[12, -10], [32, -10], [36, 0], [10, 0]], [0, -0.4]), ramp: BONE6, bias: -0.04 }] }; })(),
+  };
+
+  const SPRITES = { ghoul: GHOUL, butcher: BUTCHER, orc: ORCS, goblin: GOBLIN, zombie: ZOMBIE, cultist: CULTIST, bishop: BISHOP, rat: RAT, hound: HOUND, doctor: DOCTOR, ringer: RINGER, gargoyle: GARGOYLE, skeleton: SKELETON };
   const cache = {};
   function knightPart(eq, id, damaged = false) {
     const key = 'k' + id + [eq.head, eq.under, eq.coat, eq.torso, eq.arms, eq.legs, eq.shield, eq._grip].join() + damaged;
