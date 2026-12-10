@@ -46,11 +46,11 @@ const LOAD_TIERS = [
 // critPen 暴擊時無視的護甲比例
 const WEAPONS = {
   longsword:  { name: '長劍',     weight: 1.4, base: 8, type: 'slash',  hands: 1, req: 8,  acc: 5,   crit: 5,  critPen: 0.5, blade: 'bal', grade: 2, note: '均衡可靠，對無甲目標致命' },
-  mace:       { name: '釘頭錘',   weight: 1.8, base: 8, type: 'blunt',  hands: 1, req: 9,  acc: 0,   crit: 0,  critPen: 0.5, note: '鈍擊穿透護甲，骨頭的剋星' },
-  axe:        { name: '戰斧',     weight: 1.9, base: 8, type: 'slash',  hands: 1, req: 10, acc: -5,  crit: 8,  critPen: 0.5, note: '劈砍沉重，容易造成大量出血' },
+  mace:       { name: '釘頭錘',   weight: 1.8, base: 8, type: 'blunt',  hands: 1, req: 9,  acc: 0,   crit: 0,  critPen: 0.5, fam: 'blunt', grade: 2, note: '鈍擊穿透護甲，骨頭的剋星' },
+  axe:        { name: '戰斧',     weight: 1.9, base: 8, type: 'slash',  hands: 1, req: 10, acc: -5,  crit: 8,  critPen: 0.5, fam: 'axe', grade: 2, note: '劈砍沉重，容易造成大量出血' },
   rondel:     { name: '穿甲短劍', weight: 0.5, base: 7, type: 'pierce', hands: 1, req: 5,  acc: 10,  crit: 15, critPen: 1.0, note: '輕快精準，暴擊時完全無視護甲' },
   greatsword: { name: '雙手巨劍', weight: 3.2, base: 9, type: 'slash',  hands: 2, req: 13, acc: 0,   crit: 5,  critPen: 0.5, blade: 'str', grade: 2, note: '巨大威力，但極耗體力且無法持盾' },
-  warhammer:  { name: '長柄戰錘', weight: 3.0, base: 7, type: 'blunt',  hands: 2, req: 12, acc: -5,  crit: 5,  critPen: 0.5, note: '專為擊碎板甲而生' },
+  warhammer:  { name: '長柄戰錘', weight: 3.0, base: 7, type: 'blunt',  hands: 2, req: 12, acc: -5,  crit: 5,  critPen: 0.5, fam: 'blunt', grade: 2, note: '專為擊碎板甲而生' },
   // ---------- 劍：三條路線，每條從便宜到名匠打造 ----------
   // blade：bal 均衡、str 力量（越重越痛）、agi 敏捷（fin：傷害看敏捷，reqAgi 敏捷需求）；grade 1–4 是做工等級
   oldarming:  { name: '生鏽的武裝劍', weight: 1.3, base: 6, type: 'slash', hands: 1, req: 7, acc: 0, crit: 3, critPen: 0.5, rare: true, blade: 'bal', grade: 1, years: '1100–1350', note: '從某個死人手上拔下來的，刃口都是缺口。總比空手好。' },
@@ -66,16 +66,31 @@ const WEAPONS = {
   sidesword:  { name: '側劍', weight: 1.1, base: 6, type: 'slash', hands: 1, req: 7, reqAgi: 11, fin: true, acc: 7, crit: 9, critPen: 0.5, rare: true, blade: 'agi', grade: 2, years: '1500–1600', note: '義大利的 spada da lato，護手多了護指環，劍身細長。傷害看敏捷。' },
   rapier:     { name: '刺劍', weight: 1.2, base: 7, type: 'pierce', hands: 1, req: 7, reqAgi: 13, fin: true, acc: 10, crit: 14, critPen: 0.75, rare: true, blade: 'agi', grade: 3, years: '1550–1650', note: '纏繞的護手籃包住整隻手，劍身又長又細，專門刺。傷害看敏捷。' },
   smallsword: { name: '宮廷小劍', weight: 0.7, base: 8, type: 'pierce', hands: 1, req: 6, reqAgi: 15, fin: true, acc: 15, crit: 18, critPen: 0.9, rare: true, blade: 'agi', grade: 4, years: '1650–1780', note: '紳士佩帶的細劍，三稜劍身輕得像根針，快到看不見。傷害看敏捷，暴擊幾乎無視護甲。' },
+  // ---------- 斧：越好的斧刃越寬、越容易砍出血 ----------
+  hatchet:    { name: '手斧', weight: 1.0, base: 6, type: 'slash', hands: 1, req: 7, acc: 2, crit: 6, critPen: 0.5, rare: true, fam: 'axe', grade: 1, years: '800–1500', sp: { bleed: 10 }, note: '劈柴用的小斧頭，什麼人家裡都有一把。輕、便宜。砍中時額外出血 +10%。' },
+  woodaxe:    { name: '伐木斧', weight: 1.8, base: 6, type: 'slash', hands: 1, req: 9, acc: -6, crit: 5, critPen: 0.5, rare: true, fam: 'axe', grade: 1, sp: { bleed: 10 }, note: '樵夫的斧頭，斧頭很厚，不是拿來打仗的。笨重但便宜。' },
+  bearded:    { name: '鬍鬚斧', weight: 1.5, base: 8, type: 'slash', hands: 1, req: 9, acc: 0, crit: 8, critPen: 0.5, rare: true, fam: 'axe', grade: 2, years: '700–1200', sp: { bleed: 15, unblock: true }, note: '斧刃下緣往下垂成「鬍子」，可以勾住盾牌往下扯（格擋減半）。維京人的愛用。' },
+  horseman:   { name: '騎兵戰斧', weight: 1.6, base: 9, type: 'slash', hands: 1, req: 10, acc: 2, crit: 9, critPen: 0.6, rare: true, fam: 'axe', grade: 3, years: '1350–1550', sp: { bleed: 20 }, note: '窄刃加背刺的單手斧，騎士從馬上往下劈。出血 +20%。' },
+  daneaxe:    { name: '丹麥長斧', weight: 2.6, base: 10, type: 'slash', hands: 2, req: 12, acc: -3, crit: 10, critPen: 0.5, rare: true, fam: 'axe', grade: 3, years: '1000–1300', sp: { bleed: 25 }, note: '長柄上一片又寬又薄的月形斧刃，哈斯丁戰役裡英格蘭親衛一斧能劈倒一匹馬。出血 +25%。' },
+  gildedaxe:  { name: '鍍金騎士斧', weight: 1.7, base: 10, type: 'slash', hands: 1, req: 11, acc: 4, crit: 10, critPen: 0.6, rare: true, fam: 'axe', grade: 4, years: '1450–1550', sp: { bleed: 25 }, note: '刃面蝕刻、柄上包著鍍金銅片，王公的戰斧。又準又利，出血 +25%。' },
+  pollaxe:    { name: '波拉斧', weight: 2.8, base: 11, type: 'slash', hands: 2, req: 13, acc: 0, crit: 10, critPen: 0.75, rare: true, fam: 'axe', grade: 4, years: '1400–1550', sp: { bleed: 20, stun: 10 }, note: '騎士徒步決鬥用的長柄斧：前面斧刃、背面錘頭、頂端長刺，柄上有鐵條護著。出血 +20%、暈眩 +10%。' },
+  // ---------- 錘：越好的錘頭越能把力道送進板甲裡 ----------
+  cudgel:     { name: '包鐵木棍', weight: 1.4, base: 6, type: 'blunt', hands: 1, req: 7, acc: 0, crit: 0, critPen: 0.5, rare: true, fam: 'blunt', grade: 1, note: '一根硬木棍，頭上釘了幾圈鐵箍。窮人的武器。' },
+  maul:       { name: '大木槌', weight: 3.4, base: 4, type: 'blunt', hands: 2, req: 12, acc: -12, crit: 3, critPen: 0.5, rare: true, fam: 'blunt', grade: 1, sp: { stun: 10 }, note: '打木樁用的大槌子，弓箭手也拿來敲木樁。慢得要命，打中就倒。暈眩 +10%。' },
+  hhammer:    { name: '騎兵錘', weight: 1.4, base: 7, type: 'blunt', hands: 1, req: 8, acc: 3, crit: 8, critPen: 0.5, rare: true, fam: 'blunt', grade: 2, years: '1400–1600', sp: { stun: 8 }, note: '小小的錘面加一根背刺，單手就能揮得很快。暈眩 +8%。' },
+  flanged:    { name: '鐵翼錘', weight: 1.7, base: 9, type: 'blunt', hands: 1, req: 10, acc: 2, crit: 4, critPen: 0.5, rare: true, fam: 'blunt', grade: 3, years: '1300–1500', sp: { stun: 12 }, note: '錘頭是一圈鐵翼，力量集中在窄邊上，能把板甲打凹。暈眩 +12%。' },
+  gothicmace: { name: '哥德式凸緣錘', weight: 1.6, base: 11, type: 'blunt', hands: 1, req: 11, acc: 4, crit: 6, critPen: 0.5, rare: true, fam: 'blunt', grade: 4, years: '1470–1500', sp: { stun: 15 }, note: '整支鐵打的，凸緣剪成哥德式的尖拱，跟哥德式盔甲是一對。暈眩 +15%。' },
+  lucerne:    { name: '琉森錘', weight: 3.0, base: 10, type: 'blunt', hands: 2, req: 13, acc: -2, crit: 8, critPen: 0.75, rare: true, fam: 'blunt', grade: 4, years: '1400–1600', sp: { stun: 15, reach: 3 }, note: '瑞士的長柄錘：三爪錘面、背後長鉤、頂端長刺。暈眩 +15%，長度讓閃避 +3。' },
   // 特殊武器：不能在開局選，要在地牢裡撿、或跟鐵匠買。sp 裡是特殊效果（寫在 engine.js）
   falchion:   { name: '彎刀',     weight: 1.6, base: 8, type: 'slash',  hands: 1, req: 9,  acc: 0,   crit: 8,  critPen: 0.5, rare: true, blade: 'str', grade: 2, sp: { limb: 1.25 }, note: '彎刃專挑手腳：攻擊四肢傷害 +25%' },
   spear:      { name: '長矛',     weight: 2.4, base: 7, type: 'pierce', hands: 2, req: 10, acc: 5,   crit: 10, critPen: 0.75, rare: true, sp: { reach: 6 }, note: '長度就是防禦：閃避 +6，出手又準' },
-  flail:      { name: '連枷',     weight: 2.3, base: 9, type: 'blunt',  hands: 1, req: 11, acc: -3,  crit: 5,  critPen: 0.5, rare: true, sp: { stun: 20, unblock: true }, note: '鏈球會繞過盾牌（格擋減半），暈眩機率 +20%' },
+  flail:      { name: '連枷',     weight: 2.3, base: 9, type: 'blunt',  hands: 1, req: 11, acc: -3,  crit: 5,  critPen: 0.5, rare: true, fam: 'blunt', grade: 3, sp: { stun: 20, unblock: true }, note: '鏈球會繞過盾牌（格擋減半），暈眩機率 +20%' },
   halberd:    { name: '斧槍',     weight: 3.4, base: 8, type: 'slash', hands: 2, req: 13, acc: -5,  crit: 8,  critPen: 0.5, rare: true, sp: { reach: 3, limb: 1.1 }, note: '斧刃加槍尖：閃避 +3，攻擊四肢傷害 +10%' },
   blessed:    { name: '聖別長劍', weight: 1.5, base: 8, type: 'slash',  hands: 1, req: 9,  acc: 5,   crit: 5,  critPen: 0.5, rare: true, blade: 'bal', grade: 3, sp: { holy: 1.4 }, note: '在灰燼鎮的教堂祝聖過：對不死者與邪教徒傷害 +40%' },
-  morningstar:{ name: '晨星錘',   weight: 2.0, base: 9, type: 'blunt',  hands: 1, req: 10, acc: -3,  crit: 5,  critPen: 0.5, rare: true, sp: { stun: 10 }, note: '鐵球上一圈尖刺：暈眩機率 +10%' },
-  warpick:    { name: '戰鎬',     weight: 1.8, base: 8, type: 'pierce', hands: 1, req: 10, acc: 0,   crit: 8,  critPen: 1.0, rare: true, note: '尖嘴能鑿穿板甲：暴擊時完全無視護甲' },
+  morningstar:{ name: '晨星錘',   weight: 2.0, base: 9, type: 'blunt',  hands: 1, req: 10, acc: -3,  crit: 5,  critPen: 0.5, rare: true, fam: 'blunt', grade: 2, sp: { stun: 10 }, note: '鐵球上一圈尖刺：暈眩機率 +10%' },
+  warpick:    { name: '戰鎬',     weight: 1.8, base: 8, type: 'pierce', hands: 1, req: 10, acc: 0,   crit: 8,  critPen: 1.0, rare: true, fam: 'blunt', grade: 3, note: '尖嘴能鑿穿板甲：暴擊時完全無視護甲' },
   sabre:      { name: '騎兵軍刀', weight: 1.2, base: 6, type: 'slash',  hands: 1, req: 7,  acc: 10,  crit: 12, critPen: 0.5, rare: true, blade: 'agi', fin: true, reqAgi: 10, grade: 2, sp: { limb: 1.1 }, note: '又輕又快：命中高、暴擊高，砍手腳傷害 +10%' },
-  bardiche:   { name: '長柄大刀', weight: 3.2, base: 9, type: 'slash',  hands: 2, req: 12, acc: -5,  crit: 8,  critPen: 0.5, rare: true, sp: { bleed: 35 }, note: '月牙形的大刀片：砍中時額外造成出血的機率 +35%' },
+  bardiche:   { name: '長柄大刀', weight: 3.2, base: 9, type: 'slash',  hands: 2, req: 12, acc: -5,  crit: 8,  critPen: 0.5, rare: true, fam: 'axe', grade: 3, sp: { bleed: 35 }, note: '月牙形的大刀片：砍中時額外造成出血的機率 +35%' },
   headsman:   { name: '斬首劍',   weight: 3.6, base: 10, type: 'slash', hands: 2, req: 14, acc: -5,  crit: 10, critPen: 0.5, rare: true, blade: 'str', grade: 4, sp: { head: 1.35 }, note: '劍尖是平的，只為了砍頭：攻擊頭部傷害 +35%' },
 };
 

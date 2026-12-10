@@ -636,6 +636,96 @@ const PIX = (() => {
   };
   for (const k in SWORDS) WSPEC[k] = sword(SWORDS[k]);
 
+  // ---------- 斧與錘：一根柄，頂端換不同的頭 ----------
+  function haft(o, heads, detail) {
+    const L = o.len, bot = o.butt ?? 14, SR = o.shaft || WOOD;
+    const layers = [{ shape: capsule(0, bot, 0, -L + 2, o.sr || 3.9), ramp: SR, bias: o.sb ?? 0.45 }];
+    if (o.langet) layers.push({ shape: poly([[-2.5, -L + 4], [2.5, -L + 4], [2.5, -L + o.langet], [-2.5, -L + o.langet]], [-0.3, -0.3]), ramp: STEEL, bias: 0.2 });
+    if (o.wrap) layers.push({ shape: capsule(0, bot - 2, 0, bot - o.wrap, (o.sr || 3.9) + 0.6), ramp: o.wrapR || LEATHER, pattern: wrapPat });
+    layers.push(...heads);
+    const X = 22.5;
+    return { box: [-X, -L - 24, X + 12, bot + 6], layers, detail, tip: o.tip };
+  }
+  const AXE_BIT = {
+    axe: L => [[2, -L], [17, -L - 6], [27, -L + 3], [26, -L + 23], [15, -L + 19], [2, -L + 14]],
+    hatchet: L => [[2, -L + 2], [11, -L - 2], [17, -L + 5], [16, -L + 17], [10, -L + 13], [2, -L + 12]],
+    woodaxe: L => [[2, -L + 1], [12, -L - 1], [21, -L + 3], [21, -L + 19], [12, -L + 15], [2, -L + 12]],
+    bearded: L => [[2, -L], [15, -L - 5], [23, -L + 2], [22, -L + 25], [15, -L + 30], [12, -L + 15], [2, -L + 10]],
+    horseman: L => [[2, -L], [13, -L - 5], [21, -L + 1], [20, -L + 17], [13, -L + 13], [2, -L + 10]],
+    daneaxe: L => [[2, -L + 2], [16, -L - 9], [30, -L - 5], [31, -L + 25], [20, -L + 25], [7, -L + 14], [2, -L + 14]],
+    gildedaxe: L => [[2, -L], [14, -L - 6], [24, -L + 1], [23, -L + 20], [14, -L + 15], [2, -L + 11]],
+    pollaxe: L => [[2, -L + 4], [13, -L], [21, -L + 5], [20, -L + 22], [13, -L + 18], [2, -L + 16]],
+  };
+  function axeSpec(k, o) {
+    const L = o.len, HR = o.head || STEEL, bit = AXE_BIT[k](L), hi = HR[HR.length - 1];
+    const heads = [{ shape: poly(bit, [-0.3, -0.45]), ramp: HR, bias: o.hb ?? 0.2 }];
+    if (o.spike) heads.push({ shape: poly([[-2, -L + 2], [-16, -L + 6], [-2, -L + 9]], [-0.3, -0.4]), ramp: HR, bias: 0.2 });
+    if (o.hammer) heads.push({ shape: poly([[-2, -L + 5], [-12, -L + 5], [-12, -L + 15], [-2, -L + 15]], [-0.3, -0.4]), ramp: HR, bias: 0.15 });
+    if (o.top) heads.push({ shape: poly([[-3, -L + 4], [0, -L - o.top], [3, -L + 4]], [-0.3, -0.4]), ramp: HR, bias: 0.25 });
+    heads.push({ shape: poly([[-3.5, -L + 1], [3.5, -L + 1], [3.5, -L + 14], [-3.5, -L + 14]], [-0.2, -0.3]), ramp: HR, bias: 0.05 }); // 斧孔的套筒
+    const front = bit.slice().sort((a, b) => b[0] - a[0]).slice(0, 2).sort((a, b) => a[1] - b[1]);
+    o.tip = [front[0][0], Math.round(-(front[0][1] + front[1][1]) / 2)];
+    return haft(o, heads, d => {
+      d.line(front[0][0] - 1, front[0][1] + 2, front[1][0] - 1, front[1][1] - 2, hi);
+      if (o.gold) { d.line(4, -L + 3, 4, -L + 12, '#e0b858'); d.set(10, -L + 6, '#e0b858'); d.set(12, -L + 10, '#b88a34'); }
+      if (o.rust) [[8, -L + 4], [12, -L + 10], [16, -L + 6]].forEach(([x, y]) => d.set(x, y, '#5a2e14'));
+    });
+  }
+  function maceSpec(k, o) {
+    const L = o.len, HR = o.head || STEEL, hi = HR[HR.length - 1], heads = [];
+    let det = () => {};
+    if (k === 'cudgel') {
+      heads.push({ shape: capsule(0, -L + 30, 0, -L - 6, 6.5), ramp: WOOD, bias: 0.4 });
+      det = d => { [-L + 2, -L + 12, -L + 22].forEach(y => d.line(-6, y, 6, y, '#4a453e')); [[-3, -L - 2], [3, -L + 7], [-3, -L + 17]].forEach(([x, y]) => d.set(x, y, '#9a9083')); };
+      o.tip = [0, L + 4];
+    } else if (k === 'maul') {
+      heads.push({ shape: poly([[-13, -L - 8], [13, -L - 8], [13, -L + 12], [-13, -L + 12]], [-0.3, -0.4]), ramp: WOOD, bias: 0.35 });
+      det = d => { [-10, 10].forEach(x => d.line(x, -L - 7, x, -L + 11, '#30373d')); [-L - 4, -L + 8].forEach(y => d.set(-10, y, '#9a9083')); };
+      o.tip = [13, L];
+    } else if (k === 'hhammer') {
+      heads.push({ shape: poly([[2, -L - 4], [13, -L - 5], [13, -L + 5], [2, -L + 4]], [-0.3, -0.4]), ramp: HR, bias: 0.15 });
+      heads.push({ shape: poly([[-2, -L - 3], [-19, -L + 3], [-2, -L + 3]], [-0.3, -0.4]), ramp: HR, bias: 0.2 });
+      heads.push({ shape: poly([[-2.5, -L - 3], [0, -L - 12], [2.5, -L - 3]], [-0.3, -0.4]), ramp: HR, bias: 0.25 });
+      det = d => { d.line(12, -L - 4, 12, -L + 4, hi); };
+      o.tip = [13, L];
+    } else if (k === 'lucerne') {
+      heads.push({ shape: poly([[2, -L - 2], [12, -L - 4], [12, -L + 8], [2, -L + 6]], [-0.3, -0.4]), ramp: HR, bias: 0.15 });
+      [-L - 4, -L + 2, -L + 8].forEach(y => heads.push({ shape: poly([[12, y - 1.5], [17, y], [12, y + 1.5]], [-0.3, -0.4]), ramp: HR, bias: 0.2 }));
+      heads.push({ shape: poly([[-2, -L - 2], [-14, -L + 3], [-22, -L + 20], [-16, -L + 21], [-10, -L + 10], [-2, -L + 7]], [-0.3, -0.4]), ramp: HR, bias: 0.2 });
+      heads.push({ shape: poly([[-3, -L - 2], [0, -L - 22], [3, -L - 2]], [-0.3, -0.4]), ramp: HR, bias: 0.25 });
+      o.tip = [0, L + 22];
+    } else {
+      // 鐵翼錘：中間一片、兩側往外的鐵翼；哥德式的翼剪成尖拱
+      const g = k === 'gothicmace', h = g ? 26 : 20, wdt = g ? 14 : 12, top = -L - h / 2;
+      heads.push({ shape: capsule(0, top + 2, 0, top + h, 4.2), ramp: HR, bias: 0.15 });
+      [-1, 1].forEach(sx => heads.push({ shape: poly(g ? [[sx * 3, top], [sx * wdt, top + h * 0.3], [sx * wdt * 0.8, top + h * 0.75], [sx * 3, top + h]] : [[sx * 3, top + 1], [sx * wdt, top + 4], [sx * wdt, top + h - 4], [sx * 3, top + h - 1]], [sx * 0.35, -0.4]), ramp: HR, bias: sx < 0 ? 0.25 : 0.1 }));
+      heads.push({ shape: poly([[-2, top + 2], [0, top - (g ? 10 : 4)], [2, top + 2]], [-0.3, -0.4]), ramp: HR, bias: 0.25 });
+      det = d => { d.line(0, top + 2, 0, top + h - 2, hi); if (g) { d.line(-wdt + 1, top + h * 0.3, -3, top + 2, hi); } };
+      o.tip = [wdt, L];
+    }
+    return haft(o, heads, det);
+  }
+  const AXES = {
+    axe: { len: 72, wrap: 12 },
+    hatchet: { len: 58, rust: true, head: IRON },
+    woodaxe: { len: 66, head: IRON, hb: 0.1 },
+    bearded: { len: 70, wrap: 12 },
+    horseman: { len: 70, spike: true, langet: 22, wrap: 14 },
+    daneaxe: { len: 116, butt: 30 },
+    gildedaxe: { len: 72, spike: true, langet: 24, gold: true, wrap: 14, wrapR: RED, hb: 0.3 },
+    pollaxe: { len: 118, butt: 34, hammer: true, top: 20, langet: 34, wrap: 14 },
+  };
+  const MACES = {
+    cudgel: { len: 64, sr: 4.4 },
+    maul: { len: 104, butt: 30 },
+    hhammer: { len: 66, langet: 18, wrap: 14 },
+    flanged: { len: 62, langet: 14, wrap: 14 },
+    gothicmace: { len: 66, shaft: STEEL, sb: 0.15, wrap: 16, wrapR: LEATHER },
+    lucerne: { len: 120, butt: 34, langet: 36 },
+  };
+  for (const k in AXES) WSPEC[k] = axeSpec(k, AXES[k]);
+  for (const k in MACES) WSPEC[k] = maceSpec(k, MACES[k]);
+
   const weapon = k => WSPEC[k] ? (cache['w' + k] ||= render(WSPEC[k])) : '';
 
   // ---------- 屠宰者 ----------

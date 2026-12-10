@@ -1055,7 +1055,7 @@
         const gr = o.kind === 'weapon' && WEAPONS[o.id].grade ? `<em class="grade g${WEAPONS[o.id].grade}">${['', '粗製', '普通', '精良', '名匠'][WEAPONS[o.id].grade]}</em>` : '';
         return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span></div></button>`; };
       const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
-      const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '武器'], ['supply', '補給']];
+      const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '劍'], ['axe', '斧'], ['blunt', '錘'], ['pole', '其他武器'], ['supply', '補給']];
       // 護甲按鈕：多一行歷史說明
       const abtn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || h.bag.length >= BAG_MAX;
         return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
@@ -1077,8 +1077,12 @@
       const GRADE = ['', '粗製', '普通', '精良', '名匠'];
       const BLADES = [['bal', '劍・均衡', '砍刺都行，看力量。'], ['str', '劍・力量', '又重又長，力量越高越痛，力量不夠就揮不好。'], ['agi', '劍・敏捷', '輕快、準、容易暴擊；傷害主要看敏捷，也要有足夠的敏捷。']];
       const byPrice = list => list.sort((x, y) => x.price - y.price);
-      if (smithTab === 'weapon') body = BLADES.map(([b, n, t]) => `<h4 class="sub">${n}</h4><p class="it">${t}</p>${grid(byPrice(all.filter(o => o.group === 'weapon' && WEAPONS[o.id].blade === b)))}`).join('')
-        + `<h4 class="sub">其他武器</h4>${grid(byPrice(all.filter(o => o.group === 'weapon' && !WEAPONS[o.id].blade)))}`;
+      const wlist = f => byPrice(all.filter(o => o.group === 'weapon' && f(WEAPONS[o.id])));
+      const byGrade = f => [1, 2, 3, 4].map(g => { const l = wlist(w => f(w) && w.grade === g); return l.length ? `<h4 class="sub">${GRADE[g]}</h4>${grid(l)}` : ''; }).join('');
+      if (smithTab === 'weapon') body = BLADES.map(([b, n, t]) => `<h4 class="sub">${n}</h4><p class="it">${t}</p>${grid(wlist(w => w.blade === b))}`).join('');
+      if (smithTab === 'axe') body = `<p class="it">斧頭砍中時容易造成大量出血。越好的斧，斧刃越寬、出血機率越高。全部看力量。</p>${byGrade(w => w.fam === 'axe')}`;
+      if (smithTab === 'blunt') body = `<p class="it">鈍擊不怕護甲：就算沒打穿，力道也會傳進去，還容易打暈對手。全部看力量。</p>${byGrade(w => w.fam === 'blunt')}`;
+      if (smithTab === 'pole') body = grid(wlist(w => !w.blade && !w.fam));
       if (smithTab === 'supply') body = grid(all.filter(o => o.kind === 'supply'));
       return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」（買的東西放進背包，再從右邊背包裝備；背包裡的東西可以賣）</p>
         <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}${body}`;
