@@ -52,7 +52,16 @@ function erasOf(ids) {
 const hasEra = (f, id) => !!(f.isPlayer && f.eras && f.eras.has(id));
 
 const WIELD_HP = 2.2;
-const PLAYER_ACC = 12; // 主角的基本命中加成
+const PLAYER_ACC = 12;
+// 戰場：有些房間的地形會改變戰鬥。acc 雙方命中、eva 雙方閃避倍率、dmg 怪物傷害倍率、gold 錢幣倍率
+const ARENAS = {
+  dark:   { name: '黑暗', note: '火把快熄了：雙方命中 -12；錢幣 ×1.4', acc: -12, gold: 1.4, intro: '你的火把只剩一點火星。黑暗裡，你只聽得到牠的呼吸。' },
+  blood:  { name: '血池', note: '滿地黏稠的血：雙方閃避減半；斷肢時多流血', eva: 0.5, bleed: 1, intro: '地上積著一層溫熱的血，淹到腳踝。每一步都在打滑。' },
+  narrow: { name: '狹窄走廊', note: '雙手武器、長柄揮不開：命中 -15；巨大的怪物也一樣', twoHand: -15, intro: '走廊窄得只容一個人轉身。你的肩甲刮著石壁。' },
+  chapel: { name: '殘破聖堂', note: '不死與不潔之物傷害 ×0.8；你每回合理智 +2', holy: 0.8, san: 2, intro: '破碎的彩窗透進一點灰白的光。這裡曾經是神的地方。' },
+  miasma: { name: '腐臭瘴氣', note: '每回合雙方耐力 -4；不死者不受影響', sta: -4, intro: '空氣又濕又甜，每吸一口都像在吞腐肉。' },
+  moon:   { name: '血月祭壇', note: '怪物傷害 ×1.25；錢幣 ×1.7、經驗 ×1.5', dmg: 1.25, gold: 1.7, xp: 1.5, intro: '祭壇上方的裂縫透進紅色的月光。牠的眼睛也是紅的。' },
+}; // 主角的基本命中加成
 // 速度：先攻越高越快；快的一方累積「節奏」，滿 1 就在同一回合多出手一次
 const TEMPO_CAP = 2; // 最多是對手的兩倍快
 function speed(f, atk) { return Math.max(4, 12 + derive(f, weaponFor(f, atk)).init + mods(f).init); }
@@ -206,6 +215,12 @@ function hitChance(a, d, kind, partId, atk, aimed = true) {
   if (d.hooked) h += 25;
   if (d.exposed) h += 20;
   if (d.stunned) h += 20; // 暈頭轉向的對手躲不開
+  const ar = ARENAS[a.arena];
+  if (ar) {
+    h += ar.acc || 0;
+    if (ar.eva) h += (D.eva * md.evaMult) * (1 - ar.eva);
+    if (ar.twoHand && (wp.hands === 2 || a.traits.big)) h += ar.twoHand;
+  }
   if (exhausted) h -= 25;
   return Math.round(clamp(h, 5, 95));
 }
@@ -266,6 +281,9 @@ class Combat {
     this.e = makeFighter(src, false);
     this.monsterId = monsterId;
     this.round = 0; this.log = []; this.over = null; this.events = [];
+    // 戰場（地形）：monsterSrc.arena
+    this.arena = src.arena || null;
+    if (this.arena) { this.p.arena = this.e.arena = this.arena; this.say(ARENAS[this.arena].intro, 'mind'); }
     this.say(this.e.intro || `火把的光在潮濕的石壁上搖晃。${this.e.name}從黑暗中爬了出來。`, 'intro');
     this.sanity(this.p, -src.terror, '你的胃一陣翻攪。');
     if (this.p.relics.has('beads')) this.sanity(this.p, 8, '你撥動念珠，低聲禱告。');
@@ -650,7 +668,9 @@ class Combat {
     const sp = wp.sp || {}, limbHit = partId !== 'torso' && partId !== 'head';
     const spMult = (limbHit && sp.limb || 1) * (partId === 'head' && sp.head || 1) * ((d.traits.undead || d.traits.unholy) && sp.holy || 1)
       * (a.relics && a.relics.has('martyr') && a.hp < derive(a).maxHP * 0.3 ? 1.3 : 1);
-    const raw = spMult * (a.relics && a.relics.has('holywater') && d.traits.undead ? 1 + 3 / Math.max(4, A.dmg) : 1) * (a.talents.has('limbs') && limbHit ? 1.2 : 1) * A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
+    const ar = ARENAS[a.arena] || {};
+    const arMult = (!a.isPlayer && ar.dmg || 1) * (!a.isPlayer && ar.holy && (a.traits.undead || a.traits.unholy) ? ar.holy : 1);
+    const raw = arMult * spMult * (a.relics && a.relics.has('holywater') && d.traits.undead ? 1 + 3 / Math.max(4, A.dmg) : 1) * (a.talents.has('limbs') && limbHit ? 1.2 : 1) * A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
     if (block > 0 && roll(block)) {
       this.say(fill(pick(T.block), a, d, partId, wp), 'dim');
       if (!d.traits.undead) d.sta = Math.max(0, d.sta - raw * 0.4);
@@ -735,7 +755,7 @@ class Combat {
 
     if (kind === 'head' && P.vital) return this.finish(d, true);
     if (!d.traits.undead) {
-      d.bleed = Math.min(6, d.bleed + (sever ? 3 : 1));
+      d.bleed = Math.min(6, d.bleed + (sever ? 3 : 1) + ((ARENAS[this.arena] || {}).bleed || 0));
       this.say(`${nm(d)}的傷口血流如注。（出血 ${d.bleed}）`, d.isPlayer ? 'bad' : '');
     }
     if (wasBroken) return; // 已經廢掉的部位被斬下，不再重複後果
@@ -777,6 +797,9 @@ class Combat {
       if (f.bleed > 0 && f.relics.has('stomach')) f.bleed = Math.max(0, f.bleed - 1);
       if (f.bleed > 0 && hasEra(f, 'transitional')) f.bleed = Math.max(0, f.bleed - 1);
       if (f.isPlayer && f.relics.has('censer') && f.san < f.maxSan) f.san = Math.min(f.maxSan, f.san + 1);
+      const ar = ARENAS[this.arena];
+      if (ar && ar.san && f.isPlayer) f.san = Math.min(f.maxSan, f.san + ar.san);
+      if (ar && ar.sta && !f.traits.undead) f.sta = Math.max(0, f.sta + ar.sta);
       if (f.bleed > 0) {
         f.hp -= f.bleed;
         this.say(`${f.name}流血不止（-${f.bleed}）`, f.isPlayer ? 'bad' : 'dim');
@@ -813,4 +836,4 @@ class Combat {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { Combat, derive, makeFighter, mods, hitChance };
+if (typeof module !== 'undefined') module.exports = { Combat, derive, makeFighter, mods, hitChance, ARENAS };

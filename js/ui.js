@@ -143,9 +143,10 @@
     gear = run.eq;
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;
+    $('scene').dataset.arena = node.arena || '';
     power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} };
     only('fight'); // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
-    $('sub').textContent = `${REGIONS[run.region].name}　·　第 ${run.row + 1} / ${RUN_ROWS} 間　·　${ROOMS[node.type].name}　·　${mon.name}${mon.affixes.length ? '（' + mon.affixes.map(a => a.note).join('；') + '）' : ''}`;
+    $('sub').textContent = `${REGIONS[run.region].name}　·　第 ${run.row + 1} / ${RUN_ROWS} 間　·　${ROOMS[node.type].name}${node.arena ? '・' + ARENAS[node.arena].name : ''}　·　${mon.name}${mon.affixes.length ? '（' + mon.affixes.map(a => a.note).join('；') + '）' : ''}`;
     $('log').innerHTML = '';
     renderFight();
     window.scrollTo({ top: 0 });
@@ -937,7 +938,7 @@
     const canMove = !run.over && (!room || room.done);
     $('map').innerHTML = run.map.map((row, r) => `<div class="row"><span class="n">${r + 1}</span>${row.map((n, c) => {
       const cls = r < run.row ? 'done' : r === run.row ? (c === run.col ? 'here' : 'done') : r === run.row + 1 && canMove ? 'next' : '';
-      return `<button class="node ${cls} ${n.type}" data-r="${r}" data-c="${c}" ${cls === 'next' ? '' : 'disabled'}><b>${ROOMS[n.type].icon} ${ROOMS[n.type].name}</b>${cls === 'next' ? ROOMS[n.type].note : ''}</button>`;
+      return `<button class="node ${cls} ${n.type}" data-r="${r}" data-c="${c}" ${cls === 'next' ? '' : 'disabled'}><b>${ROOMS[n.type].icon} ${ROOMS[n.type].name}</b>${n.arena ? `<em class="arena" title="${esc(ARENAS[n.arena].note)}">${ARENAS[n.arena].name}</em>` : ''}${cls === 'next' ? ROOMS[n.type].note + (n.arena ? `<br><span class="arena">${esc(ARENAS[n.arena].note)}</span>` : '') : ''}</button>`;
     }).join('')}</div>`).join('');
 
     $('room').innerHTML = `<div class="room">${roomHtml()}</div>`;
@@ -1052,7 +1053,7 @@
     const node = run.map[r][c];
     room = null;
     if (['fight', 'elite', 'boss'].includes(node.type)) { saveRun(); return startFight(node); }
-    if (node.type === 'event') room = { type: 'event', idx: EVENTS.indexOf(pickEvent(run)) };
+    if (['event', 'trap', 'chest', 'shrine'].includes(node.type)) room = { type: 'event', idx: EVENTS.indexOf(pickEvent(run, node.type)) };
     if (node.type === 'camp') room = { type: 'camp' };
     if (node.type === 'shop') room = { type: 'shop', stock: shopStock(run), sold: [] };
     saveRun(); showRun();
@@ -1062,11 +1063,12 @@
     const c = combat;
     if (c.over === 'lose') { run.over = 'dead'; saveRun(); return showRun(); }
     absorbFight(run, c); run.kills++; tallyFight(run, c);
-    const xp = XP_FOR[c.node.type], ups = gainXP(run, xp);
+    const ar = ARENAS[c.node.arena] || {};
+    const xp = Math.round(XP_FOR[c.node.type] * (ar.xp || 1)), ups = gainXP(run, xp);
     const lvMsg = ups ? `　你升到了第 ${run.lvl} 級！（屬性點 +${ups * 2}，生命回復）` : '';
     if (c.node.type === 'boss') { run.over = 'win'; saveRun(); return showRun(); }
     const elite = c.node.type === 'elite';
-    const gold = Math.round(fightGold(run, elite) * (c.goldMult || 1));
+    const gold = Math.round(fightGold(run, elite) * (c.goldMult || 1) * (ar.gold || 1));
     run.gold += gold;
     room = { type: 'loot', gold, xp, lvMsg, done: true };
     saveRun(); showRun();
