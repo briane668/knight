@@ -16,6 +16,7 @@ const ATTR_BASE = 8, ATTR_MIN = 5, ATTR_MAX = 16, ATTR_FREE = 10;
 const LOCS = [
   { id: 'head', name: '頭部' }, { id: 'torso', name: '軀幹' },
   { id: 'arms', name: '手臂' }, { id: 'legs', name: '腿部' },
+  { id: 'under', name: '內襯', on: 'torso' }, { id: 'coat', name: '外衣', on: 'torso' },
 ];
 
 // 身體部位：每個部位有自己的血量，打到 0 就斬斷或打碎。
@@ -63,63 +64,112 @@ const WEAPONS = {
   headsman:   { name: '斬首劍',   weight: 3.6, base: 10, type: 'slash', hands: 2, req: 14, acc: -5,  crit: 10, critPen: 0.5, rare: true, sp: { head: 1.35 }, note: '劍尖是平的，只為了砍頭：攻擊頭部傷害 +35%' },
 };
 
+// ================================================================
+// 護甲：依歐洲中世紀到文藝復興的實際形制考究（年代是該形制流行的大約區間）
+// 欄位：head 頭盔、under 內襯（穿在最裡面）、torso 身甲、coat 外衣（罩在最外面）、arms 臂甲、legs 腿甲
+// prot = 該欄位對 斬/刺/鈍 的防護；covers = 這件同時護住的其他部位（例如鎖子長甲的長袖與下襬）
+// 防護會疊加：真實的騎士就是一層一層穿上去的（襯甲 → 鎖甲 → 板甲 → 外衣）
+// ================================================================
+const P = (slash, pierce, blunt) => ({ slash, pierce, blunt });
+
 // 盾牌：block 格擋率（防禦姿態再 +20）
 const SHIELDS = {
-  none:  { name: '無盾',   weight: 0,   block: 0 },
-  round: { name: '圓木盾', weight: 3.0, block: 15 },
-  buckler: { name: '小圓盾', weight: 1.2, block: 10, look: 'round' },
-  kite:  { name: '鳶形盾', weight: 5.5, block: 25 },
-  tower: { name: '塔盾',   weight: 9.0, block: 34, look: 'kite' },
+  none:    { name: '無盾', weight: 0, block: 0 },
+  buckler: { name: '小圓盾', en: 'Buckler', years: '1250–1600', weight: 1.2, block: 10, note: '拳頭大小的鐵盾，劍術手冊《I.33》裡和單手劍一起用。' },
+  round:   { name: '圓木盾', en: 'Round shield', years: '800–1200', weight: 3.0, block: 15, note: '木板拼成、中間一個鐵盾心。步兵用了好幾百年。' },
+  kite:    { name: '鳶形盾', en: 'Kite shield', years: '1050–1200', weight: 5.0, block: 24, note: '貝葉掛毯上諾曼騎士拿的長盾，上圓下尖，能護住騎馬時的左腿。' },
+  heater:  { name: '三角盾', en: 'Heater shield', years: '1230–1400', weight: 3.5, block: 20, note: '鳶形盾縮短成熨斗的形狀，正好畫上家族紋章。' },
+  pavise:  { name: '大型立盾', en: 'Pavise', years: '1350–1500', weight: 9.0, block: 34, note: '弩手用的大盾，可以立在地上躲在後面上弦。拿著打很笨重。' },
 };
 
-// 護甲：prot = 對 斬/刺/鈍 的減傷；acc = 命中修正（視野受限）
 const ARMOR = {
   head: {
-    none:   { name: '無',       weight: 0,   prot: { slash: 0, pierce: 0, blunt: 0 } },
-    cap:    { name: '皮帽',     weight: 0.8, prot: { slash: 2, pierce: 1, blunt: 2 } },
-    coif:   { name: '鎖子頭巾', weight: 2.5, prot: { slash: 6, pierce: 3, blunt: 2 } },
-    sallet: { name: '輕盔',     weight: 3.0, prot: { slash: 7, pierce: 5, blunt: 3 }, acc: -2, look: 'helm' },
-    hood:      { name: '獵人兜帽',   weight: 1.0, prot: { slash: 3, pierce: 2, blunt: 2 }, set: 'hunter', look: 'coif', tint: 'HUNT' },
-    scalecoif: { name: '鱗片頭巾',   weight: 3.0, prot: { slash: 6, pierce: 4, blunt: 3 }, set: 'scale', look: 'coif', tint: 'BRONZE' },
-    greathelm: { name: '聖殿大盔',   weight: 4.2, prot: { slash: 9, pierce: 7, blunt: 4 }, acc: -6, set: 'templar', look: 'helm', tint: 'BRIGHT' },
-    blackhelm: { name: '黑鐵面盔',   weight: 4.8, prot: { slash: 10, pierce: 8, blunt: 5 }, acc: -7, set: 'blackiron', look: 'helm', tint: 'BLACK' },
-    gothhelm:  { name: '哥德式頭盔', weight: 4.0, prot: { slash: 11, pierce: 9, blunt: 5 }, acc: -4, set: 'gothic', look: 'helm', tint: 'GOTH' },
-    helm:   { name: '桶盔',     weight: 4.0, prot: { slash: 9, pierce: 7, blunt: 4 }, acc: -6 },
+    none:          { name: '無', weight: 0, prot: P(0, 0, 0) },
+    arming_cap:    { name: '加襯軟帽', en: 'Arming cap', years: '1150–1450', weight: 0.3, prot: P(1, 0, 2), note: '縫了好幾層亞麻的帽子，戴在鎖子頭巾或頭盔底下吸收撞擊。' },
+    coif:          { name: '鎖子頭巾', en: 'Mail coif', years: '1050–1300', weight: 2.0, prot: P(5, 2, 1), note: '鐵環編成的頭套，連著披肩護住脖子。底下要墊軟帽。' },
+    nasal:         { name: '鼻護盔', en: 'Nasal helm', years: '1050–1200', weight: 1.6, prot: P(6, 4, 3), note: '尖頂的錐形盔，前面一條鐵片護住鼻樑。諾曼征服時的標準頭盔。' },
+    cervelliere:   { name: '鐵圓帽', en: 'Cervelliere', years: '1220–1320', weight: 1.2, prot: P(5, 4, 3), note: '貼著頭頂的半球形鐵帽，可以單戴，也可以戴在大盔底下。' },
+    kettle:        { name: '鐵壺帽', en: 'Kettle hat', years: '1250–1500', weight: 1.8, prot: P(6, 5, 4), note: '寬帽簷像一頂鐵草帽，從上面砍下來的刀會被帽簷擋開。視野完全不受影響。' },
+    greathelm:     { name: '平頂大盔', en: 'Great helm', years: '1220–1300', weight: 3.0, prot: P(9, 7, 5), acc: -8, note: '整個頭罩在一個平頂鐵桶裡，只留一條視縫和通氣孔。十字軍騎士的形象。' },
+    sugarloaf:     { name: '糖塊大盔', en: 'Sugarloaf helm', years: '1270–1350', weight: 3.2, prot: P(10, 7, 5), acc: -8, note: '大盔的頂改成尖圓形，砍下來的刀會滑開。' },
+    bascinet:      { name: '巴西內盔＋鎖子護頸', en: 'Bascinet with aventail', years: '1330–1400', weight: 2.6, prot: P(7, 5, 3), note: '尖頂的開面盔，下緣掛著一圈鎖子護頸（aventail）垂到肩膀。' },
+    hounskull:     { name: '豬面巴西內盔', en: 'Hounskull bascinet', years: '1380–1420', weight: 3.2, prot: P(10, 8, 4), acc: -5, note: '巴西內盔加上往前突出的尖嘴面甲，像豬鼻子，刺過來的劍尖會滑開。可以掀起來。' },
+    greatbascinet: { name: '大巴西內盔', en: 'Great bascinet', years: '1410–1450', weight: 4.2, prot: P(11, 9, 5), acc: -6, note: '鎖子護頸換成鐵板護喉，頭盔直接固定在胸甲上。轉頭要轉整個身體。' },
+    barbute:       { name: '巴布特盔', en: 'Barbute', years: '1440–1480', weight: 2.4, prot: P(8, 6, 4), acc: -1, note: '義大利的盔，正面開一個 T 或 Y 字形的口，像古希臘的科林斯盔。' },
+    sallet:        { name: '薩雷特盔＋護頦', en: 'Sallet with bevor', years: '1440–1500', weight: 3.4, prot: P(10, 8, 5), acc: -4, note: '德意志式，後面拖著長長的護頸尾，臉下半部另外戴一片護頦（bevor）。' },
+    armet:         { name: '阿梅特盔', en: 'Armet', years: '1440–1500', weight: 3.6, prot: P(11, 9, 5), acc: -4, note: '義大利的全罩盔，兩片頰板從側面合起來，貼著頭的形狀。米蘭盔甲匠的傑作。' },
+    close:         { name: '閉合盔', en: 'Close helm', years: '1510–1600', weight: 3.8, prot: P(12, 9, 6), acc: -5, note: '面甲、護頦、頭殼三片都用樞軸轉動，整個頭封起來。' },
+    burgonet:      { name: '勃艮地盔', en: 'Burgonet', years: '1520–1620', weight: 2.4, prot: P(8, 6, 5), acc: -1, note: '開面、有帽簷和頂脊，輕騎兵和黑騎兵最愛用。' },
+  },
+  under: {
+    none:     { name: '亞麻襯衣', weight: 0, prot: P(0, 0, 0) },
+    gambeson: { name: '加襯軟甲', en: 'Gambeson', years: '1100–1450', weight: 3.0, prot: P(3, 2, 3), covers: { arms: P(1, 1, 1), legs: P(1, 0, 1) }, note: '好幾層亞麻縫成的棉甲。窮人當外甲穿，騎士穿在鎖甲底下吸收鈍擊。' },
+    doublet:  { name: '武裝緊身衣', en: 'Arming doublet', years: '1400–1550', weight: 1.8, prot: P(2, 1, 2), covers: { arms: P(1, 1, 0) }, eva: 3, note: '合身的襯衣，腋下和手肘縫著鎖子片，上面有綁帶可以把板甲綁上去。穿全身板甲時用這個。' },
+    jack:     { name: '硬布夾甲', en: 'Jack of plates', years: '1450–1600', weight: 5.0, prot: P(5, 3, 4), covers: { arms: P(2, 1, 2) }, note: '二十幾層亞麻，裡面縫著小鐵片。弓箭手和傭兵的主力護甲，便宜又耐用。' },
   },
   torso: {
-    gambeson: { name: '棉甲',         weight: 3.0,  prot: { slash: 3,  pierce: 2, blunt: 3 } },
-    brig:     { name: '鑲釘皮甲',     weight: 6.5,  prot: { slash: 5,  pierce: 4, blunt: 4 }, look: 'gambeson', tint: 'LEATHER' },
-    huntjack:   { name: '硬皮甲',     weight: 4.5,  prot: { slash: 5,  pierce: 3, blunt: 3 }, set: 'hunter', look: 'gambeson', tint: 'HUNT' },
-    scale:      { name: '鱗甲',       weight: 12.0, prot: { slash: 8,  pierce: 5, blunt: 5 }, set: 'scale', look: 'mail', tint: 'BRONZE', tab: 'BRONZE' },
-    templar:    { name: '聖殿罩袍',   weight: 11.0, prot: { slash: 7,  pierce: 5, blunt: 4 }, set: 'templar', look: 'mail', tab: 'WHITE' },
-    blackplate: { name: '黑鐵胸甲',   weight: 16.0, prot: { slash: 11, pierce: 9, blunt: 6 }, set: 'blackiron', look: 'plate', tint: 'BLACK' },
-    gothplate:  { name: '哥德式胸甲', weight: 13.0, prot: { slash: 12, pierce: 10, blunt: 6 }, set: 'gothic', look: 'plate', tint: 'GOTH' },
-    mail:     { name: '鎖子甲＋棉甲', weight: 11.0, prot: { slash: 7,  pierce: 4, blunt: 4 } },
-    plate:    { name: '板甲胸甲',     weight: 14.0, prot: { slash: 10, pierce: 8, blunt: 5 } },
+    none:         { name: '無', weight: 0, prot: P(0, 0, 0) },
+    haubergeon:   { name: '鎖子短甲', en: 'Haubergeon', years: '1100–1450', weight: 7.0, prot: P(5, 3, 2), covers: { arms: P(2, 1, 0) }, note: '只到臀部、短袖的鎖子甲。比長甲輕得多。' },
+    hauberk:      { name: '鎖子長甲', en: 'Hauberk', years: '1050–1300', weight: 12.0, prot: P(6, 3, 2), covers: { arms: P(5, 2, 1), legs: P(3, 1, 0) }, note: '長到膝蓋、長袖連著鎖子手套，下襬前後開衩方便騎馬。一件要三萬多個鐵環。' },
+    coatofplates: { name: '板片甲', en: 'Coat of plates', years: '1250–1350', weight: 8.0, prot: P(6, 5, 4), note: '布或皮的外套裡鉚著一片片鐵板，穿在鎖子甲外面。板甲的前身。' },
+    brigandine:   { name: '鑲釘甲', en: 'Brigandine', years: '1350–1550', weight: 9.0, prot: P(7, 6, 4), note: '天鵝絨外層、裡面鉚著幾百片小鐵片，外面只看得到一排排鍍金的鉚釘頭。' },
+    globose:      { name: '球形胸甲＋板裙', en: 'Globose breastplate', years: '1380–1420', weight: 9.0, prot: P(9, 8, 5), covers: { legs: P(1, 1, 0) }, note: '圓鼓鼓的一整片胸甲，下面接著一圈圈的板裙（fauld）。白甲時代的開始。' },
+    milanese:     { name: '米蘭式胸甲', en: 'Milanese cuirass', years: '1440–1470', weight: 12.0, prot: P(11, 9, 6), covers: { legs: P(2, 2, 1) }, note: '胸甲外再疊一片下腹甲（plackart），腿前掛著大塊的腿裙（tassets）。圓滑、厚實、沒有多餘的裝飾。' },
+    gothic:       { name: '哥德式胸甲', en: 'Gothic cuirass', years: '1470–1495', weight: 10.5, prot: P(11, 9, 6), covers: { legs: P(2, 2, 1) }, note: '德意志南部的樣式，腰身收得很細，表面打出放射狀的凹槽，邊緣剪成花邊。凹槽讓鐵板更硬也更輕。' },
+    maximilian:   { name: '馬克西米利安胸甲', en: 'Maximilian cuirass', years: '1510–1530', weight: 12.0, prot: P(12, 10, 6), covers: { legs: P(2, 2, 1) }, note: '以神聖羅馬皇帝命名。整片打滿平行的凹槽，胸口圓鼓。' },
+    munition:     { name: '黑甲半身甲', en: 'Munition corselet', years: '1540–1620', weight: 9.5, prot: P(9, 8, 5), covers: { legs: P(2, 2, 1) }, note: '大量生產的士兵用甲，表面燻黑防鏽，省掉了打磨。德意志黑騎兵就穿這個。' },
+  },
+  coat: {
+    none:    { name: '無', weight: 0, prot: P(0, 0, 0) },
+    surcoat: { name: '紋章罩袍', en: 'Surcoat', years: '1200–1340', weight: 1.0, prot: P(1, 0, 0), san: 5, note: '套在鎖子甲外面的長罩袍，無袖、前後開衩，繡著家族紋章。戰場上靠它認人。' },
+    templar: { name: '聖殿白袍', en: 'Templar mantle', years: '1129–1312', weight: 1.0, prot: P(1, 0, 0), san: 10, note: '聖殿騎士團的白色罩袍，胸前一個紅十字。穿上它就是發了誓的人。' },
+    jupon:   { name: '緊身紋章短袍', en: 'Jupon', years: '1360–1410', weight: 1.5, prot: P(2, 1, 1), san: 3, note: '合身、加襯的短外衣，緊緊包住底下的板片甲和胸甲。' },
+    tabard:  { name: '紋章外衣', en: 'Tabard', years: '1420–1600', weight: 1.0, prot: P(1, 0, 0), san: 5, note: '前後兩片、短袖的外衣，傳令官和騎士穿在白甲外面。' },
   },
   arms: {
-    none:  { name: '無',       weight: 0,   prot: { slash: 0, pierce: 0, blunt: 0 } },
-    leath: { name: '皮護臂',   weight: 1.0, prot: { slash: 2, pierce: 1, blunt: 1 } },
-    mail:  { name: '鎖甲袖',   weight: 3.0, prot: { slash: 6, pierce: 3, blunt: 2 } },
-    plate: { name: '板甲臂鎧', weight: 4.5, prot: { slash: 9, pierce: 7, blunt: 4 } },
-    huntarm:    { name: '硬皮護臂',   weight: 1.2, prot: { slash: 3, pierce: 2, blunt: 2 }, set: 'hunter', look: 'leath', tint: 'HUNT' },
-    scalearm:   { name: '鱗甲袖',     weight: 3.4, prot: { slash: 7, pierce: 4, blunt: 3 }, set: 'scale', look: 'mail', tint: 'BRONZE' },
-    templararm: { name: '聖殿鎖甲袖', weight: 3.0, prot: { slash: 6, pierce: 4, blunt: 2 }, set: 'templar', look: 'mail' },
-    blackarm:   { name: '黑鐵臂鎧',   weight: 5.2, prot: { slash: 10, pierce: 8, blunt: 5 }, set: 'blackiron', look: 'plate', tint: 'BLACK' },
-    gotharm:    { name: '哥德式臂鎧', weight: 4.2, prot: { slash: 11, pierce: 9, blunt: 5 }, set: 'gothic', look: 'plate', tint: 'GOTH' },
+    none:       { name: '無', weight: 0, prot: P(0, 0, 0) },
+    leather:    { name: '煮皮護臂', en: 'Cuir bouilli vambraces', years: '1250–1400', weight: 1.2, prot: P(3, 2, 2), note: '用熱蠟煮硬的皮革塑成的護臂，輕又意外地堅固。' },
+    splinted:   { name: '夾板護臂', en: 'Splinted vambraces', years: '1320–1360', weight: 2.2, prot: P(5, 4, 2), note: '一條條鐵片鉚在皮革上，手肘加一個圓護肘（couter）。' },
+    earlyplate: { name: '板甲臂鎧', en: 'Arm harness', years: '1380–1420', weight: 3.8, prot: P(8, 6, 4), note: '上臂甲、護肘、前臂甲整套板甲，配沙漏形的鐵手套。' },
+    milanese:   { name: '米蘭式臂鎧', en: 'Milanese arms', years: '1440–1470', weight: 4.2, prot: P(9, 7, 4), note: '左右不對稱：左肩甲和左護肘特別大，用來代替盾牌。連指的鐵手套。' },
+    gothic:     { name: '哥德式臂鎧', en: 'Gothic arms', years: '1470–1495', weight: 3.8, prot: P(9, 7, 4), note: '扇形的護肘、尖指的鐵手套，每一片邊緣都打出凹槽和花邊。' },
+    maximilian: { name: '馬克西米利安臂鎧', en: 'Maximilian arms', years: '1510–1530', weight: 4.5, prot: P(10, 8, 5), note: '凹槽一路打到手指，大肩甲、連指鐵手套。' },
+    munition:   { name: '黑甲臂鎧', en: 'Munition arms', years: '1540–1620', weight: 3.2, prot: P(7, 6, 4), note: '燻黑的肩甲和臂甲，只做到手肘以下一點，便宜量產。' },
   },
   legs: {
-    none:  { name: '無',       weight: 0,   prot: { slash: 0, pierce: 0, blunt: 0 } },
-    leath: { name: '皮護腿',   weight: 1.5, prot: { slash: 2, pierce: 1, blunt: 1 } },
-    mail:  { name: '鎖甲褲',   weight: 4.0, prot: { slash: 6, pierce: 3, blunt: 2 } },
-    plate: { name: '板甲腿鎧', weight: 6.0, prot: { slash: 9, pierce: 7, blunt: 4 } },
-    huntleg:    { name: '硬皮護腿',   weight: 1.8, prot: { slash: 3, pierce: 2, blunt: 2 }, set: 'hunter', look: 'leath', tint: 'HUNT' },
-    scaleleg:   { name: '鱗甲褲',     weight: 4.4, prot: { slash: 7, pierce: 4, blunt: 3 }, set: 'scale', look: 'mail', tint: 'BRONZE' },
-    templarleg: { name: '聖殿鎖甲褲', weight: 4.0, prot: { slash: 6, pierce: 4, blunt: 2 }, set: 'templar', look: 'mail' },
-    blackleg:   { name: '黑鐵腿鎧',   weight: 7.2, prot: { slash: 10, pierce: 8, blunt: 5 }, set: 'blackiron', look: 'plate', tint: 'BLACK' },
-    gothleg:    { name: '哥德式腿鎧', weight: 5.6, prot: { slash: 11, pierce: 9, blunt: 5 }, set: 'gothic', look: 'plate', tint: 'GOTH' },
+    none:       { name: '無', weight: 0, prot: P(0, 0, 0) },
+    chausses:   { name: '鎖子護腿', en: 'Mail chausses', years: '1100–1300', weight: 4.0, prot: P(5, 2, 1), note: '鎖子甲編成的長襪，綁在腰帶上，連腳底都包住。' },
+    poleyns:    { name: '加襯大腿甲＋護膝', en: 'Gamboised cuisses & poleyns', years: '1250–1330', weight: 2.5, prot: P(3, 2, 3), note: '縫著棉襯的大腿護甲，膝蓋上一片鐵護膝（poleyn）。最早出現的腿部板甲。' },
+    splinted:   { name: '夾板護脛＋護膝', en: 'Splinted greaves', years: '1320–1360', weight: 3.6, prot: P(6, 4, 3), note: '小腿前面鉚著鐵條，加上圓護膝。' },
+    earlyplate: { name: '板甲腿鎧', en: 'Leg harness', years: '1380–1420', weight: 5.5, prot: P(8, 6, 4), note: '大腿甲、護膝、整圈的脛甲和鐵靴（sabatons），整條腿都是鐵。' },
+    milanese:   { name: '米蘭式腿鎧', en: 'Milanese legs', years: '1440–1470', weight: 6.0, prot: P(9, 7, 4), note: '護膝兩側有大翼片護住膝窩，圓頭的鐵靴。' },
+    gothic:     { name: '哥德式腿鎧', en: 'Gothic legs', years: '1470–1495', weight: 5.5, prot: P(9, 7, 4), note: '尖尖的長鐵靴（poulaine），走路前要先把尖頭拆掉。' },
+    maximilian: { name: '馬克西米利安腿鎧', en: 'Maximilian legs', years: '1510–1530', weight: 6.5, prot: P(10, 8, 5), note: '寬頭的「熊掌」鐵靴，配合當時寬頭鞋的流行。' },
+    tassets:    { name: '黑甲腿裙', en: 'Munition tassets', years: '1540–1620', weight: 3.0, prot: P(5, 4, 3), note: '從腰垂到膝蓋的燻黑鐵片，膝蓋以下穿長馬靴。' },
   },
 };
+
+// 年代套裝：在同一個年代的形制都穿齊了才生效（各年代要的欄位不同，諾曼騎士還沒有臂甲）
+const ERAS = {
+  norman:       { name: '諾曼騎士', year: 1066, need: { head: ['nasal'], torso: ['hauberk'], legs: ['chausses'] }, bonus: '持盾時格擋 +10', note: '貝葉掛毯上的樣子：鼻護盔、鎖子長甲、鳶形盾。' },
+  crusader:     { name: '十字軍騎士', year: 1250, need: { head: ['greathelm', 'sugarloaf'], torso: ['hauberk'], legs: ['chausses', 'poleyns'], coat: ['surcoat', 'templar'] }, bonus: '理智上限 +20，每場戰鬥開始理智 +10', note: '平頂大盔、鎖子長甲外面罩著紋章罩袍。' },
+  transitional: { name: '過渡期騎士', year: 1330, need: { head: ['bascinet'], torso: ['coatofplates'], arms: ['splinted'], legs: ['splinted'] }, bonus: '每回合出血 -1', note: '鎖甲外面開始加上一片片的鐵板：板片甲、夾板護臂、護膝。' },
+  sergeant:     { name: '傭兵軍士', year: 1400, need: { head: ['kettle'], under: ['jack', 'gambeson'], torso: ['brigandine'] }, bonus: '閃避 +8', note: '鐵壺帽、夾甲、鑲釘甲：不是騎士，但活得比較久。' },
+  white:        { name: '白甲騎士', year: 1400, need: { head: ['hounskull', 'greatbascinet'], torso: ['globose'], arms: ['earlyplate'], legs: ['earlyplate'] }, bonus: '生命上限 +15', note: '全身第一次被整片的亮鐵包起來，不再需要盾牌。' },
+  milanese:     { name: '米蘭式全身甲', year: 1450, need: { head: ['armet', 'barbute'], torso: ['milanese'], arms: ['milanese'], legs: ['milanese'] }, bonus: '受到的傷害 -10%', note: '米蘭的米薩利亞家族打造，出口到整個歐洲。' },
+  gothic:       { name: '哥德式全身甲', year: 1480, need: { head: ['sallet'], torso: ['gothic'], arms: ['gothic'], legs: ['gothic'] }, bonus: '攻擊的體力消耗 -20%', note: '奧格斯堡和紐倫堡的盔甲匠，鐵板上的凹槽像教堂的肋拱。' },
+  maximilian:   { name: '馬克西米利安全身甲', year: 1525, need: { head: ['close'], torso: ['maximilian'], arms: ['maximilian'], legs: ['maximilian'] }, bonus: '生命上限 +10，受到的傷害 -10%', note: '騎士盔甲的最後高峰。之後火槍就讓它變得多餘了。' },
+  reiter:       { name: '黑騎兵', year: 1550, need: { head: ['burgonet', 'close'], torso: ['munition'], arms: ['munition'], legs: ['tassets'] }, bonus: '閃避 +6', note: '燻黑的半身甲、勃艮地盔，腰上插著兩把手槍。' },
+};
+// 舊存檔的護甲 id 換成新的
+const GEAR_MIGRATE = {
+  head: { cap: 'arming_cap', helm: 'hounskull', hood: 'coif', scalecoif: 'coif', blackhelm: 'close', gothhelm: 'sallet' },
+  torso: { gambeson: 'none', brig: 'brigandine', mail: 'hauberk', plate: 'globose', huntjack: 'none', scale: 'haubergeon', templar: 'hauberk', blackplate: 'munition', gothplate: 'gothic' },
+  arms: { leath: 'leather', mail: 'splinted', plate: 'earlyplate', huntarm: 'leather', scalearm: 'splinted', templararm: 'splinted', blackarm: 'munition', gotharm: 'gothic' },
+  legs: { leath: 'poleyns', mail: 'chausses', plate: 'earlyplate', huntleg: 'poleyns', scaleleg: 'chausses', templarleg: 'chausses', blackleg: 'tassets', gothleg: 'gothic' },
+  shield: { tower: 'pavise' },
+};
+const ARMOR_SLOTS = ['head', 'under', 'torso', 'coat', 'arms', 'legs'];
 
 // 怪物
 // parts：覆寫部位名稱、血量比例（hp）、是否致命（vital，預設只有頭）
@@ -145,7 +195,7 @@ const MONSTERS = {
     desc: '仍在守著早已陷落的墓門。打碎頭骨也不會讓它停下，只會讓它看不見。',
     hint: '刀刃從骨縫穿過，刺擊幾乎無效。鈍器能直接把骨頭打成碎片。',
     attrs: { str: 10, con: 9, agi: 9, skl: 11, wil: 10 },
-    shield: 'round', armor: { torso: 'mail' }, hide: null,
+    shield: 'round', armor: { torso: 'haubergeon' }, hide: null,
     resist: { slash: 0.6, pierce: 0.35, blunt: 1.4 },
     traits: { undead: true, bones: true }, ai: 'steady',
     parts: { head: { name: '頭骨', vital: false }, torso: { name: '胸廓' }, armR: { name: '持劍臂' }, armL: { name: '持盾臂' } },
@@ -161,7 +211,7 @@ const MONSTERS = {
     hint: '一身板甲，唯獨腿部只有鎖甲。砍斷一條腿，他就再也站不穩。',
     attrs: { str: 13, con: 12, agi: 8, skl: 11, wil: 11 },
     weapon: 'greatsword', armed: true,
-    armor: { head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail' }, hide: null,
+    armor: { head: 'hounskull', torso: 'globose', arms: 'earlyplate', legs: 'chausses' }, hide: null,
     traits: {}, ai: 'smart',
     parts: {},
     attacks: [
@@ -200,7 +250,7 @@ const MONSTERS = {
     desc: '比你高一個頭，肩膀寬得像門板。灰綠色的皮膚上全是刀疤，下巴伸出兩根獠牙，手裡是一把缺口的戰斧。',
     hint: '皮厚、力氣大，一斧下來很痛，但動作慢。廢掉持斧的手臂，牠就只剩拳頭。',
     attrs: { str: 15, con: 14, agi: 7, skl: 9, wil: 10 },
-    armor: { head: 'cap', arms: 'leath' }, hide: { slash: 1, pierce: 1, blunt: 0 }, traits: {}, ai: 'steady',
+    armor: { head: 'cervelliere', arms: 'leather' }, hide: { slash: 1, pierce: 1, blunt: 0 }, traits: {}, ai: 'steady',
     parts: { armR: { name: '持斧臂' }, armL: { name: '左臂' } },
     attacks: [
       { name: '斧劈', part: 'armR', w: 4, say: '{A}雙腳一沉，戰斧從頭頂劈向你的{L}', weapon: { name: '缺口戰斧', weight: 2.4, base: 8, type: 'slash', acc: -5, crit: 8, critPen: 0.5 } },
@@ -226,7 +276,7 @@ const MONSTERS = {
     desc: '他還穿著主持彌撒的白袍和金冠，只是眼睛被自己縫上了。他一開口，整張臉就從中間裂開。',
     hint: '權杖很重，但他是老人。廢掉持杖的手，他就只剩那隻枯手和那張嘴；他的話比他的手更危險。',
     attrs: { str: 14, con: 16, agi: 7, skl: 13, wil: 20 },
-    armor: { torso: 'gambeson' }, hide: { slash: 1, pierce: 1, blunt: 0 },
+    armor: { under: 'gambeson' }, hide: { slash: 1, pierce: 1, blunt: 0 },
     traits: { big: true, unholy: true }, ai: 'smart',
     parts: { head: { name: '戴冠的頭', hp: 0.55 }, armR: { name: '持杖手' }, armL: { name: '枯手' } },
     attacks: [
@@ -290,27 +340,7 @@ const ENDING = [
   '鎮長說要給你一座房子。你沒有要。你只是坐在教堂的台階上，等自己的手不再發抖。',
 ];
 
-// 成套護甲：頭、軀幹、手、腿四件都是同一套時有額外效果（寫在 engine.js）
-const ARMOR_SETS = {
-  hunter:    { name: '獵人皮甲',   note: '墨綠色的硬皮，輕、不出聲。', bonus: '整套：閃避 +8' },
-  scale:     { name: '鱗甲',       note: '一片片青銅鱗片縫在皮革上，走起來沙沙響。', bonus: '整套：每回合出血 -1' },
-  templar:   { name: '聖殿騎士',   note: '白罩袍、紅十字。穿上它，好像真的有人在看著你。', bonus: '整套：理智上限 +20，每場戰鬥開始理智 +10' },
-  blackiron: { name: '黑鐵板甲',   note: '又厚又重，黑得像在火裡燒過。', bonus: '整套：生命上限 +20' },
-  gothic:    { name: '哥德式板甲', note: '有凹槽的亮鋼，每一片都貼合身體。貴得離譜。', bonus: '整套：攻擊的體力消耗 -20%' },
-};
-// 外觀：每件護甲借用一種基本畫法（look），再換顏色（tint）；罩袍顏色是 tab
-const lookEq = eq => {
-  const o = { ...eq, _r: {}, _k: [eq.head, eq.torso, eq.arms, eq.legs, eq.shield].join() };
-  for (const s of ['head', 'torso', 'arms', 'legs']) {
-    const it = ARMOR[s][eq[s]];
-    if (it && it.look) { o[s] = it.look; if (it.tint) o._r[s] = it.tint; if (it.tab) o._tab = it.tab; }
-  }
-  const sh = SHIELDS[eq.shield];
-  if (sh && sh.look) o.shield = sh.look;
-  return o;
-};
-
 const DEFAULT_BUILD = {
   attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 },
-  eq: { weapon: 'longsword', shield: 'none', head: 'coif', torso: 'mail', arms: 'mail', legs: 'mail' },
+  eq: { weapon: 'longsword', shield: 'none', head: 'coif', under: 'gambeson', torso: 'hauberk', coat: 'surcoat', arms: 'none', legs: 'chausses' },
 };

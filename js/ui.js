@@ -35,10 +35,11 @@
   const RUN_KEY = 'knight.run.v1';
   const TOWN_KEY = 'knight.town.v1';
   const saveTown = () => { try { town ? localStorage.setItem(TOWN_KEY, JSON.stringify(town)) : localStorage.removeItem(TOWN_KEY); } catch (e) {} };
-  const loadTown = () => { try { const t = JSON.parse(localStorage.getItem(TOWN_KEY) || 'null'); if (t && t.hero) { t.hero.talents ||= []; t.hero.talentPicks ||= 0; } return t && t.v === 1 && t.hero ? t : null; } catch (e) { return null; } };
+  const loadTown = () => { try { const t = JSON.parse(localStorage.getItem(TOWN_KEY) || 'null'); if (t && t.hero) { t.hero.talents ||= []; t.hero.talentPicks ||= 0; migrateEq(t.hero.eq); t.hero.bag = migrateBag(t.hero.bag); } return t && t.v === 1 && t.hero ? t : null; } catch (e) { return null; } };
   const saveRun = () => { try { run ? localStorage.setItem(RUN_KEY, JSON.stringify({ run, room })) : localStorage.removeItem(RUN_KEY); } catch (e) {} };
   const loadRun = () => { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); if (!(s && s.run && s.run.v === 2)) return null;
-    Object.assign(s.run, { bag: s.run.bag || [], lvl: s.run.lvl || 1, xp: s.run.xp || 0, points: s.run.points || 0 }); // 舊存檔補欄位
+    Object.assign(s.run, { bag: migrateBag(s.run.bag), lvl: s.run.lvl || 1, xp: s.run.xp || 0, points: s.run.points || 0 }); // 舊存檔補欄位
+    migrateEq(s.run.eq);
     return s; } catch (e) { return null; } };
   // 一局開始時的裝備：只挑武器，護甲在地牢裡撿
   const startEq = () => newHero(build).eq;
@@ -97,7 +98,7 @@
     else if (d.load > 0.85) warns.push('極重負擔：閃避只剩兩成，耐力消耗大增。');
     $('warns').innerHTML = warns.map(t => `<p class="warn">${t}</p>`).join('');
 
-    $('prot').innerHTML = `<tr><th>部位</th><th>護甲</th><th>斬</th><th>刺</th><th>鈍</th></tr>` + LOCS.map(l => {
+    $('prot').innerHTML = `<tr><th>部位</th><th>護甲</th><th>斬</th><th>刺</th><th>鈍</th></tr>` + LOCS.filter(l => !l.on).map(l => {
       const p = d.prot(l.id), it = f.armor[l.id];
       return `<tr><td>${l.name}</td><td>${it ? it.name : '無'}</td><td>${p.slash}</td><td>${p.pierce}</td><td>${p.blunt}</td></tr>`;
     }).join('');
@@ -851,8 +852,14 @@
     $('char').innerHTML = charHtml(run, room && room.type === 'shop' && !room.done);
   }
 
-  const SLOTN = { weapon: '武器', shield: '盾', head: '頭', torso: '軀幹', arms: '手臂', legs: '腿' };
-  const protSum = (slot, id) => { const a = slot === 'shield' ? null : ARMOR[slot][id]; return a ? a.prot.slash + a.prot.pierce + a.prot.blunt : 0; };
+  const SLOTN = { weapon: '武器', shield: '盾', head: '頭盔', under: '內襯', torso: '身甲', coat: '外衣', arms: '臂甲', legs: '腿甲' };
+  const EQ_SLOTS = ['weapon', 'shield', 'head', 'under', 'torso', 'coat', 'arms', 'legs'];
+  // 一件護甲的防護總和（連它順便護住的手臂、腿一起算）
+  const protSum = (slot, id) => { const a = slot === 'shield' ? null : ARMOR[slot][id]; if (!a) return 0; let n = a.prot.slash + a.prot.pierce + a.prot.blunt; for (const k in a.covers || {}) n += a.covers[k].slash + a.covers[k].pierce + a.covers[k].blunt; return n; };
+  // 身上穿齊的年代形制
+  const eraHtml = f => [...f.eras].map(id => `<p class="setbonus">年代形制：<b>${ERAS[id].name}（${ERAS[id].year}）</b>　${ERAS[id].bonus}</p>`).join('');
+  // 每個身體部位疊起來的總防護
+  const protRow = d => `<div class="protrow">${[['head', '頭'], ['torso', '軀幹'], ['arms', '手臂'], ['legs', '腿']].map(([k, n]) => { const p = d.prot(k); return `<span>${n} <b>${p.slash}/${p.pierce}/${p.blunt}</b></span>`; }).join('')}<small>斬/刺/鈍</small></div>`;
   // 背包物品跟身上那件比：護甲比防護總和，武器比傷害，盾比格擋
   function compare(it, run) {
     let a, b, unit = '';
@@ -867,10 +874,10 @@
     const { f, d } = runStats(run);
     const need = xpNeed(run.lvl);
     const ups = run.points && !run.over ? `<p>升級了！分配屬性點（剩 ${run.points} 點）：</p><div class="ups">${ATTRS.map(a => `<button data-up="${a.id}" ${run.attrs[a.id] >= ATTR_CAP ? 'disabled' : ''}>${a.name} ${run.attrs[a.id]} → ${run.attrs[a.id] + 1}<small>${a.note}</small></button>`).join('')}</div>` : '';
-    const slots = ['weapon', 'shield', 'head', 'torso', 'arms', 'legs'].map(slot => {
+    const slots = EQ_SLOTS.map(slot => {
       const id = run.eq[slot];
       const t = slot === 'weapon' ? describe({ kind: 'weapon', id }) : id === 'none' ? { title: '（空）', note: '' } : describe({ kind: 'armor', slot, id });
-      const off = !['weapon', 'torso'].includes(slot) && id !== 'none' && run.bag.length < BAG_MAX && !run.over;
+      const off = slot !== 'weapon' && id !== 'none' && run.bag.length < BAG_MAX && !run.over;
       return `<div class="eqs">${off ? `<button class="x" data-off="${slot}">卸下</button>` : ''}<small>${SLOTN[slot]}</small><b>${esc(t.title)}</b><small>${esc(slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>`;
     }).join('');
     const shop = sell;
@@ -885,7 +892,7 @@
       <div class="tals">${owned || '<span class="it">還沒有天賦</span>'}</div>
       <p class="it">${ATTRS.map(a => `${a.name} <b>${run.attrs[a.id]}</b>`).join('　')}　｜　命中 <b>${Math.round(d.acc)}</b>　閃避 <b>${Math.round(d.eva)}</b>　負重 <b>${d.tier.name}</b></p>
       <div class="eqgrid">${slots}</div>
-      ${armorSet(f) ? `<p class="setbonus">成套：<b>${ARMOR_SETS[armorSet(f)].name}</b>　${ARMOR_SETS[armorSet(f)].bonus}</p>` : ''}
+      ${protRow(d)}${eraHtml(f)}
       <h3 style="margin:14px 0 0">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
       <div class="bag">${bag || '<p class="it">空的。在鐵匠買的裝備會放在這裡。</p>'}</div>`;
   }
@@ -902,9 +909,7 @@
     }
     if (!room) return run.row < 0 ? `<h3>地牢入口</h3><p>石階往下延伸，盡頭有火光，也有別的東西。</p><p>從左邊的地圖選第一間房間。越往上越深。</p>` : `<h3>這裡暫時安全</h3><p>選擇下一間房間。</p>`;
     const res = room.result ? `<p class="result">${esc(room.result)}</p>` : '';
-    if (room.type === 'loot') return `<h3>戰利品</h3><p>經驗 +${room.xp}${room.lvMsg || ''}</p><p>你在屍體旁找到 ${room.gold} 枚錢幣。另外還有這些，只能帶走一樣（裝備會放進背包）：</p>
-      <div class="offers">${room.done ? '' : room.offers.map((o, i) => offerBtn(o, i)).join('')}</div>${res}
-      ${room.done ? '' : '<button class="chip" id="skip">什麼都不拿</button>'}`;
+    if (room.type === 'loot') return `<h3>戰鬥結束</h3><p>經驗 +${room.xp}${room.lvMsg || ''}</p><p>你在屍體上搜出 <b style="color:var(--gold, #e0b858)">${room.gold} 枚錢幣</b>。（錢帶回鎮上，到鐵匠那裡換裝備）</p>${res}`;
     if (room.type === 'event') {
       const ev = EVENTS[room.idx];
       return `<h3>${esc(ev.title)}</h3><p>${esc(ev.text)}</p>${room.done ? res : `<div class="offers">${ev.choices.map((c, i) => `<button class="offer" data-ev="${i}" ${c.ok && !c.ok(run) ? 'disabled' : ''}><b>${esc(c.label)}</b></button>`).join('')}</div>`}`;
@@ -941,9 +946,9 @@
     const lvMsg = ups ? `　你升到了第 ${run.lvl} 級！（屬性點 +${ups * 2}，生命回復）` : '';
     if (c.node.type === 'boss') { run.over = 'win'; saveRun(); return showRun(); }
     const elite = c.node.type === 'elite';
-    const gold = (elite ? 22 : 8) + Math.floor(Math.random() * 10);
+    const gold = fightGold(run, elite);
     run.gold += gold;
-    room = { type: 'loot', gold, xp, lvMsg, offers: lootOffers(run, elite) };
+    room = { type: 'loot', gold, xp, lvMsg, done: true };
     saveRun(); showRun();
   }
 
@@ -955,14 +960,12 @@
     if (b.id === 'retreat') { run.over = 'retreat'; return goHome(); }
     if (b.id === 'home') return goHome();
     if (b.id === 'drink') { run.potions--; heal(run, Math.round(runStats(run).d.maxHP * 0.4)); }
-    else if (room && room.type === 'loot' && d.o) { if (!take(run, room.offers[+d.o])) { room.result = '背包滿了。先丟掉或裝備一些東西。'; } else { room.result = `你帶走了${describe(room.offers[+d.o]).title}。`; room.done = true; } }
     else if (d.up) raise(run, d.up);
     else if (d.tal) learn(run, d.tal);
     else if (d.eq) { const m = equip(run, +d.eq); if (room) room.note = m; }
     else if (d.off) unequip(run, d.off);
     else if (d.drop) run.bag.splice(+d.drop, 1);
     else if (d.sell) { run.gold += sellPrice(run.bag[+d.sell]); run.bag.splice(+d.sell, 1); }
-    else if (b.id === 'skip') { room.done = true; room.result = '你什麼都沒拿。'; }
     else if (room && room.type === 'event' && d.ev) { room.result = EVENTS[room.idx].choices[+d.ev].go(run); room.done = true; }
     else if (d.camp) {
       const max = runStats(run).d.maxHP;
@@ -1014,7 +1017,7 @@
     renderTown();
     window.scrollTo({ top: 0 });
   }
-  let smithTab = 'armor';
+  let smithTab = 'era';
   const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
   function renderTown() {
     const h = town.hero, { f, d } = runStats(h);
@@ -1050,14 +1053,25 @@
       const owned = o => o.kind !== 'supply' && (h.eq[o.slot] === o.id || h.bag.some(b => b.slot === o.slot && b.id === o.id));
       const btn = o => { const i = all.indexOf(o), own = owned(o); return offerBtn(o, i, `<i class="pr">${own ? '已有' : o.price + ' 幣'}</i>`, own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX)); };
       const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
-      const STABS = [['armor', '護甲'], ['shield', '盾牌'], ['weapon', '武器'], ['supply', '補給']];
+      const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '武器'], ['supply', '補給']];
+      // 護甲按鈕：多一行歷史說明
+      const abtn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || h.bag.length >= BAG_MAX;
+        return `<button class="offer arm" data-o="${i}" ${dis ? 'disabled' : ''}><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</button>`; };
+      const agrid = list => `<div class="offers">${list.map(abtn).join('')}</div>`;
+      const bySlot = slot => all.filter(o => o.kind === 'armor' && o.slot === slot);
+      const SLOTH = { head: '頭盔', under: '內襯（最裡層）', torso: '身甲', coat: '外衣（最外層）', arms: '臂甲', legs: '腿甲' };
+      const section = slot => `<h4 class="sub">${SLOTH[slot]}</h4>${agrid(bySlot(slot))}`;
       let body = '';
-      if (smithTab === 'armor') body = ['basic', ...Object.keys(ARMOR_SETS)].map(g => {
-        const S = ARMOR_SETS[g], items = all.filter(o => o.group === g);
-        const worn = S ? ['head', 'torso', 'arms', 'legs'].filter(k => ARMOR[k][h.eq[k]] && ARMOR[k][h.eq[k]].set === g).length : 0;
-        return `<div class="setgroup"><h4>${S ? S.name : '一般護甲'}${S ? `<small>穿著 ${worn}/4</small>` : ''}</h4>${S ? `<p>${S.note}<br><b class="${worn === 4 ? 'on' : ''}">${S.bonus}</b></p>` : '<p>不成套，沒有額外效果。</p>'}</div>${grid(items)}`;
+      if (smithTab === 'era') body = `<p class="it">同一個年代的形制穿齊了，就會得到那個年代的好處。可以同時符合好幾個年代。</p>` + Object.entries(ERAS).sort((x, y) => x[1].year - y[1].year).map(([id, E]) => {
+        const slots = Object.keys(E.need), worn = slots.filter(k => E.need[k].includes(h.eq[k])).length;
+        const items = slots.flatMap(k => E.need[k].map(x => all.find(o => o.kind === 'armor' && o.slot === k && o.id === x)));
+        return `<div class="setgroup"><h4>${E.name}　<small>約 ${E.year} 年</small><small>穿著 ${worn}/${slots.length}</small></h4><p>${E.note}<br><b class="${worn === slots.length ? 'on' : ''}">${E.bonus}</b></p>
+          <p class="it">需要：${slots.map(k => `${SLOTN[k]}（${E.need[k].map(x => ARMOR[k][x].name).join(' 或 ')}）`).join('、')}</p></div>${agrid(items)}`;
       }).join('');
-      if (smithTab === 'shield') body = grid(all.filter(o => o.group === 'shield'));
+      if (smithTab === 'head') body = section('head');
+      if (smithTab === 'body') body = `<p class="it">由內到外一層層穿：內襯 → 身甲 → 外衣，三層的防護會疊在一起。鎖子長甲的長袖和下襬也會護住手臂和腿。</p>` + ['under', 'torso', 'coat'].map(section).join('');
+      if (smithTab === 'limbs') body = ['arms', 'legs'].map(section).join('');
+      if (smithTab === 'shield') body = agrid(all.filter(o => o.group === 'shield'));
       if (smithTab === 'weapon') body = `<h4 class="sub">常見武器</h4>${grid(all.filter(o => o.group === 'weapon' && !WEAPONS[o.id].rare))}<h4 class="sub">特殊武器</h4>${grid(all.filter(o => o.group === 'weapon' && WEAPONS[o.id].rare))}`;
       if (smithTab === 'supply') body = grid(all.filter(o => o.kind === 'supply'));
       return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」（買的東西放進背包，再從右邊背包裝備；背包裡的東西可以賣）</p>

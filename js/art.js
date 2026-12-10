@@ -431,7 +431,7 @@ const ART = (() => {
     return { out, floor };
   }
 
-  function knightDef(eq) { return knight(lookEq(eq), eq.weapon); }
+  function knightDef(eq) { return knight(eq, eq.weapon); }
 
 
   // ── 區域背景 ──────────────────────────────────────────

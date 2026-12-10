@@ -16,20 +16,40 @@ function resolveWeapon(w) { return typeof w === 'string' ? WEAPONS[w] : w; }
 function resolveGear(src) {
   const eq = src.eq || {};
   const weapon = resolveWeapon(src.weapon || eq.weapon || src.attacks[0].weapon);
-  const shield = SHIELDS[src.shield || eq.shield || 'none'];
-  const armor = {};
+  const shield = SHIELDS[src.shield || eq.shield || 'none'] || SHIELDS.none;
+  const armor = {}, armorIds = {};
   for (const l of LOCS) {
     const id = (src.armor || eq)[l.id];
-    armor[l.id] = id && id !== 'none' && ARMOR[l.id][id] ? ARMOR[l.id][id] : null;
+    const it = id && id !== 'none' && ARMOR[l.id][id] ? ARMOR[l.id][id] : null;
+    armor[l.id] = it; armorIds[l.id] = it ? id : 'none';
   }
-  return { weapon, shield: weapon.hands === 2 ? SHIELDS.none : shield, armor };
+  const f = { weapon, shield: weapon.hands === 2 ? SHIELDS.none : shield, armor, armorIds };
+  f.eras = erasOf(armorIds);
+  return f;
 }
 
-// 四件護甲都是同一套 → 回傳套裝 id
-function armorSet(f) {
-  const ids = ['head', 'torso', 'arms', 'legs'].map(k => f.armor && f.armor[k] && f.armor[k].set);
-  return ids[0] && ids.every(x => x === ids[0]) ? ids[0] : null;
+// 某個身體欄位的總防護：該欄位自己的護甲（內襯、外衣算在軀幹）＋其他護甲順便蓋住的部分
+function bodyProt(armor, slot) {
+  const p = { slash: 0, pierce: 0, blunt: 0 };
+  for (const l of LOCS) {
+    const it = armor[l.id];
+    if (!it) continue;
+    const add = (l.on || l.id) === slot ? it.prot : it.covers && it.covers[slot];
+    if (add) for (const k in p) p[k] += add[k];
+  }
+  return p;
 }
+
+// 穿齊了哪些年代的形制（可以同時符合好幾個）
+function erasOf(ids) {
+  const out = new Set();
+  for (const id in ERAS) {
+    const need = ERAS[id].need;
+    if (Object.keys(need).every(slot => need[slot].includes(ids[slot]))) out.add(id);
+  }
+  return out;
+}
+const hasEra = (f, id) => !!(f.isPlayer && f.eras && f.eras.has(id));
 
 // carry：一局裡從上一場帶過來的狀態（生命、理智、骨折、繃帶、遺物）
 function makeFighter(src, isPlayer, carry = null) {
@@ -50,7 +70,7 @@ function makeFighter(src, isPlayer, carry = null) {
     f.parts[p.id] = { id: p.id, name: o.name || p.name, max, hp: max, state: 'ok', vital: o.vital ?? p.id === 'head' };
   }
   if (isPlayer) { f.parts.armR.name = '右臂（武器）'; f.parts.armL.name = '左臂'; }
-  f.maxSan = 40 + f.attrs.wil * 5 + (isPlayer && armorSet(f) === 'templar' ? 20 : 0);
+  f.maxSan = 40 + f.attrs.wil * 5 + (hasEra(f, 'crusader') ? 20 : 0);
   f.san = f.maxSan;
   f.relics = new Set(isPlayer && carry && carry.relics || []);
   if (isPlayer && carry) {
@@ -71,34 +91,34 @@ const ok = (f, id) => f.parts[id].state === 'ok';
 
 function derive(f, wp = f.weapon) {
   const a = f.attrs, sh = f.shield || SHIELDS.none;
-  let weight = (f.armed ? f.weapon.weight : 0) + sh.weight, helmAcc = 0;
+  let weight = (f.armed ? f.weapon.weight : 0) + sh.weight, helmAcc = 0, gearEva = 0;
   for (const l of LOCS) {
     const it = f.armor[l.id];
-    if (it) { weight += it.weight; helmAcc += it.acc || 0; }
+    if (it) { weight += it.weight; helmAcc += it.acc || 0; gearEva += it.eva || 0; }
   }
   const carry = 20 + a.str * 3;
   const load = weight / carry;
   const tier = LOAD_TIERS.find(t => load <= t.max);
   const deficit = Math.max(0, (wp.req || 0) - a.str);
-  const big = f.traits.big, set = armorSet(f);
+  const big = f.traits.big, era = id => hasEra(f, id);
   const prot = id => {
     const slot = partDef(id) ? partDef(id).slot : id;
-    const it = f.armor[slot], h = f.hide || {};
-    const p = it ? it.prot : { slash: 0, pierce: 0, blunt: 0 };
+    const h = f.hide || {}, p = bodyProt(f.armor, slot);
     return { slash: p.slash + (h.slash || 0), pierce: p.pierce + (h.pierce || 0), blunt: p.blunt + (h.blunt || 0) };
   };
   return {
     weight, carry, load, tier, deficit,
-    maxHP: Math.round((20 + a.con * 5 + (big ? 40 : 0)) * (f.talents && f.talents.has('thick') ? 1.15 : 1)) + (set === 'blackiron' ? 20 : 0),
+    maxHP: Math.round((20 + a.con * 5 + (big ? 40 : 0)) * (f.talents && f.talents.has('thick') ? 1.15 : 1)) + (era('white') ? 15 : 0) + (era('maximilian') ? 10 : 0),
     maxSTA: 30 + a.con * 2 + a.wil * 3,
     regen: (3 + a.con * 0.5 + a.wil * 0.3) / tier.sta,
     acc: 58 + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
-    eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1) + (f.armed && wp.sp && wp.sp.reach || 0) + (set === 'hunter' ? 8 : 0),
+    eva: a.agi * 1.6 * tier.eva * (big ? 0.5 : 1) + (f.armed && wp.sp && wp.sp.reach || 0) + gearEva + (era('sergeant') ? 8 : 0) + (era('reiter') ? 6 : 0),
     init: a.agi + a.skl * 0.5 - wp.weight * 1.5 + tier.init,
     dmg: wp.base + wp.weight * a.str * 0.25 + (f.relics && f.relics.has('whetstone') && wp.type === 'slash' ? 2 : 0) + (f.relics && f.relics.has('lead') && wp.type === 'blunt' ? 2 : 0),
-    atkCost: (5 + wp.weight * 3) * tier.sta * (1 + deficit * 0.1) * (set === 'gothic' ? 0.8 : 1),
+    atkCost: (5 + wp.weight * 3) * tier.sta * (1 + deficit * 0.1) * (era('gothic') ? 0.8 : 1),
     crit: a.skl * 0.8 + (wp.crit || 0) + (f.relics && f.relics.has('rabbit') ? 6 : 0),
-    block: sh.block,
+    block: sh.block + (sh.block && era('norman') ? 10 : 0),
+    taken: (era('milanese') ? 0.9 : 1) * (era('maximilian') ? 0.9 : 1),
     prot,
   };
 }
@@ -229,7 +249,9 @@ class Combat {
     this.say(`火把的光在潮濕的石壁上搖晃。${this.e.name}從黑暗中爬了出來。`, 'intro');
     this.sanity(this.p, -src.terror, '你的胃一陣翻攪。');
     if (this.p.relics.has('beads')) this.sanity(this.p, 8, '你撥動念珠，低聲禱告。');
-    if (armorSet(this.p) === 'templar') this.sanity(this.p, 10, '你摸了摸胸前的紅十字。');
+    const coat = this.p.armor.coat;
+    if (coat && coat.san) this.sanity(this.p, coat.san, this.p.armorIds.coat === 'templar' ? '你摸了摸胸前的紅十字。' : '你拉平身上的紋章，想起自己是誰。');
+    if (hasEra(this.p, 'crusader')) this.sanity(this.p, 10, '「上主所願。」你低聲說。');
     this.intent = this.enemyAction();
   }
   say(t, cls = '') { this.log.push({ t, cls, r: this.round }); }
@@ -533,7 +555,7 @@ class Combat {
     const prot = D.prot(partId)[type] * (crit ? 1 - (wp.critPen || 0) : 1);
     let dmg = raw - prot;
     if (type === 'blunt') dmg = Math.max(dmg, raw * 0.25);
-    dmg = Math.round(Math.max(0, dmg) * ((d.resist && d.resist[type]) || 1));
+    dmg = Math.round(Math.max(0, dmg) * ((d.resist && d.resist[type]) || 1) * D.taken);
 
     if (dmg <= 0) {
       this.say(fill(pick(d.armor[partDef(partId).slot] ? T.glance : ['{A}的{W}沒能破開{D}的厚皮。']), a, d, partId, wp), 'dim');
@@ -627,7 +649,7 @@ class Combat {
     for (const f of [this.p, this.e]) {
       const D = derive(f);
       if (f.bleed > 0 && f.relics.has('stomach')) f.bleed = Math.max(0, f.bleed - 1);
-      if (f.bleed > 0 && f.isPlayer && armorSet(f) === 'scale') f.bleed = Math.max(0, f.bleed - 1);
+      if (f.bleed > 0 && hasEra(f, 'transitional')) f.bleed = Math.max(0, f.bleed - 1);
       if (f.isPlayer && f.relics.has('censer') && f.san < f.maxSan) f.san = Math.min(f.maxSan, f.san + 1);
       if (f.bleed > 0) {
         f.hp -= f.bleed;

@@ -30,18 +30,9 @@ const AFFIXES = {
   huge:     { name: '巨大的', note: '身形龐大，容易打中，但血量多', attrs: { con: 3, str: 1 }, big: true, terror: 4 },
 };
 
-// 護甲升級的順序
-const TIERS = {
-  head: ['none', 'cap', 'coif', 'sallet', 'helm'],
-  torso: ['gambeson', 'brig', 'mail', 'plate'],
-  arms: ['none', 'leath', 'mail', 'plate'],
-  legs: ['none', 'leath', 'mail', 'plate'],
-  shield: ['none', 'buckler', 'round', 'kite', 'tower'],
-};
-
 const ROOMS = {
-  fight: { name: '戰鬥', icon: '⚔', note: '一隻怪物。打贏了有戰利品。' },
-  elite: { name: '菁英', icon: '☠', note: '更強的怪物，更好的戰利品。' },
+  fight: { name: '戰鬥', icon: '⚔', note: '一隻怪物。打贏了有錢和經驗。' },
+  elite: { name: '菁英', icon: '☠', note: '更強的怪物，給更多錢。' },
   event: { name: '事件', icon: '?', note: '黑暗裡有什麼東西。' },
   camp:  { name: '營火', icon: '▲', note: '休息，或是把骨頭接回去。' },
   shop:  { name: '商人', icon: '$', note: '用錢幣換東西。' },
@@ -98,7 +89,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 function newHero(build) {
   return {
     attrs: { ...build.attrs },
-    eq: { weapon: build.eq.weapon, shield: 'none', head: 'cap', torso: 'gambeson', arms: 'leath', legs: 'leath' },
+    eq: { weapon: build.eq.weapon, shield: 'none', head: 'coif', under: 'gambeson', torso: 'none', coat: 'none', arms: 'leather', legs: 'none' },
     bag: [], lvl: 1, xp: 0, points: 0, bandages: 3, potions: 1, gold: 20, parts: {}, san: null, relics: [],
     talents: build.talent && TALENTS[build.talent] ? [build.talent] : [], talentPicks: 0, talentOffer: null,
   };
@@ -204,20 +195,44 @@ function returnHome(town, run, how) {
   town.board = rollBoard(town).filter(b => !town.quests.some(q => q.kind === b.kind && q.region === b.region));
   return msgs;
 }
-// 價格：護甲看防護總和，軀幹貴一點，成套的再加一點；盾看格擋；特殊武器貴 30
+// 價格：護甲看防護總和（連它順便蓋住的部位一起算），外衣看理智、緊身衣看閃避；盾看格擋；特殊武器貴 30
+const protTotal = p => p ? p.slash + p.pierce + p.blunt : 0;
 function armorPrice(slot, id) {
   if (slot === 'shield') return Math.round(10 + SHIELDS[id].block * 2.6);
-  const it = ARMOR[slot][id], p = it.prot.slash + it.prot.pierce + it.prot.blunt;
-  return Math.round((8 + p * 3.4) * (slot === 'torso' ? 1.3 : 1) + (it.set ? 12 : 0));
+  const it = ARMOR[slot][id];
+  let p = protTotal(it.prot);
+  for (const k in it.covers || {}) p += protTotal(it.covers[k]);
+  return Math.round(6 + p * 3.3 + (it.san || 0) * 2 + (it.eva || 0) * 5);
 }
 const weaponPrice = id => 30 + Math.round(WEAPONS[id].base * 2) + (WEAPONS[id].rare ? 30 : 0);
 // 鐵匠：武器和護甲只有這裡買得到。group 給畫面分頁用
 function smithStock() {
   const out = [];
-  for (const slot of ['head', 'torso', 'arms', 'legs']) for (const id in ARMOR[slot]) if (id !== 'none' && id !== 'gambeson') out.push({ kind: 'armor', slot, id, group: ARMOR[slot][id].set || 'basic', price: armorPrice(slot, id) });
+  for (const slot of ARMOR_SLOTS) for (const id in ARMOR[slot]) if (id !== 'none') out.push({ kind: 'armor', slot, id, group: slot, price: armorPrice(slot, id) });
   for (const id in SHIELDS) if (id !== 'none') out.push({ kind: 'armor', slot: 'shield', id, group: 'shield', price: armorPrice('shield', id) });
   for (const id in WEAPONS) out.push({ kind: 'weapon', id, group: 'weapon', price: weaponPrice(id) });
   return out;
+}
+// 舊存檔：把舊的護甲 id 換成新的考究目錄
+function migrateEq(eq) {
+  if (!eq || 'under' in eq) return eq;
+  const old = { ...eq };
+  for (const slot in GEAR_MIGRATE) if (GEAR_MIGRATE[slot][eq[slot]]) eq[slot] = GEAR_MIGRATE[slot][eq[slot]];
+  eq.under = eq.under || (['gambeson', 'huntjack'].includes(old.torso) ? (old.torso === 'huntjack' ? 'jack' : 'gambeson') : 'none');
+  eq.coat = eq.coat || (old.torso === 'templar' ? 'templar' : 'none');
+  for (const slot of ARMOR_SLOTS) if (!eq[slot] || !ARMOR[slot][eq[slot]]) eq[slot] = 'none';
+  if (!SHIELDS[eq.shield]) eq.shield = 'none';
+  return eq;
+}
+function migrateBag(bag) {
+  return (bag || []).map(it => {
+    if (it.kind !== 'armor') return it;
+    const m = GEAR_MIGRATE[it.slot] && GEAR_MIGRATE[it.slot][it.id];
+    let slot = it.slot, id = m || it.id;
+    if (slot === 'torso' && (it.id === 'gambeson' || it.id === 'huntjack')) { slot = 'under'; id = it.id === 'gambeson' ? 'gambeson' : 'jack'; }
+    const ok = slot === 'shield' ? SHIELDS[id] : ARMOR[slot] && ARMOR[slot][id];
+    return ok && id !== 'none' ? { kind: 'armor', slot, id } : null;
+  }).filter(Boolean);
 }
 const SUPPLIES = [{ kind: 'supply', bandages: 1, potions: 0, price: 5 }, { kind: 'supply', bandages: 0, potions: 1, price: 15 }];
 const BONE_PRICE = 15, CALM_PRICE = 12;
@@ -244,22 +259,22 @@ function heal(run, n) { const max = runStats(run).d.maxHP; const before = run.hp
 function calm(run, n) { const max = runStats(run).f.maxSan; const before = run.san ?? max; run.san = clamp(before + n, 0, max); return run.san - before; }
 const fractures = run => Object.keys(run.parts).filter(id => run.parts[id].state === 'fractured');
 
-// 戰利品：三選一。地牢裡撿不到武器護甲（那是鐵匠的生意），只有錢、補給和遺物
-function lootOffers(run, elite) {
-  const out = [];
-  const relics = Object.keys(RELICS).filter(k => !run.relics.includes(k));
-  const g = Math.round((elite ? 30 : 14) + Math.max(0, run.row) * 3 + Math.random() * 10);
-  if (relics.length && (elite || Math.random() < 0.35)) out.push({ kind: 'relic', id: pick(relics) });
-  const sup = [{ kind: 'supply', bandages: 2, potions: 0 }, { kind: 'supply', bandages: 0, potions: 1 }];
-  out.push({ kind: 'gold', n: g }, ...(out.length ? [pick(sup)] : sup));
-  return out.slice(0, 3);
+// 戰利品：打贏只掉錢（和經驗）。越深、越強的怪、越危險的區域給越多
+function fightGold(run, elite) {
+  const mult = { abattoir: 1.35, abbey: 1.7 }[run.region] || 1;
+  const row = Math.max(0, run.row);
+  return Math.round(((elite ? 34 : 14) + row * (elite ? 4 : 3) + Math.random() * (elite ? 15 : 10)) * mult);
 }
 
 function describe(o) {
   if (o.kind === 'armor') {
     const it = o.slot === 'shield' ? SHIELDS[o.id] : ARMOR[o.slot][o.id];
-    const where = { head: '頭部', torso: '軀幹', arms: '手臂', legs: '腿部', shield: '盾牌' }[o.slot];
-    return { title: it.name, sub: `${where}・${it.weight} kg`, note: o.slot === 'shield' ? `格擋 ${it.block}%` : `防護 斬${it.prot.slash}/刺${it.prot.pierce}/鈍${it.prot.blunt}${it.acc ? '・命中 ' + it.acc : ''}` };
+    const where = { head: '頭部', under: '內襯', torso: '身甲', coat: '外衣', arms: '手臂', legs: '腿部', shield: '盾牌' }[o.slot];
+    const pr = p => `${p.slash}/${p.pierce}/${p.blunt}`;
+    const cov = Object.entries(it.covers || {}).map(([k, p]) => `${{ arms: '手臂', legs: '腿' }[k]}+${pr(p)}`).join('・');
+    const extra = [it.acc ? '命中 ' + it.acc : '', it.eva ? '閃避 +' + it.eva : '', it.san ? '戰鬥開始理智 +' + it.san : ''].filter(Boolean).join('・');
+    return { title: it.name, en: it.en || '', years: it.years || '', hist: it.note || '', sub: `${where}・${it.weight} kg${it.years ? '・' + it.years : ''}`,
+      note: o.slot === 'shield' ? `格擋 ${it.block}%` : `斬/刺/鈍 ${pr(it.prot)}${cov ? '・' + cov : ''}${extra ? '・' + extra : ''}` };
   }
   if (o.kind === 'weapon') { const w = WEAPONS[o.id]; return { title: w.name, sub: `武器・${w.weight} kg・${DMG[w.type]} ${w.base}${w.hands === 2 ? '・雙手' : ''}・力量 ${w.req}`, note: w.note + '（替換現在的武器）' }; }
   if (o.kind === 'relic') return { title: RELICS[o.id].name, sub: '遺物', note: RELICS[o.id].note };
@@ -269,7 +284,7 @@ function describe(o) {
 }
 
 // ---------- 背包與裝備 ----------
-const BAG_MAX = 8;
+const BAG_MAX = 12;
 const itemName = it => it.kind === 'weapon' ? WEAPONS[it.id].name : it.slot === 'shield' ? SHIELDS[it.id].name : ARMOR[it.slot][it.id].name;
 const isEmpty = (slot, id) => id === 'none';
 // 撿到的裝備放進背包；背包滿了就拿不了
@@ -298,9 +313,9 @@ function equip(run, i) {
   clampHP(run);
   return `你換上了${itemName(it)}。`;
 }
-// 卸下某個欄位（武器、軀幹不能空著）
+// 卸下某個欄位（武器不能空著）
 function unequip(run, slot) {
-  if (slot === 'weapon' || slot === 'torso' || run.eq[slot] === 'none' || run.bag.length >= BAG_MAX) return;
+  if (slot === 'weapon' || run.eq[slot] === 'none' || run.bag.length >= BAG_MAX) return;
   run.bag.push({ kind: 'armor', slot, id: run.eq[slot] });
   run.eq[slot] = 'none';
 }
@@ -482,4 +497,4 @@ const hurtRun = (run, n) => { run.hp = Math.max(1, (run.hp ?? runStats(run).d.ma
 // 不重複：這一趟已經遇過的事件先跳過
 const pickEvent = (run) => { const seen = (run && run.seenEv) || []; const pool = EVENTS.filter((_, i) => !seen.includes(i)); const ev = pick(pool.length ? pool : EVENTS); if (run) run.seenEv = [...seen, EVENTS.indexOf(ev)]; return ev; };
 
-if (typeof module !== 'undefined') module.exports = { genMap, makeMonster, newRun, newHero, newTown, returnHome, lootOffers, take, equip, gainXP, EVENTS };
+if (typeof module !== 'undefined') module.exports = { migrateEq, migrateBag, armorPrice, smithStock, genMap, makeMonster, newRun, newHero, newTown, returnHome, fightGold, take, equip, gainXP, EVENTS };

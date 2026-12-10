@@ -49,9 +49,9 @@ const skilled = c => {
 const B = DEFAULT_BUILD;
 const builds = {
   '長劍＋鳶形盾＋全鎖甲（預設）': B,
-  '釘頭錘＋鳶形盾＋全鎖甲': { attrs: B.attrs, eq: { ...B.eq, weapon: 'mace' } },
-  '長柄戰錘＋全板甲': { attrs: { str: 14, con: 12, agi: 7, skl: 9, wil: 8 }, eq: { weapon: 'warhammer', shield: 'none', head: 'helm', torso: 'plate', arms: 'plate', legs: 'plate' } },
-  '穿甲短劍＋輕甲': { attrs: { str: 8, con: 10, agi: 14, skl: 12, wil: 6 }, eq: { weapon: 'rondel', shield: 'round', head: 'cap', torso: 'gambeson', arms: 'leath', legs: 'leath' } },
+  '釘頭錘＋鳶形盾＋諾曼鎖甲': { attrs: B.attrs, eq: { ...B.eq, weapon: 'mace', head: 'nasal', shield: 'kite' } },
+  '長柄戰錘＋白甲': { attrs: { str: 14, con: 12, agi: 7, skl: 9, wil: 8 }, eq: { weapon: 'warhammer', shield: 'none', head: 'hounskull', under: 'doublet', torso: 'globose', coat: 'none', arms: 'earlyplate', legs: 'earlyplate' } },
+  '穿甲短劍＋輕甲': { attrs: { str: 8, con: 10, agi: 14, skl: 12, wil: 6 }, eq: { weapon: 'rondel', shield: 'round', head: 'kettle', under: 'jack', torso: 'none', coat: 'none', arms: 'leather', legs: 'poleyns' } },
   '雙手巨劍＋鎖甲': { attrs: { str: 13, con: 11, agi: 8, skl: 10, wil: 8 }, eq: { ...B.eq, weapon: 'greatsword', shield: 'none' } },
 };
 console.log('== 只砍軀幹（預設配裝）');
