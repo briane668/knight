@@ -23,7 +23,7 @@ function playRun(build) {
     if (['fight', 'elite', 'boss'].includes(node.type)) {
       const mon = runMonster(run, node), id = mon.id;
       const c = new Combat({ attrs: run.attrs, eq: run.eq }, id, mon, run); let g = 0;
-      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : 'finish') : c.doRound(skilled(c));
+      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : c.moment.type === 'execute' ? c.execOptions()[0].id : 'finish') : c.doRound(skilled(c));
       if (c.over !== 'win') return { dead: r, run };
       absorbFight(run, c); gainXP(run, XP_FOR[node.type]);
       if (node.type === 'boss') return { win: true, run };
@@ -61,7 +61,7 @@ if (process.argv[3] === 'bosses') {
     for (let i = 0; i < 1000; i++) {
       const run = newRun(newHero(DEFAULT_BUILD), REGION); run.bossIx = ix; run.points = 6; tidy(run); run.row = RUN_ROWS - 1;
       const mon = runMonster(run, { type: 'boss' }), c = new Combat({ attrs: run.attrs, eq: run.eq }, mon.id, mon, run); let g = 0;
-      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : 'finish') : c.doRound(skilled(c));
+      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : c.moment.type === 'execute' ? c.execOptions()[0].id : 'finish') : c.doRound(skilled(c));
       if (c.over === 'win') { w++; hp += c.p.hp / derive(c.p).maxHP; }
     }
     console.log(B.name.padEnd(8), '勝率', (w / 10).toFixed(0) + '%', ' 贏時剩血', (w ? hp / w * 100 : 0).toFixed(0) + '%');

@@ -51,6 +51,7 @@ function erasOf(ids) {
 }
 const hasEra = (f, id) => !!(f.isPlayer && f.eras && f.eras.has(id));
 
+const WIELD_HP = 2.2;
 // carry：一局裡從上一場帶過來的狀態（生命、理智、骨折、繃帶、遺物）
 function makeFighter(src, isPlayer, carry = null) {
   const f = {
@@ -70,6 +71,13 @@ function makeFighter(src, isPlayer, carry = null) {
     f.parts[p.id] = { id: p.id, name: o.name || p.name, max, hp: max, state: 'ok', vital: o.vital ?? p.id === 'head' };
   }
   if (isPlayer) { f.parts.armR.name = '右臂（武器）'; f.parts.armL.name = '左臂'; }
+  // 用手打架的怪物：權重最高的招式出自手臂。拿武器的那隻手（主手）斷了，攻擊力大減
+  if (!isPlayer && !f.armed) {
+    const main = f.attacks.reduce((b, a) => a.w > b.w ? a : b);
+    const arm = f.attacks.filter(a => a.w === main.w).length === 1 && main.part.find(id => id.startsWith('arm'));
+    // 握著武器的手會擋、會躲：比較難砍斷
+    if (arm) { f.wieldArm = arm; const P = f.parts[arm]; P.max = P.hp = Math.round(P.max * WIELD_HP); }
+  }
   f.maxSan = 40 + f.attrs.wil * 5 + (hasEra(f, 'crusader') ? 20 : 0);
   f.san = f.maxSan;
   f.relics = new Set(isPlayer && carry && carry.relics || []);
@@ -156,8 +164,12 @@ function mods(f) {
   }
   if (!f.isPlayer) {
     if (!ok(f, 'armL') || (f.armed && !ok(f, 'armR'))) canBlock = false;
-    if (legs === 1) { evaMult *= 0.25; init -= 6; }
-    if (legs === 0) { evaMult = 0; init -= 12; }
+    if (legs === 1) { evaMult *= 0.25; init -= 10; }
+    if (legs === 0) { evaMult = 0; init -= 20; }
+    if (f.wieldArm) {
+      if (arms === 0) { acc -= 25; dmgMult *= 0.25; grip = '雙臂盡廢'; }
+      else if (!ok(f, f.wieldArm)) { acc -= 10; dmgMult *= 0.55; grip = '失去主手'; }
+    }
   }
   if (!ok(f, 'head') && !f.parts.head.vital) acc -= 30;
   if (f.isPlayer && f.san < f.maxSan * 0.5) acc -= 10;
@@ -275,6 +287,8 @@ class Combat {
     const e = this.e, p = this.p;
     const avail = this.usableAttacks(e);
     if (!avail.length) return { type: 'writhe' };
+    // 雙臂盡廢的人形怪物：多半只能在地上掙扎
+    if (e.wieldArm && mods(e).arms === 0 && roll(55)) return { type: 'writhe' };
     const undead = e.traits.undead;
     // 選招：倒地的對手更容易被踩
     const ws = avail.map(a => a.w * (a.name === '踐踏' && mods(p).downed ? 6 : 1)
@@ -329,7 +343,8 @@ class Combat {
       .map(x => ({ x, ini: derive(x[0], weaponFor(x[0], x[1].atk)).init + mods(x[0]).init + rnd(0, 6) }))
       .sort((a, b) => b.ini - a.ini).map(o => o.x);
     // 蓄力的一擊很慢、失去平衡的怪物反應不過來：一定是你先出手
-    if (attackers.length === 2 && (eAct.type === 'power' || this.e.exposed) && attackers[0][0] === this.e) attackers.reverse();
+    // 斷了腿的怪物動作遲緩：一定比你慢
+    if (attackers.length === 2 && (eAct.type === 'power' || this.e.exposed || mods(this.e).legs < 2) && attackers[0][0] === this.e) attackers.reverse();
     if (attackers.length === 2) this.say(`${attackers[0][0].name}搶先出手。`, 'dim');
     this.interrupted = false;
     for (const [f, act, target] of attackers) {
@@ -344,6 +359,7 @@ class Combat {
       if (!this.over && act.atk) this.tryGrab(f, target, act.atk);
     }
     if (!this.over) this.endRound();
+    if (!this.over && !this.grab && this.e.hp > 0 && mods(this.e).legs === 0 && (!this.moment || this.moment.type === 'down')) this.moment = { type: 'execute' };
     if (!this.over) this.intent = this.enemyAction();
   }
 
@@ -405,11 +421,12 @@ class Combat {
       if (!this.over && !e.traits.undead) { e.sta = Math.max(0, e.sta - derive(e).maxSTA * 0.5); this.say(`${e.name}撞得喘不過氣。（耐力大減）`, 'good'); }
       if (!this.over && !this.moment) { this.say(`${e.name}從牆上滑下來，倒在地上。`, 'good'); this.moment = { type: 'down' }; this.fx(e, 'down'); }
     }
+    if (!this.over && !this.grab && this.e.hp > 0 && mods(this.e).legs === 0 && (!this.moment || this.moment.type === 'down')) this.moment = { type: 'execute' };
     if (!this.over) this.intent = this.takeIntent();
   }
 
   // ---------- 情境時刻：刀劍相抵、對手倒地 ----------
-  bindable(f) { return !f.isPlayer && ['armR', 'armL'].some(id => ok(f, id)) && f.hp > 0; }
+  bindable(f) { return !f.isPlayer && mods(f).legs > 0 && ['armR', 'armL'].some(id => ok(f, id)) && f.hp > 0; }
   pushChance() { return clamp(50 + (this.p.attrs.str - this.e.attrs.str) * 6 + (this.p.talents.has('grapple') ? 25 : 0), 10, 95); }
   slipChance() { return clamp(45 + (this.p.attrs.agi - this.e.attrs.agi) * 6, 10, 90); }
   momentOptions() {
@@ -422,6 +439,7 @@ class Combat {
       { id: 'slip', label: '突然鬆勁側閃', note: `敏捷對抗 ${this.slipChance()}%・成功牠往前撲空，你從側面必中暴擊；失敗被牠撞到` },
       { id: 'butt', label: '頭槌', note: '必中・鈍擊頭部、七成暈眩；你自己也頭破血流（生命 -3、理智 -4）' },
     ];
+    if (m.type === 'execute') return this.execOptions();
     if (m.type === 'down') return [
       { id: 'finish', label: wp.type === 'blunt' ? '補一錘砸頭' : '補刀砍頭', note: '必中・瞄準頭部・傷害 ×1.5' },
       { id: 'stomp', label: '踩住牠', note: '必中・鈍擊軀幹，牠下回合爬不起來（暈眩）' },
@@ -453,12 +471,62 @@ class Combat {
         this.attack(p, e, 'attack', 'head', null, true, { sure: true, stun: 70, wp: { name: '額頭', weight: 1, base: 5, type: 'blunt', acc: 0, crit: 0, critPen: 0 } });
         p.hp = Math.max(1, p.hp - 3); this.sanity(p, -4, '你眼前全是金星，嘴裡有血的味道。');
       }
+    } else if (m.type === 'execute') {
+      return this.execute(choice);
     } else if (m.type === 'down') {
       if (choice === 'finish') { this.say(`你一腳踏在${e.name}身邊，對準牠的頭${wp.type === 'blunt' ? '砸' : '砍'}了下去！`, 'good'); this.attack(p, e, 'power', 'head', null, true, { sure: true, mult: 1.0, finish: true }); }
       else if (choice === 'stomp') { this.say(`你一腳踩在${e.name}的胸口，把牠釘在地上！`, 'good'); this.attack(p, e, 'attack', 'torso', null, true, { sure: true, stun: 100, wp: { name: '鐵靴', weight: 1, base: 4, type: 'blunt', acc: 0, crit: 0, critPen: 0 } }); }
       else if (choice === 'breathe') { const D = derive(p); p.sta = Math.min(D.maxSTA, p.sta + D.maxSTA * 0.4); this.say('你退開兩步，大口喘氣，等牠爬起來。', ''); this.sanity(p, 8, '你穩住了呼吸。'); }
     }
     if (!this.over && !this.moment) this.intent = this.takeIntent();
+  }
+
+  // ---------- 處決：雙腿都斷了，由你決定牠怎麼死 ----------
+  execOptions() {
+    const p = this.p, e = this.e, wp = mods(p).weapon, head = e.parts.head.state !== 'severed';
+    const evil = e.traits.undead || e.traits.unholy;
+    const o = [];
+    if (head && wp.type === 'slash') o.push({ id: 'behead', label: '斬首', note: '一刀砍下牠的頭・理智 +10' });
+    if (head && wp.type === 'blunt') o.push({ id: 'crush', label: '碎顱', note: '一錘砸爛牠的頭・耐力全滿、理智 +6' });
+    if (wp.type === 'pierce' || wp.thrust) o.push({ id: 'impale', label: '釘在地上', note: '從背後貫穿心臟・生命回復 10%、理智 +6' });
+    if (head && wp === UNARMED) o.push({ id: 'neck', label: '扭斷脖子', note: '用雙手・理智 +4' });
+    o.push({ id: 'bleed', label: '慢慢放血', note: '看著牠流乾・生命回復 25%、理智 -12' });
+    if (!e.traits.undead) o.push({ id: 'loot', label: '逼問藏寶處再殺', note: '這場的錢幣 ×2・理智 -6' });
+    o.push({ id: 'pray', label: '祈禱，然後送牠走', note: `理智 +${evil ? 20 : 12}・${evil ? '不潔之物更是如此' : '給牠一點尊嚴'}` });
+    return o;
+  }
+  execute(choice) {
+    const p = this.p, e = this.e, D = derive(p), wp = mods(p).weapon;
+    const heal = r => { const h = Math.min(Math.round(D.maxHP * r), D.maxHP - p.hp); if (h > 0) { p.hp += h; this.say(`（生命 +${h}）`, 'good'); } };
+    const evil = e.traits.undead || e.traits.unholy;
+    let head = false;
+    this.fx(p, 'execute');
+    if (choice === 'behead') {
+      this.say(`你踩住${e.name}的背，舉起${wp.name}。一刀，頭滾了出去。`, 'gore'); head = true;
+      this.sanity(p, 10, '一切都結束得很乾淨。');
+    } else if (choice === 'crush') {
+      this.say(`你雙手舉起${wp.name}，對著${e.name}的頭砸下去。一下，兩下。直到沒有形狀。`, 'gore');
+      p.sta = D.maxSTA; this.sanity(p, 6, '你喘著氣，手臂卻充滿力量。');
+    } else if (choice === 'impale') {
+      this.say(`你把${wp.name}從${e.name}的背後刺進去，一直刺到石板上。牠抽搐了一陣才不動。`, 'gore');
+      heal(0.1); this.sanity(p, 6, '');
+    } else if (choice === 'neck') {
+      this.say(`你跪下來，兩手扣住${e.name}的頭，用力一扭。喀。`, 'gore');
+      this.sanity(p, 4, '');
+    } else if (choice === 'bleed') {
+      this.say(`你割開${e.name}的喉嚨，然後蹲下來看。牠爬了很久，血拖了一路。`, 'gore');
+      heal(0.25); this.sanity(p, -12, '你發現自己在笑。');
+    } else if (choice === 'loot') {
+      this.say(`你把刀尖抵在${e.name}的眼前。牠指了一個方向。你說話算話——讓牠死得很快。`, 'gore');
+      this.goldMult = 2; this.sanity(p, -6, '牠到最後都在求你。');
+    } else if (choice === 'pray') {
+      this.say(`你低聲念完一段禱文，在${e.name}的額頭畫了十字，然後結束了牠。`, 'good');
+      this.sanity(p, evil ? 20 : 12, evil ? '牠身上的黑氣散了。' : '你覺得自己還是個人。');
+    }
+    this.executed = choice;
+    if (head) { e.parts.head.state = 'severed'; this.fx(e, 'severed', { part: 'head' }); }
+    e.hp = 0;
+    this.finish(e, head);
   }
 
   stunSkip(f) { f.stunned = false; this.say(`${f.name}眼前一黑，踉蹌著無法行動！`, 'bad'); }
@@ -637,8 +705,12 @@ class Combat {
     if (wasBroken) return; // 已經廢掉的部位被斬下，不再重複後果
     const m = mods(d);
     if (kind === 'leg') this.say(m.downed ? `${nm(d)}倒在地上，只能用手拖著身體爬行。` : `${nm(d)}只剩一條腿，搖搖晃晃。`, d.isPlayer ? 'bad' : 'good');
-    if (kind === 'leg' && !d.isPlayer && !this.grab && !this.moment && d.hp > 0) { this.say(`${d.name}摔倒在地！`, 'good'); this.moment = { type: 'down' }; this.fx(d, 'down'); }
+    if (kind === 'leg' && !d.isPlayer && !this.grab && d.hp > 0) {
+      if (m.legs === 0) { this.say(`${d.name}再也站不起來了。牠在你腳邊爬著，等你決定牠怎麼死。`, 'good'); this.moment = { type: 'execute' }; this.fx(d, 'down'); }
+      else if (!this.moment) { this.say(`${d.name}摔倒在地！`, 'good'); this.moment = { type: 'down' }; this.fx(d, 'down'); }
+    }
     if (kind === 'arm' && d.isPlayer) this.say(m.grip === '雙臂盡廢' ? '你已經握不住任何東西了。' : m.grip === '換手持武器' ? `你用剩下那隻手撿起${d.weapon.name}。` : m.grip ? '你只能單手拖著武器。' : d.shield.block ? `${d.shield.name}從你手中滑落。` : '', 'bad');
+    if (kind === 'arm' && !d.isPlayer && d.wieldArm && this.usableAttacks(d).length) this.say(m.grip === '雙臂盡廢' ? `${d.name}沒有手了，只剩下牙齒和蠻力。` : id === d.wieldArm ? `${d.name}失去了慣用的那隻手，攻擊變得笨拙無力。` : '', 'good');
     if (kind === 'arm' && !d.isPlayer && !this.usableAttacks(d).length) this.say(`${d.name}已經沒有能攻擊的肢體了。`, 'good');
     if (kind === 'head') this.say(`${d.name}失去了視覺，攻擊變得盲目。`, 'good');
     this.sanity(a, 8, '牠也會碎。你的手穩了一點。');

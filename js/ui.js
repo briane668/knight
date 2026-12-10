@@ -293,7 +293,7 @@
       return;
     }
     if (combat.moment) {
-      const M = { bind: ['刀劍相抵！', '你們的武器卡在一起，誰先鬆手誰就輸。'], down: ['牠倒下了！', '牠還沒爬起來之前，你有一次機會：'] }[combat.moment.type];
+      const M = { bind: ['刀劍相抵！', '你們的武器卡在一起，誰先鬆手誰就輸。'], down: ['牠倒下了！', '牠還沒爬起來之前，你有一次機會：'], execute: ['處決', '牠的雙腿都沒了，只能在地上爬。你要怎麼結束牠？'] }[combat.moment.type];
       $('controls').innerHTML = `<div class="grab"><b>${M[0]}</b><p>${M[1]}</p>
         <div class="acts">${combat.momentOptions().map((o, i) => `<button class="act on" data-moment="${o.id}"><span class="k">${i + 1}</span>${esc(o.label)}<small>${esc(o.note)}</small></button>`).join('')}</div></div>`;
       playEvents();
@@ -715,10 +715,10 @@
     const kb = bodyOf('p'), mb = bodyOf('e');
     if (!kb || !mb) return;
     if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(46 0)'); mb.setAttribute('transform', 'translate(40 0)'); }
-    else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
+    else if (m && (m.type === 'down' || m.type === 'execute')) mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
   }
-  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'] };
-  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud' };
+  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'], execute: ['處決！', '#c02020'] };
+  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud', execute: 'thud' };
   const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => { SFX[CUES[x.kind]](); popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true); }, 200 + i * 250));
   async function playRound(evs) {
     pending = [];
@@ -966,7 +966,7 @@
     const lvMsg = ups ? `　你升到了第 ${run.lvl} 級！（屬性點 +${ups * 2}，生命回復）` : '';
     if (c.node.type === 'boss') { run.over = 'win'; saveRun(); return showRun(); }
     const elite = c.node.type === 'elite';
-    const gold = fightGold(run, elite);
+    const gold = Math.round(fightGold(run, elite) * (c.goldMult || 1));
     run.gold += gold;
     room = { type: 'loot', gold, xp, lvMsg, done: true };
     saveRun(); showRun();
