@@ -40,12 +40,29 @@ const ART = (() => {
     <radialGradient id="wound"><stop offset="0" stop-color="#2a0402"/><stop offset=".6" stop-color="#8a120c"/><stop offset="1" stop-color="#5a0a06"/></radialGradient>
     <radialGradient id="glow"><stop offset="0" stop-color="#f09040" stop-opacity=".34"/><stop offset=".4" stop-color="#d9823a" stop-opacity=".12"/><stop offset="1" stop-color="#d9823a" stop-opacity="0"/></radialGradient>
     <radialGradient id="floorLight" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#3a2d20" stop-opacity=".7"/><stop offset="1" stop-color="#3a2d20" stop-opacity="0"/></radialGradient>
+    <radialGradient id="torchL" gradientUnits="userSpaceOnUse" cx="110" cy="118" r="420"><stop offset="0" stop-color="#ffb060" stop-opacity=".22"/><stop offset=".5" stop-color="#c06020" stop-opacity=".06"/><stop offset="1" stop-color="#c06020" stop-opacity="0"/></radialGradient>
+    <radialGradient id="torchR" gradientUnits="userSpaceOnUse" cx="690" cy="118" r="420"><stop offset="0" stop-color="#ffb060" stop-opacity=".18"/><stop offset=".5" stop-color="#c06020" stop-opacity=".05"/><stop offset="1" stop-color="#c06020" stop-opacity="0"/></radialGradient>
+    <linearGradient id="coldS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2440" stop-opacity=".5"/><stop offset=".6" stop-color="#1a2440" stop-opacity=".15"/><stop offset="1" stop-color="#1a2440" stop-opacity=".35"/></linearGradient>
     <radialGradient id="vig" cx=".5" cy=".55" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".92"/></radialGradient>
     <radialGradient id="shadow"><stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
     <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5248" stop-opacity="0"/><stop offset="1" stop-color="#5a5248" stop-opacity=".24"/></linearGradient>
     <pattern id="stones" width="64" height="36" patternUnits="userSpaceOnUse"><rect width="64" height="36" fill="#211d17"/><rect x="2" y="2" width="28" height="14" rx="2" fill="#2a251e"/><rect x="34" y="2" width="28" height="14" rx="2" fill="#27221b"/><rect x="-14" y="20" width="28" height="14" rx="2" fill="#26211a"/><rect x="18" y="20" width="28" height="14" rx="2" fill="#2c261f"/><rect x="50" y="20" width="28" height="14" rx="2" fill="#26211a"/><path d="M4 3h24M36 3h24M20 21h24" stroke="#3a332a" stroke-width="1"/><path d="M8 9l5 3M44 27l-4 4" stroke="#15120e" stroke-width="1"/></pattern>
     <pattern id="etch" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#4a4436"/><path d="M0 3q1.5-2.5 3 0t3 0" stroke="#d9b866" stroke-width=".9" fill="none"/><circle cx="1.5" cy="1" r=".6" fill="#e8cf8a"/></pattern>
     <pattern id="etchD" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#141414"/><path d="M0 3q1.5-2.5 3 0t3 0" stroke="#6a2a1e" stroke-width=".9" fill="none"/></pattern>
+    <radialGradient id="glowC"><stop offset="0" stop-color="#ffe0a0" stop-opacity=".3"/><stop offset="1" stop-color="#ffe0a0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowA"><stop offset="0" stop-color="#ffb070" stop-opacity=".3"/><stop offset=".5" stop-color="#b04020" stop-opacity=".1"/><stop offset="1" stop-color="#b04020" stop-opacity="0"/></radialGradient>
+    <radialGradient id="floorLightC" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#2a3226" stop-opacity=".7"/><stop offset="1" stop-color="#2a3226" stop-opacity="0"/></radialGradient>
+    <radialGradient id="floorLightA" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#4a2a1e" stop-opacity=".7"/><stop offset="1" stop-color="#4a2a1e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cryptS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14302a" stop-opacity=".6"/><stop offset=".6" stop-color="#1a2e2a" stop-opacity=".2"/><stop offset="1" stop-color="#102420" stop-opacity=".45"/></linearGradient>
+    <radialGradient id="candleL" gradientUnits="userSpaceOnUse" cx="400" cy="90" r="460"><stop offset="0" stop-color="#d8e0b0" stop-opacity=".1"/><stop offset="1" stop-color="#d8e0b0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="abS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1410" stop-opacity=".55"/><stop offset=".6" stop-color="#2a1210" stop-opacity=".15"/><stop offset="1" stop-color="#200c0a" stop-opacity=".4"/></linearGradient>
+    <radialGradient id="lampL" gradientUnits="userSpaceOnUse" cx="400" cy="74" r="440"><stop offset="0" stop-color="#ffa060" stop-opacity=".16"/><stop offset=".5" stop-color="#c04020" stop-opacity=".05"/><stop offset="1" stop-color="#c04020" stop-opacity="0"/></radialGradient>
+    <pattern id="cryptStones" width="90" height="44" patternUnits="userSpaceOnUse"><rect width="90" height="44" fill="#1a1c17"/><rect x="2" y="2" width="42" height="18" rx="1" fill="#22251e"/><rect x="47" y="2" width="41" height="18" rx="1" fill="#1f221b"/><rect x="-22" y="24" width="42" height="18" rx="1" fill="#20231c"/><rect x="24" y="24" width="42" height="18" rx="1" fill="#252820"/><rect x="69" y="24" width="42" height="18" rx="1" fill="#20231c"/><path d="M4 19h20M50 19h10M28 41h16" stroke="#2e3a22" stroke-width="2" opacity=".6"/><path d="M12 8l6 4M60 30l-3 5" stroke="#0f100d" stroke-width="1"/></pattern>
+    <pattern id="tiles" width="32" height="24" patternUnits="userSpaceOnUse"><rect width="32" height="24" fill="#1c1a16"/><rect x="1" y="1" width="30" height="22" fill="#4a463c"/><rect x="1" y="1" width="30" height="3" fill="#57524a"/><path d="M4 18q8 3 16-2" stroke="#3a3228" stroke-width="2" fill="none" opacity=".5"/></pattern>
+    <radialGradient id="floorLightB" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#2a2c34" stop-opacity=".7"/><stop offset="1" stop-color="#2a2c34" stop-opacity="0"/></radialGradient>
+    <linearGradient id="abbeyS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2240" stop-opacity=".55"/><stop offset=".6" stop-color="#1a1e30" stop-opacity=".2"/><stop offset="1" stop-color="#14182a" stop-opacity=".45"/></linearGradient>
+    <radialGradient id="moonL" gradientUnits="userSpaceOnUse" cx="400" cy="200" r="440"><stop offset="0" stop-color="#ffd8a0" stop-opacity=".1"/><stop offset="1" stop-color="#9ab0d8" stop-opacity="0"/></radialGradient>
+    <pattern id="abbeyStones" width="80" height="40" patternUnits="userSpaceOnUse"><rect width="80" height="40" fill="#1a1a19"/><rect x="2" y="2" width="36" height="16" fill="#232321"/><rect x="42" y="2" width="36" height="16" fill="#20201e"/><rect x="-18" y="22" width="36" height="16" fill="#21211f"/><rect x="22" y="22" width="36" height="16" fill="#262624"/><rect x="62" y="22" width="36" height="16" fill="#21211f"/></pattern>
     <filter id="toWhite" x="-50%" y="-50%" width="200%" height="200%"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
     <filter id="glowF" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
   </defs>`;
@@ -80,7 +97,8 @@ const ART = (() => {
   };
 
   // 武器上的定位點：hilt 握把、tip 刃尖，動畫用來算出要衝多遠才砍得到
-  const TIP = { longsword: [0, 84], greatsword: [0, 116], rondel: [0, 36], mace: [0, 72], axe: [26, 58], warhammer: [22, 96], rustsword: [0, 80], cleaver: [50, 58] };
+  const TIP = { longsword: [0, 84], greatsword: [0, 116], rondel: [0, 36], mace: [0, 72], warhammer: [22, 96], rustsword: [0, 80], cleaver: [50, 58], sickle: [50, 52], crozier: [28, 128], falchion: [12, 80], spear: [0, 144], flail: [-14, 64], halberd: [26, 116], blessed: [0, 84], headsman: [0, 106], morningstar: [0, 66], warpick: [-24, 60], sabre: [7, 86], bardiche: [28, 146] };
+  for (const k in WEAPONS) if (!TIP[k] && PIX.wtip(k)) TIP[k] = PIX.wtip(k);
   const marks = (hx, hy, tx, ty) => `<circle class="hilt" cx="${hx}" cy="${hy}" r=".1" fill="none"/><circle class="tip" cx="${tx}" cy="${ty}" r=".1" fill="none"/>`;
   const wpn = k => WPN[k] ? WPN[k] + marks(0, 0, TIP[k][0], -TIP[k][1]) : '';
 
@@ -102,7 +120,30 @@ const ART = (() => {
   // pivot 關節點；droop 打碎後下垂角度；lay 斷肢落地的位置與角度 [dx, rot]
 
   // 16 世紀全身板甲：閉合式頭盔、層疊肩甲、蝕刻飾帶、腿裙甲、翼形膝甲
+  // 像素版騎士（玩家）。墮落騎士（dark）仍用向量版
+  function knightPx(eq0, weaponKey) {
+    // 雙手武器：算出左手要握的位置（武器群組 translate(42 -106) rotate(66) scale(1.3) 裡、柄往下 grip2 的那一點）
+    const twoH = WEAPONS[weaponKey] && WEAPONS[weaponKey].hands === 2 && (!eq0.shield || eq0.shield === 'none');
+    const g2 = twoH ? PIX.grip2(weaponKey) * 1.3 : 0, ang = 66 * Math.PI / 180;
+    const eq = twoH ? { ...eq0, _grip: [Math.round(42 - g2 * Math.sin(ang)), Math.round(-106 + g2 * Math.cos(ang))] } : eq0;
+    const w = `<g transform="translate(42 -106) rotate(66) scale(1.3)">${PIX.weapon(weaponKey)}${TIP[weaponKey] ? marks(0, 0, TIP[weaponKey][0], -TIP[weaponKey][1]) : ''}</g>`;
+    const P = (id, extra = '') => ({ svg: extra + PIX.knightPart(eq, id), px: d => extra + PIX.knightPart(eq, id, d) });
+    return {
+      pixel: true,
+      order: eq.shield && eq.shield !== 'none' ? ['legL', 'armR', 'legR', 'torso', 'head', 'armL'] : twoH ? ['legL', 'legR', 'torso', 'head', 'armL', 'armR'] : ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+      parts: {
+        legL: { pivot: [-13, -90], droop: 0, lay: [-46, 90], ...P('legL') },
+        legR: { pivot: [10, -90], droop: 0, lay: [40, -90], ...P('legR') },
+        torso: P('torso'),
+        head: { pivot: [0, -172], droop: 0, lay: [70, 100], ...P('head') },
+        armR: { pivot: [20, -158], droop: 60, lay: [60, 160], guard: 1, ...P('armR', w) },
+        armL: { pivot: twoH ? [2, -150] : [-24, -156], droop: 25, lay: [-70, 70], follow: twoH, hand: eq._grip, ...P('armL') },
+      },
+    };
+  }
+
   function knight(eq, weaponKey, dark) {
+    if (!dark) return knightPx(eq, weaponKey);
     const f = id => fillOf(eq[id], dark);
     const plate = id => matOf(eq[id]) === 'plate';
     const P = dark ? 'url(#plateD)' : 'url(#plate)';
@@ -215,78 +256,272 @@ const ART = (() => {
   const claw = (x, y, rs, c = '#1d1c18') => rs.map(([dx, dy]) => `<path d="M${x} ${y}q${dx * .3} ${dy * .6} ${dx} ${dy}" stroke="${INK}" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M${x} ${y}q${dx * .3} ${dy * .6} ${dx} ${dy}" stroke="${c}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`).join('');
 
   const MON = {
+    // 像素版食屍鬼：每個部位由 PIX 畫成像素圖
     ghoul: () => ({
+      pixel: true,
       order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
       parts: {
-        legL: { pivot: [-10, -70], droop: 0, lay: [-40, 90], svg: `${seg([[-12, -70], [-26, -34], [-14, -6]], 10, '#4f5249', '#fff', .1)}${claw(-14, -4, [[-8, 4], [0, 5], [8, 4]])}` },
-        armL: { pivot: [18, -118], droop: 30, lay: [80, -80], svg: `${seg([[18, -118], [0, -86], [6, -48], [10, -24]], 8, '#55584f', '#fff', .1)}<circle cx="0" cy="-86" r="5" fill="#4a4d45" stroke="${INK}"/>${claw(10, -22, [[-7, 16], [2, 17], [10, 13]])}` },
-        torso: { svg: `${shp('M-28-70Q-38-124 6-146Q44-154 56-120Q44-92 20-80Q0-64-28-70Z', 'url(#ghoulG)')}
-          ${[[-20, -110], [-12, -126], [-1, -136], [12, -142], [26, -144]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="4" fill="#d4d6c8" stroke="${INK}" stroke-width="1.2"/>`).join('')}
-          ${[0, 1, 2, 3].map(i => `<path d="M${-4 + i * 2}${-120 + i * 11}q${14 + i} ${8 - i} ${30 - i * 2} ${2 - i}" stroke="#3a3c35" stroke-width="2.6" fill="none"/><path d="M${-3 + i * 2}${-122 + i * 11}q${14 + i} ${8 - i} ${30 - i * 2} ${2 - i}" stroke="#c9cbbd" stroke-width="1" fill="none" opacity=".6"/>`).join('')}
-          <path d="M-22-82q12 8 28 2" stroke="#2c1a14" stroke-width="2" fill="none"/><path d="M-10-100q-6 10 2 20" stroke="#5a2a20" stroke-width="1.6" fill="none"/>
-          <path d="M-28-70Q-38-124 6-146Q44-154 56-120Q44-92 20-80Q0-64-28-70Z" fill="url(#shadeV)"/>` },
-        legR: { pivot: [6, -72], droop: 0, lay: [50, -90], svg: `${seg([[4, -74], [20, -40], [24, -6]], 11, 'url(#ghoulL)')}<circle cx="20" cy="-40" r="6" fill="#8d9083" stroke="${INK}" stroke-width="1.4"/>${claw(26, -4, [[-6, 4], [4, 5], [12, 3]])}` },
-        head: { pivot: [46, -124], bite: [54, -139, 27], droop: 0, lay: [110, 70], svg: `${shp('M40-122Q42-142 62-140Q84-136 88-116Q84-98 64-98Q46-100 40-122Z', 'url(#ghoulG)')}
-          ${shp('M58-112Q74-106 90-114L88-100Q72-94 58-104Z', '#170a07')}
-          ${[62, 67, 72, 77, 82, 86].map((x, i) => `<path d="M${x}-${111 - i * .3}l1.2 ${4 + (i % 2) * 2}l1.2-${4 + (i % 2) * 2}Z" fill="#e6dfc8"/>`).join('')}${[66, 72, 79].map(x => `<path d="M${x}-99l1-4l1 4Z" fill="#cfc7ae"/>`).join('')}
-          <ellipse cx="70" cy="-125" rx="6" ry="4.5" fill="#0d0907"/>${eye(71, -125, 'eyeG', 5)}<path d="M62-131q8-4 16 0" stroke="${INK}" stroke-width="2" fill="none"/>
-          <path d="M48-136q-6-10-2-20M54-138q0-12 6-18M60-139q4-10 12-14" stroke="#2a2a24" stroke-width="1.2" fill="none"/><path d="M84-112q-4-2-4-6" stroke="#5a2a20" stroke-width="1.4" fill="none"/>` },
-        armR: { pivot: [36, -126], droop: 35, lay: [90, -70], svg: `${seg([[36, -126], [62, -100], [72, -58], [76, -32]], 9, 'url(#ghoulL)')}<circle cx="62" cy="-100" r="5.5" fill="#9a9c8f" stroke="${INK}" stroke-width="1.4"/>${claw(76, -30, [[-6, 22], [5, 22], [13, 16]])}${marks(76, -32, 82, -8)}` },
+        legL: { pivot: [-10, -70], droop: 0, lay: [-40, 90], svg: PIX.part('ghoul', 'legL'), px: d => PIX.part('ghoul', 'legL', d) },
+        armL: { pivot: [18, -118], droop: 30, lay: [80, -80], svg: PIX.part('ghoul', 'armL'), px: d => PIX.part('ghoul', 'armL', d) },
+        torso: { svg: PIX.part('ghoul', 'torso'), px: d => PIX.part('ghoul', 'torso', d) },
+        legR: { pivot: [6, -72], droop: 0, lay: [50, -90], svg: PIX.part('ghoul', 'legR'), px: d => PIX.part('ghoul', 'legR', d) },
+        head: { pivot: [46, -124], bite: [56, -138, 17], droop: 0, lay: [110, 70], svg: PIX.part('ghoul', 'head'), px: d => PIX.part('ghoul', 'head', d) },
+        armR: { pivot: [36, -126], droop: 35, lay: [90, -70], svg: PIX.part('ghoul', 'armR') + marks(76, -32, 84, -8), px: d => PIX.part('ghoul', 'armR', d) + marks(76, -32, 84, -8) },
       },
     }),
-    skeleton: () => ({
-      order: ['legL', 'legR', 'torso', 'head', 'armR', 'armL'],
-      parts: {
-        legL: { pivot: [-6, -92], droop: 0, lay: [-40, 90], svg: `${bone([-6, -92], [-14, -50], 5.5)}${bone([-14, -50], [-11, -8], 5)}${shp('M-20-8h16l2 7h-20Z', '#a49b86')}` },
-        torso: { svg: `${shp('M-20-100Q-24-92-16-86H16Q24-92 20-100Z', 'url(#boneG)')}
-          <path d="M0-92V-164" stroke="${INK}" stroke-width="8"/>${Array.from({ length: 9 }, (_, i) => `<rect x="-3.5" y="${-164 + i * 8}" width="7" height="6" rx="1.5" fill="#d9d0bb" stroke="${INK}" stroke-width="1"/>`).join('')}
-          ${shp('M-23-164Q0-172 23-164L19-102Q0-96-19-102Z', 'url(#mailR)', 'opacity=".95"')}<path d="M-19-102l4 8l5-6l5 7l5-7l5 7l5-6l4 6" stroke="#2e241b" stroke-width="2" fill="none"/>
-          <path d="M-8-150h16v18h-16Z" fill="#0d0b09" opacity=".6"/>
-          ${[0, 1, 2, 3].map(i => `<path d="M-${15 - i}${-150 + i * 12}q${15 - i} ${7} ${30 - i * 2} 0" stroke="${INK}" stroke-width="5" fill="none"/><path d="M-${15 - i}${-150 + i * 12}q${15 - i} ${7} ${30 - i * 2} 0" stroke="url(#boneG)" stroke-width="3" fill="none"/>`).join('')}
-          ${shade('M-23-164Q0-172 23-164L19-102Q0-96-19-102Z')}<path d="M-23-166Q0-174 23-166" stroke="url(#boneG)" stroke-width="5"/>` },
-        legR: { pivot: [6, -92], droop: 0, lay: [44, -90], svg: `${bone([6, -92], [13, -50], 5.5)}${bone([13, -50], [20, -8], 5)}${shp('M14-8h18l2 7h-22Z', '#cfc6b2')}` },
-        head: { pivot: [0, -166], bite: [0, -201, 15], droop: 0, lay: [90, 30], svg: `${shp('M-15-180Q-16-200 2-200Q18-200 18-182Q18-172 12-170H-8Q-15-172-15-180Z', 'url(#boneG)')}
-          ${shp('M-2-172h15v8q-8 3-15 0Z', '#c4bba6')}<path d="M1-171v6M5-171v7M9-171v6" stroke="#4a4436" stroke-width="1"/>
-          <ellipse cx="7" cy="-184" rx="5" ry="5.5" fill="#080706"/><ellipse cx="-5" cy="-184" rx="3.8" ry="5" fill="#080706"/>${eye(7, -184, 'eyeC', 4.5)}
-          <path d="M14-176l2 3h-3Z" fill="#080706"/><path d="M-6-198l6 8l-3 6M10-198l-2 6" stroke="#5a5446" stroke-width="1.2" fill="none"/>
-          ${shp('M-17-188Q-18-206 2-208Q22-206 20-188L16-192Q2-198-13-192Z', 'url(#mailR)')}` },
-        armL: { pivot: [-14, -154], droop: 25, lay: [-70, 70], svg: `${bone([-14, -154], [-16, -126], 4.5)}${bone([-16, -126], [0, -114], 4)}${shield('round')}` },
-        armR: { pivot: [18, -156], droop: 120, lay: [60, 160], svg: `<g transform="translate(44 -172) rotate(14)">${wpn('rustsword')}</g>${bone([18, -156], [32, -164], 4.5)}${bone([32, -164], [44, -172], 4)}<circle cx="18" cy="-156" r="7" fill="url(#boneG)" stroke="${INK}" stroke-width="1.4"/>` },
-      },
-    }),
+    skeleton: () => {
+      const sw = `<g transform="translate(44 -172) rotate(14)">${PIX.weapon('oldarming')}${marks(0, 0, TIP.oldarming[0], -TIP.oldarming[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('skeleton', id), px: d => extra + PIX.part('skeleton', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'legR', 'torso', 'head', 'armR', 'armL'],
+        parts: {
+          legL: { pivot: [-7, -92], droop: 0, lay: [-40, 90], ...P('legL') },
+          legR: { pivot: [7, -92], droop: 0, lay: [44, -90], ...P('legR') },
+          torso: P('torso'),
+          head: { pivot: [0, -166], bite: [10, -170, 10], droop: 0, lay: [90, 30], ...P('head') },
+          armR: { pivot: [18, -158], droop: 120, lay: [60, 160], ...P('armR', sw) },
+          armL: { pivot: [-14, -156], droop: 25, lay: [-70, 70], ...P('armL') },
+        },
+      };
+    },
     fallen: () => knight({ head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail', shield: 'none' }, 'greatsword', true),
-    butcher: () => ({
-      order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
-      parts: {
-        legL: { pivot: [-26, -100], droop: 0, lay: [-60, 90], svg: `${seg([[-26, -100], [-30, -50], [-28, -16]], 30, '#5e4a3e', '#fff', .08)}${shp('M-48-18h40l4 18h-48Z', '#24190f')}<path d="M-46-10h40" stroke="#3a2a1c" stroke-width="1.5"/>` },
-        armL: { pivot: [-42, -200], droop: 20, lay: [-110, 70], svg: `${seg([[-42, -200], [-70, -150], [-64, -106]], 26, 'url(#fleshL)')}<path d="M-66-150q6 8 0 16" stroke="#6e5142" stroke-width="2" fill="none"/>
-          ${shp('M-72-110h16v10h-16Z', '#2a1d14')}<path d="M-64-100v18" stroke="#3a3a3a" stroke-width="3.5"/><path d="M-64-82q-18 6-13 24q7 15 21 3" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M-64-82q-18 6-13 24q7 15 21 3" stroke="url(#steelG)" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M-56-55l-3-5" stroke="#6d120e" stroke-width="3"/>` },
-        torso: { svg: `${shp('M-60-208Q-86-124-50-90L54-90Q90-130 62-212Q0-242-60-208Z', 'url(#fleshG)')}
-          <path d="M-36-196Q-6-184 24-200M-46-174q30 14 72 0" stroke="#6e5142" stroke-width="3" fill="none"/><path d="M-8-200q4 20 0 36" stroke="#6e5142" stroke-width="2" fill="none"/>
-          ${shp('M-44-152L50-152L56-56L-50-56Z', 'url(#apron)')}<path d="M-44-152L-58-208M50-152L60-210" stroke="${INK}" stroke-width="6"/><path d="M-44-152L-58-208M50-152L60-210" stroke="#3a2a1e" stroke-width="3.5"/>
-          <path d="M-46-62q50 8 100 0" stroke="#4a0a07" stroke-width="5" fill="none" opacity=".8"/>
-          <ellipse cx="6" cy="-112" rx="22" ry="14" fill="#5a0f0c" opacity=".85"/><ellipse cx="-24" cy="-84" rx="10" ry="16" fill="#5a0f0c" opacity=".75"/><ellipse cx="30" cy="-136" rx="8" ry="6" fill="#6d120e" opacity=".8"/>
-          ${[-10, 6, 26].map(x => `<path d="M${x}-98q2 14 0 26" stroke="#4a0a07" stroke-width="2.6" stroke-linecap="round"/>`).join('')}
-          ${shp('M-22-150h26v14h-26Z', '#1e1610')}<path d="M-20-148h22M-20-142h22M-20-138h22" stroke="#4a3a2a" stroke-width=".8"/>
-          <path d="M-14-180v14M-20-174h12M-2-178v14M-8-172h12M10-180v14M4-174h12" stroke="#2b1c16" stroke-width="1.6"/>
-          <path d="M-60-208Q-86-124-50-90L54-90Q90-130 62-212Q0-242-60-208Z" fill="url(#shade)"/>
-          ${shp('M-50-96L54-96L50-86L-46-86Z', '#2a1d14')}${shp('M-4-97h10v12h-10Z', '#6b5a3e')}` },
-        legR: { pivot: [18, -100], droop: 0, lay: [70, -90], svg: `${seg([[18, -100], [24, -50], [28, -16]], 30, 'url(#fleshL)')}${shp('M8-18h42l4 18h-48Z', '#2e2014')}<path d="M10-10h42" stroke="#4a3a2c" stroke-width="1.5"/><path d="M14-64q10 4 22 0" stroke="#6e5142" stroke-width="2" fill="none"/>` },
-        head: { pivot: [4, -226], bite: [0, -274, 30], droop: 0, lay: [130, 40], svg: `${shp('M-26-222Q-30-270 4-276Q36-272 34-222Q4-212-26-222Z', '#8a7656')}
-          <path d="M-26-222Q-30-270 4-276Q36-272 34-222" fill="url(#shade)"/>
-          <path d="M-24-226Q4-214 32-226L30-240Q4-228-22-242Z" fill="#5a1410" opacity=".85"/>
-          <path d="M-28-224h64" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M-28-224h64" stroke="#4a3a24" stroke-width="4.5" stroke-linecap="round"/>
-          <ellipse cx="14" cy="-250" rx="6" ry="7" fill="#0a0605" stroke="#3a2c1c"/><ellipse cx="-6" cy="-252" rx="5" ry="6" fill="#0a0605" stroke="#3a2c1c"/>${eye(14, -250, 'eyeR', 5)}${eye(-6, -252, 'eyeR', 4)}
-          <path d="M-16-266l8 4M20-268l-6 6M-20-240l42-2M-6-276v10M-10-272h8" stroke="#3e3020" stroke-width="1.5" fill="none"/>
-          ${[-14, -6, 2, 10, 18, 26].map(x => `<path d="M${x}-241v5" stroke="#2a1d10" stroke-width="1.4"/>`).join('')}` },
-        armR: { pivot: [54, -204], droop: 140, lay: [110, 150], svg: `<g transform="translate(104 -254) rotate(-12)">${wpn('cleaver')}</g>${seg([[54, -204], [84, -212], [102, -246]], 26, 'url(#fleshL)')}<path d="M80-218q8 2 12 8" stroke="#6e5142" stroke-width="2" fill="none"/><circle cx="54" cy="-204" r="17" fill="url(#fleshG)" stroke="${INK}" stroke-width="2"/>` },
-      },
-    }),
+    orc: () => {
+      const ax = `<g transform="translate(80 -172) rotate(18) scale(1.3)">${PIX.weapon('axe')}${marks(0, 0, TIP.axe[0], -TIP.axe[1])}</g>`;
+      const P = id => ({ svg: PIX.part('orc', id), px: d => PIX.part('orc', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-18, -96], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [-34, -178], droop: 20, lay: [-100, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [16, -96], droop: 0, lay: [70, -90], ...P('legR') },
+          head: { pivot: [14, -192], droop: 0, lay: [120, 40], ...P('head') },
+          armR: { pivot: [34, -178], droop: 120, lay: [100, 150], svg: ax + PIX.part('orc', 'armR'), px: d => ax + PIX.part('orc', 'armR', d) },
+        },
+      };
+    },
+    cultist: () => {
+      const sk = `<g transform="translate(68 -158) rotate(14) scale(1.1)">${PIX.weapon('sickle')}${marks(0, 0, TIP.sickle[0], -TIP.sickle[1])}</g>`;
+      const P = id => ({ svg: PIX.part('cultist', id), px: d => PIX.part('cultist', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-12, -72], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-22, -172], droop: 20, lay: [-80, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [12, -72], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [14, -180], droop: 0, lay: [100, 40], ...P('head') },
+          armR: { pivot: [22, -172], droop: 100, lay: [100, 140], svg: sk + PIX.part('cultist', 'armR'), px: d => sk + PIX.part('cultist', 'armR', d) },
+        },
+      };
+    },
+    bishop: () => {
+      const st = `<g transform="translate(82 -182) rotate(6) scale(1.15)">${PIX.weapon('crozier')}${marks(0, 0, TIP.crozier[0], -TIP.crozier[1])}</g>`;
+      const P = id => ({ svg: PIX.part('bishop', id), px: d => PIX.part('bishop', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-16, -70], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [-32, -204], droop: 30, lay: [-100, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [14, -70], droop: 0, lay: [70, -90], ...P('legR') },
+          head: { pivot: [18, -206], bite: [30, -216, 14], droop: 0, lay: [120, 40], ...P('head') },
+          armR: { pivot: [16, -192], droop: 110, lay: [110, 150], svg: st + PIX.part('bishop', 'armR'), px: d => st + PIX.part('bishop', 'armR', d) },
+        },
+      };
+    },
+    zombie: () => {
+      const P = id => ({ svg: PIX.part('zombie', id), px: d => PIX.part('zombie', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-12, -84], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-10, -172], droop: 60, lay: [-80, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [14, -84], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [22, -172], bite: [32, -196, 13], droop: 0, lay: [100, 40], ...P('head') },
+          armR: { pivot: [28, -166], droop: 70, lay: [100, 120], svg: PIX.part('zombie', 'armR') + marks(92, -158, 104, -158), px: d => PIX.part('zombie', 'armR', d) + marks(92, -158, 104, -158) },
+        },
+      };
+    },
+    goblin: () => {
+      const kn = `<g transform="translate(44 -90) rotate(60) scale(1.1)">${PIX.weapon('rondel')}${marks(0, 0, TIP.rondel[0], -TIP.rondel[1])}</g>`;
+      const P = id => ({ svg: PIX.part('goblin', id), px: d => PIX.part('goblin', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-10, -56], droop: 0, lay: [-40, 90], ...P('legL') },
+          armL: { pivot: [-10, -96], droop: 25, lay: [-60, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [8, -56], droop: 0, lay: [44, -90], ...P('legR') },
+          head: { pivot: [6, -100], bite: [14, -118, 10], droop: 0, lay: [80, 40], ...P('head') },
+          armR: { pivot: [14, -96], droop: 90, lay: [70, 120], svg: kn + PIX.part('goblin', 'armR'), px: d => kn + PIX.part('goblin', 'armR', d) },
+        },
+      };
+    },
+    rat: () => {
+      const P = (id, extra = '') => ({ svg: PIX.part('rat', id) + extra, px: d => PIX.part('rat', id, d) + extra });
+      return {
+        pixel: true, flip: 56,
+        order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-32, -32], droop: 0, lay: [-40, 90], ...P('legL') },
+          armL: { pivot: [18, -34], droop: 20, lay: [40, 90], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [-20, -34], droop: 0, lay: [-30, -90], ...P('legR') },
+          head: { pivot: [36, -46], bite: [82, -40, 11], droop: 0, lay: [70, 60], ...P('head') },
+          armR: { pivot: [30, -36], droop: 30, lay: [60, -90], ...P('armR', marks(46, -12, 60, -2)) },
+        },
+      };
+    },
+    hound: () => {
+      const P = (id, extra = '') => ({ svg: PIX.part('hound', id) + extra, px: d => PIX.part('hound', id, d) + extra });
+      return {
+        pixel: true, flip: 120,
+        order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-44, -92], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [22, -92], droop: 20, lay: [40, 90], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [-30, -94], droop: 0, lay: [-40, -90], ...P('legR') },
+          head: { pivot: [50, -112], bite: [104, -114, 14], droop: 0, lay: [110, 60], ...P('head') },
+          armR: { pivot: [36, -94], droop: 30, lay: [80, -90], ...P('armR', marks(50, -24, 66, -2)) },
+        },
+      };
+    },
+    doctor: () => {
+      const kn = `<g transform="translate(64 -158) rotate(70)">${PIX.weapon('rondel')}${marks(0, 0, TIP.rondel[0], -TIP.rondel[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('doctor', id), px: d => extra + PIX.part('doctor', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-12, -72], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-20, -176], droop: 20, lay: [-80, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [12, -72], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [10, -186], bite: [62, -192, 10], droop: 0, lay: [100, 40], ...P('head') },
+          armR: { pivot: [20, -176], droop: 100, lay: [100, 140], ...P('armR', kn) },
+        },
+      };
+    },
+    ringer: () => {
+      const cl = `<g transform="translate(92 -154) rotate(48) scale(1.05)">${PIX.weapon('clapper')}${marks(0, 0, 0, -PIX.wtip('clapper')[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('ringer', id), px: d => extra + PIX.part('ringer', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'armR', 'head'],
+        parts: {
+          legL: { pivot: [-26, -86], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [-40, -196], droop: 25, lay: [-100, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [22, -86], droop: 0, lay: [70, -90], ...P('legR') },
+          head: { pivot: [40, -170], bite: [72, -166, 12], droop: 0, lay: [120, 40], ...P('head') },
+          armR: { pivot: [26, -168], droop: 130, lay: [110, 150], ...P('armR', cl) },
+        },
+      };
+    },
+    gargoyle: () => {
+      const P = (id, extra = '') => ({ svg: PIX.part('gargoyle', id) + extra, px: d => PIX.part('gargoyle', id, d) + extra });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'torso', 'legR', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-20, -88], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-4, -150], droop: 25, lay: [-60, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [10, -92], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [26, -160], bite: [68, -160, 12], droop: 0, lay: [100, 40], ...P('head') },
+          armR: { pivot: [22, -148], droop: 60, lay: [90, 120], ...P('armR', marks(70, -128, 84, -128)) },
+        },
+      };
+    },
+    ossuary: () => {
+      const sw = `<g transform="translate(62 -214) rotate(34) scale(1.1)">${PIX.weapon('bonesword')}${marks(0, 0, 0, -PIX.wtip('bonesword')[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('ossuary', id), px: d => extra + PIX.part('ossuary', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'legR', 'armL', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-12, -120], droop: 0, lay: [-60, 90], ...P('legL') },
+          legR: { pivot: [12, -120], droop: 0, lay: [60, -90], ...P('legR') },
+          armL: { pivot: [-24, -206], droop: 25, lay: [-90, 70], ...P('armL') },
+          torso: P('torso'),
+          head: { pivot: [4, -226], bite: [14, -228, 12], droop: 0, lay: [110, 30], ...P('head') },
+          armR: { pivot: [24, -208], droop: 120, lay: [90, 160], ...P('armR', sw) },
+        },
+      };
+    },
+    stitched: () => {
+      const P = (id, extra = '') => ({ svg: PIX.part('stitched', id) + extra, px: d => PIX.part('stitched', id, d) + extra });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-30, -92], droop: 0, lay: [-70, 90], ...P('legL') },
+          armL: { pivot: [-48, -196], droop: 20, lay: [-110, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [24, -92], droop: 0, lay: [80, -90], ...P('legR') },
+          head: { pivot: [30, -210], bite: [44, -216, 12], droop: 0, lay: [130, 40], ...P('head') },
+          armR: { pivot: [44, -196], droop: 100, lay: [120, 140], ...P('armR', marks(100, -150, 140, -120)) },
+        },
+      };
+    },
+    abbess: () => {
+      const cr = `<g transform="translate(68 -196) rotate(4) scale(1.05)">${PIX.weapon('ironcross')}${marks(0, 0, 0, -PIX.wtip('ironcross')[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: extra + PIX.part('abbess', id), px: d => extra + PIX.part('abbess', id, d) });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-14, -72], droop: 0, lay: [-50, 90], ...P('legL') },
+          armL: { pivot: [-24, -204], droop: 20, lay: [-90, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [12, -72], droop: 0, lay: [60, -90], ...P('legR') },
+          head: { pivot: [8, -214], bite: [18, -232, 10], droop: 0, lay: [110, 40], ...P('head') },
+          armR: { pivot: [22, -204], droop: 110, lay: [110, 150], ...P('armR', cr) },
+        },
+      };
+    },
+    // 像素版屠宰者
+    butcher: () => {
+      const cl = `<g transform="translate(104 -254) rotate(-12)">${PIX.weapon('cleaver')}${marks(0, 0, TIP.cleaver[0], -TIP.cleaver[1])}</g>`;
+      const P = (id, extra = '') => ({ svg: PIX.part('butcher', id) + extra, px: d => PIX.part('butcher', id, d) + extra });
+      return {
+        pixel: true,
+        order: ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+        parts: {
+          legL: { pivot: [-26, -100], droop: 0, lay: [-60, 90], ...P('legL') },
+          armL: { pivot: [-42, -200], droop: 20, lay: [-110, 70], ...P('armL') },
+          torso: P('torso'),
+          legR: { pivot: [18, -100], droop: 0, lay: [70, -90], ...P('legR') },
+          head: { pivot: [4, -226], droop: 0, lay: [130, 40], ...P('head') },
+          armR: { pivot: [54, -204], droop: 140, lay: [110, 150], svg: cl + PIX.part('butcher', 'armR'), px: d => cl + PIX.part('butcher', 'armR', d) },
+        },
+      };
+    },
   };
 
   // 把角色依部位狀態畫出來。states[id] = 'ok' | 'broken' | 'severed'
   // 傷口：深色裂口、鮮紅邊緣、往下流的血
-  function wound({ x, y, r, s, d }) {
+  function wound({ x, y, r, s, d, px }) {
+    if (px) { // 像素版：斜斜的一道方塊裂口，紅色的肉、往下滴的血
+      const n = Math.max(3, Math.round(s / px * 1.4)), out = [];
+      const dx = Math.cos(r * Math.PI / 180) * px, dy = Math.sin(r * Math.PI / 180) * px;
+      for (let i = 0; i < n; i++) {
+        const X = x + (i - n / 2) * dx, Y = y + (i - n / 2) * dy;
+        out.push([X, Y, i % 2 ? '#2a0402' : '#4a0805']);
+        if (i > 0 && i < n - 1) out.push([X, Y - px, '#b8361f']);
+      }
+      for (let t = 1; t <= Math.round(d / px / 2); t++) out.push([x, y + t * px, t < 2 ? '#8e170c' : '#5a0a06']);
+      return `<g pointer-events="none">${PIX.blocks(out)}</g>`;
+    }
     return `<g transform="translate(${x} ${y}) rotate(${r})" pointer-events="none"><path d="M${-s} 0Q0 ${-s * .32} ${s} 0Q0 ${s * .26} ${-s} 0Z" fill="#3a0402" stroke="#8a1810" stroke-width=".8"/>
       <path d="M${-s * .75} -.6Q0 ${-s * .24} ${s * .75} -.6" stroke="#d2402a" stroke-width=".9" fill="none" opacity=".8"/>
       <path d="M${s * .2} 1.5q-1 ${d * .5} .5 ${d}" stroke="#7d0f0a" stroke-width="1.8" fill="none" stroke-linecap="round" transform="rotate(${-r} ${s * .2} 1.5)"/></g>`;
@@ -297,14 +532,24 @@ const ART = (() => {
     for (const id of def.order) {
       const p = def.parts[id], st = states[id] || 'ok';
       const [px, py] = p.pivot || [0, -130];
-      const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''}${p.bite ? ` data-bite="${p.bite}"` : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
-      if (st === 'severed') {
+      const follow = p.follow && st === 'ok' && (states.armR || 'ok') === 'ok';
+      const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''}${follow ? ' data-follow="1"' : ''}${p.bite ? ` data-bite="${p.bite}"` : ''}${p.hand ? ` data-hand="${p.hand}"` : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
+      if (st === 'severed' && def.pixel) {
+        const [dx, rot] = p.lay, P = PIX.PX, X = PIX.snap(px), Y = PIX.snap(py);
+        const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - 2 * P, '#2a0402', 2, 5], [X - P, Y - P, '#8e170c', 2, 3], [X - 2 * P, Y, '#5a0a06', 1, 1], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1],
+          [X, Y + 2 * P, '#7d0f0a', 1, 4], [X - P, Y + 2 * P, '#5a0a06', 1, 2], [X, Y + 7 * P, '#7d0f0a', 1, 1]]);
+        floor += `${PIX.blocks([[px + dx - 30, -6, '#3a0806', 20, 2], [px + dx - 18, -9, '#5a0a06', 10, 1]])}
+          <g transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${stump}</g>`;
+        out += `<g${attrs}><g class="sw">${stump}</g></g>`;
+      } else if (st === 'severed') {
         const [dx, rot] = p.lay;
         floor += `<ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/><ellipse cx="${px + dx - 6}" cy="-4" rx="14" ry="3" fill="#7a120c" opacity=".7"/>
           <g transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})" opacity=".9">${p.svg}<circle cx="${px}" cy="${py}" r="8" fill="url(#wound)"/><circle cx="${px}" cy="${py}" r="3.5" fill="#d9ccb2"/></g>`;
         out += `<g${attrs}><g class="sw"><circle cx="${px}" cy="${py}" r="10" fill="url(#wound)" stroke="${INK}" stroke-width="1.5"/><circle cx="${px + 1}" cy="${py}" r="4.5" fill="#d9ccb2" stroke="#8a7a60"/>
           <path d="M${px} ${py + 7}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40M${px - 5} ${py + 6}q-2 8-1 14" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/>
           <circle cx="${px + 7}" cy="${py + 47}" r="2.4" fill="#7d0f0a"/></g></g>`;
+      } else if (st === 'broken' && def.pixel) {
+        out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw"><g style="filter:brightness(.62)">${p.svg}</g>${(wounds[id] || []).map(wound).join('')}${PIX.blocks([[px - 3, py - 3, '#5a0a06', 2, 2]])}</g></g>`;
       } else if (st === 'broken') {
         out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}<g opacity=".35">${p.svg.replace(/fill="[^"]*"/g, 'fill="#000"')}</g><circle cx="${px}" cy="${py}" r="7" fill="url(#wound)" stroke="${INK}"/></g></g>`;
       } else out += `<g${attrs}><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}</g></g>`;
@@ -314,14 +559,18 @@ const ART = (() => {
 
   function knightDef(eq) { return knight(eq, eq.weapon); }
 
-  // 戰鬥場景
-  function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }) {
-    const k = body(knightDef(eq), pStates, false, wounds.p);
-    const m = body(MON[monsterId](), eStates, true, wounds.e);
-    const ms = monsterId === 'butcher' ? 0.86 : monsterId === 'ghoul' ? 1.25 : 1.0;
-    const fall = (d, dir) => d ? ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"` : '';
-    return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
-      <rect width="800" height="340" fill="url(#stones)"/>
+
+  // ── 區域背景 ──────────────────────────────────────────
+  // 每個區域給兩層：back 畫在角色後面（牆、地板、擺設），light 疊在最上面（光源與色調）
+  const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const bgSkull = (x, y, k = 1, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})"><path d="M-8 0q0-13 8-13t8 13v4h-3v4h-10v-4h-3z" fill="#b9ac92" stroke="${INK}" stroke-width="1.6"/><path d="M-6-4q0-7 6-8" stroke="#ded3bb" stroke-width="1.4" fill="none"/><circle cx="-3.5" cy="-2" r="2.5" fill="#120e0b"/><circle cx="3.5" cy="-2" r="2.5" fill="#120e0b"/><path d="M0 1l-1.4 2.4h2.8z" fill="#120e0b"/><path d="M-3 6.5v1.5M0 6.5v1.5M3 6.5v1.5" stroke="#120e0b" stroke-width=".9"/></g>`;
+  const bgBone = (x, y, len, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0H${len}" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/><path d="M0 0H${len}" stroke="#a89c84" stroke-width="3" stroke-linecap="round"/>${[[0, -2], [0, 2], [len, -2], [len, 2]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="2.4" fill="#a89c84" stroke="${INK}" stroke-width="1"/>`).join('')}</g>`;
+  const candle = (x, y, h = 12) => `<circle cx="${x}" cy="${y - h - 6}" r="26" fill="url(#glowC)"/><rect x="${x - 2.5}" y="${y - h}" width="5" height="${h}" fill="#cfc2a0" stroke="${INK}" stroke-width="1"/><path d="M${x - 3} ${y - h}q3 3 6 0" stroke="#e8dcc0" stroke-width="1.5" fill="none"/>
+    <path class="flame" d="M${x} ${y - h - 11}Q${x + 4} ${y - h - 5} ${x + 2} ${y - h - 1}Q${x} ${y - h + 1} ${x - 2} ${y - h - 1}Q${x - 4} ${y - h - 5} ${x} ${y - h - 11}Z" fill="#ffd890"/>`;
+  const vig = `<rect width="800" height="340" fill="url(#fog)" pointer-events="none"/><rect width="800" height="340" fill="url(#vig)" pointer-events="none"/>`;
+
+  const BG = {
+    dungeon: () => ({ back: `<rect width="800" height="340" fill="url(#stones)"/>
       ${[[300, '#16120e'], [220, '#100d0b'], [150, '#0a0807'], [90, '#040303']].map(([w, c]) => `<path d="M${400 - w} 292V${210 - w * 0.55}Q400 ${30 - w * 0.6} ${400 + w} ${210 - w * 0.55}V292Z" fill="${c}" stroke="#2c2620" stroke-width="${w > 200 ? 6 : 3}"/>`).join('')}
       <path d="M330 150v142M470 150v142M352 120v172M448 120v172" stroke="#1a1410" stroke-width="3" opacity=".6"/>
       ${[[96, 40], [728, 60], [36, 210], [770, 200]].map(([x, y]) => `<path d="M${x} ${y}q4 26-2 50q6-24 10-50" stroke="#16120e" stroke-width="2" fill="none"/>`).join('')}
@@ -331,12 +580,120 @@ const ART = (() => {
         <path class="flame" d="M${x} 80Q${x + 13} 100 ${x + 8} 114Q${x} 121 ${x - 8} 114Q${x - 13} 100 ${x} 80Z" fill="#e08a3a"/>
         <path class="flame" d="M${x} 95Q${x + 6} 105 ${x + 3} 113Q${x} 116 ${x - 3} 113Q${x - 6} 105 ${x} 95Z" fill="#ffe2a0"/>`).join('')}
       <path d="M0 292H800V340H0Z" fill="#14110e"/><ellipse cx="400" cy="292" rx="420" ry="40" fill="url(#floorLight)"/>
-      <path d="M0 292.5H800M0 312H800M120 292L60 340M280 292L250 340M400 292V340M520 292L550 340M680 292L740 340" stroke="#080706" stroke-width="2"/>
+      <path d="M0 292.5H800M0 312H800M120 292L60 340M280 292L250 340M400 292V340M520 292L550 340M680 292L740 340" stroke="#080706" stroke-width="2"/>`, light: `<g pointer-events="none"><rect width="800" height="340" fill="url(#coldS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#torchL)" style="mix-blend-mode:screen"/><rect width="800" height="340" fill="url(#torchR)" style="mix-blend-mode:screen"/></g>${vig}` }),
+
+    // 墓園地窖：兩側是一格格的壁龕，裡面塞著頭骨和骨頭；蠟燭、蜘蛛網、石棺；冷綠的光
+    crypt: () => {
+      let niches = '';
+      [[14, 230], [570, 786]].forEach(([x0, x1], side) => {
+        const cols = 4, w = (x1 - x0) / cols;
+        for (let r = 0; r < 3; r++) for (let c = 0; c < cols; c++) {
+          const i = side * 40 + r * 10 + c, x = x0 + c * w + 6, y = 30 + r * 76, nw = w - 12, nh = 52, cx = x + nw / 2, h = hash(i);
+          niches += `<path d="M${x} ${y + nh}V${y + 14}Q${cx} ${y - 8} ${x + nw} ${y + 14}V${y + nh}Z" fill="#0a0908" stroke="#3b3a30" stroke-width="3"/><path d="M${x - 4} ${y + nh + 2}h${nw + 8}" stroke="#2e2c24" stroke-width="5"/>`;
+          if (h < 0.55) niches += bgSkull(cx + (h - 0.3) * 20, y + nh - 8, 0.9 + h * 0.4, (h - 0.3) * 30);
+          if (h > 0.3) niches += bgBone(x + 6, y + nh - 4, nw - 14, -4 + h * 8);
+          if (h > 0.8) niches += bgSkull(cx - 10, y + nh - 6, 0.8, -20) + bgSkull(cx + 9, y + nh - 6, 0.8, 15);
+          if (r < 2 && hash(i + 7) > 0.78) niches += candle(cx + 12, y + nh);
+        }
+      });
+      const webs = `<path d="M0 0L70 0M0 0L0 60M0 0L60 44M0 0L34 66M12 0Q14 14 0 16M30 0Q30 30 0 36M52 0Q50 42 0 54" stroke="#9a968a" stroke-width=".9" fill="none" opacity=".35"/>`;
+      return {
+        back: `<rect width="800" height="340" fill="url(#cryptStones)"/>
+      ${[[300, '#121410'], [220, '#0d0f0c'], [150, '#080908'], [90, '#030303']].map(([w, c]) => `<path d="M${400 - w} 292V${210 - w * 0.55}Q400 ${30 - w * 0.6} ${400 + w} ${210 - w * 0.55}V292Z" fill="${c}" stroke="#2b2d25" stroke-width="${w > 200 ? 6 : 3}"/>`).join('')}
+      <path d="M352 292V150M448 292V150" stroke="#1a1c16" stroke-width="3" opacity=".6"/>
+      ${niches}
+      ${webs}<g transform="translate(800 0) scale(-1 1)">${webs}</g>
+      ${[[170, 70, 50], [630, 80, 40], [200, 0, 90]].map(([x, y, h]) => `<path d="M${x} ${y}v${h}" stroke="#2a3a1e" stroke-width="3" opacity=".7"/><path d="M${x} ${y + h}q-4 8 0 14" stroke="#3a4e26" stroke-width="2" fill="none" opacity=".6"/>`).join('')}
+      <path d="M0 292H800V340H0Z" fill="#12130f"/><ellipse cx="400" cy="292" rx="420" ry="40" fill="url(#floorLightC)"/>
+      <path d="M0 292.5H800" stroke="#060605" stroke-width="2"/>
+      ${[[40, 318, 0.9, -10], [150, 330, 0.8, 30], [690, 326, 0.9, -25], [760, 314, 1, 12]].map(([x, y, k, r]) => bgSkull(x, y, k, r)).join('')}
+      ${[[70, 324, 26, 14], [120, 314, 22, -30], [640, 318, 28, 170], [720, 334, 22, -8]].map(([x, y, l, r]) => bgBone(x, y, l, r)).join('')}
+      <g><path d="M-10 292V248h104l8 44Z" fill="#2c2b24" stroke="${INK}" stroke-width="2"/><path d="M-14 250h112l-4-12H-10Z" fill="#3a382f" stroke="${INK}" stroke-width="2"/><path d="M20 262h50M45 254v30" stroke="#1a1915" stroke-width="3"/></g>
+      <g transform="translate(726 292) rotate(-8)"><path d="M0 0L-8-120H40L56 0Z" fill="#2a1e14" stroke="${INK}" stroke-width="2"/><path d="M-4-60h52M0-30h52" stroke="#1a120c" stroke-width="2"/><path d="M38-120L60-70L48-60" fill="#1e150e" stroke="${INK}" stroke-width="2"/>${bgBone(6, -20, 26, -60)}</g>
+      ${candle(56, 248, 16)}${candle(68, 248, 10)}${candle(30, 248, 12)}`,
+        light: `<g pointer-events="none"><rect width="800" height="340" fill="url(#cryptS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#candleL)" style="mix-blend-mode:screen"/></g>${vig}`,
+      };
+    },
+
+    // 無聲修道院：哥德式尖窗透進月光、破碎的彩繪玻璃、祭壇和燭台、倒掉的長椅、垂下來的鐘繩
+    abbey: () => {
+      const win = (x, w, top, bot, i) => {
+        const cx = x + w / 2, glass = ['#2a3a5a', '#4a2a3a', '#2a4a4a', '#3a3050'];
+        return `<path d="M${x} ${bot}V${top + w * 0.6}Q${x} ${top} ${cx} ${top - w * 0.35}Q${x + w} ${top} ${x + w} ${top + w * 0.6}V${bot}Z" fill="#0a0c12" stroke="#3a3a38" stroke-width="5"/>
+          <g clip-path="url(#winClip${i})">${Array.from({ length: 10 }, (_, k) => `<rect x="${x + (k % 2) * w / 2}" y="${top - w * 0.35 + Math.floor(k / 2) * (bot - top + w * 0.35) / 5}" width="${w / 2}" height="${(bot - top + w * 0.35) / 5}" fill="${glass[(k + i) % 4]}" opacity="${hash(i * 10 + k) > 0.25 ? 0.75 : 0}"/>`).join('')}</g>
+          <clipPath id="winClip${i}"><path d="M${x + 3} ${bot - 3}V${top + w * 0.6}Q${x + 3} ${top + 3} ${cx} ${top - w * 0.35 + 4}Q${x + w - 3} ${top + 3} ${x + w - 3} ${top + w * 0.6}V${bot - 3}Z"/></clipPath>
+          <path d="M${cx} ${top - w * 0.35}V${bot}M${x} ${top + (bot - top) * 0.45}H${x + w}" stroke="#1a1a1a" stroke-width="3"/>
+          <path d="M${x + w * 0.2} ${top + 30}l${w * 0.3} ${w * 0.4}l-${w * 0.15} ${w * 0.3}" stroke="#8a9ab8" stroke-width="1" fill="none" opacity=".5"/>`;
+      };
+      const pew = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0H90V-8H0Z" fill="#2a1a10" stroke="${INK}" stroke-width="2"/><path d="M4 0V22M86 0V22" stroke="#1e130b" stroke-width="5"/><path d="M0-8V-34H8V-8" fill="#22150c" stroke="${INK}" stroke-width="2"/></g>`;
+      return {
+        back: `<rect width="800" height="340" fill="url(#abbeyStones)"/>
+      ${win(40, 70, 70, 210, 0)}${win(170, 56, 90, 200, 1)}${win(574, 56, 90, 200, 2)}${win(690, 70, 70, 210, 3)}
+      ${[30, 150, 250, 550, 650, 770].map(x => `<path d="M${x - 10} 292V20H${x + 10}V292Z" fill="#1c1c1a" stroke="#2c2c28" stroke-width="2"/><path d="M${x - 14} 40H${x + 14}" stroke="#2c2c28" stroke-width="5"/>`).join('')}
+      <path d="M290 292V110Q400 10 510 110V292Z" fill="#0c0b0b" stroke="#34322e" stroke-width="6"/>
+      <circle cx="400" cy="92" r="34" fill="#151824" stroke="#34322e" stroke-width="5"/>${Array.from({ length: 8 }, (_, k) => `<path d="M400 92L${(400 + 32 * Math.cos(k * Math.PI / 4)).toFixed(1)} ${(92 + 32 * Math.sin(k * Math.PI / 4)).toFixed(1)}" stroke="#34322e" stroke-width="2"/>`).join('')}<circle cx="400" cy="92" r="8" fill="#5a1418"/>
+      <path d="M332 240H468V292H332Z" fill="#2a2620" stroke="${INK}" stroke-width="2"/><path d="M326 232H474V242H326Z" fill="#cfc6b2" stroke="${INK}" stroke-width="2"/><path d="M340 242H460V262H340Z" fill="#6a1410" opacity=".85"/><path d="M396 246h8v14h-8Z" fill="#b88a34"/>
+      <path d="M400 232V180M388 196H412" stroke="#8a6420" stroke-width="4" transform="rotate(180 400 206)"/>
+      ${[[350, 232, 14], [362, 232, 20], [438, 232, 18], [450, 232, 12]].map(([x, y, h]) => candle(x, y, h)).join('')}
+      <path class="sway" style="transform-origin:470px 0px" d="M470 0V200q-4 10 0 20q4 10 0 18" stroke="#5a4a32" stroke-width="4" fill="none"/>
+      <path d="M0 292H800V340H0Z" fill="#161616"/><ellipse cx="400" cy="292" rx="420" ry="40" fill="url(#floorLightB)"/>
+      ${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 100} 292L${i * 100 - 40} 340" stroke="#0a0a0a" stroke-width="2"/>`).join('')}<path d="M0 292.5H800M0 314H800" stroke="#0a0a0a" stroke-width="2"/>
+      <path d="M330 340L360 292H440L470 340Z" fill="#4a0e0e" opacity=".55"/>
+      ${pew(-20, 296, 0)}${pew(90, 304, -14)}${pew(650, 300, 10)}${pew(730, 292, -4)}
+      ${[[60, 118], [740, 118]].map(([x, y]) => `<path d="M${x - 40} ${y + 120}L${x - 10} 292" stroke="#9ab0d8" stroke-width="60" opacity=".05"/>`).join('')}`,
+        light: `<g pointer-events="none"><rect width="800" height="340" fill="url(#abbeyS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#moonL)" style="mix-blend-mode:screen"/></g>${vig}`,
+      };
+    },
+
+    // 廢棄屠宰場：髒白磁磚牆、一路掛著豬屍的吊軌、排水溝、剁肉檯；吊燈偏紅的光
+    abattoir: () => {
+      const carcass = (x, top, len, k) => `<g class="sway" style="transform-origin:${x}px 30px;animation-delay:-${(hash(x) * 4).toFixed(2)}s">
+        <path d="M${x} 30V${top - 12}" stroke="#2a2622" stroke-width="3" stroke-dasharray="4 2"/>
+        <path d="M${x - 22} ${top - 12}H${x + 22}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M${x - 22} ${top - 12}H${x + 22}" stroke="#5e574e" stroke-width="2.5" stroke-linecap="round"/>
+        ${[-1, 1].map(d => `<path d="M${x + d * 9 * k} ${top + 8}L${x + d * 18} ${top - 10}" stroke="${INK}" stroke-width="${11 * k}" stroke-linecap="round"/><path d="M${x + d * 9 * k} ${top + 8}L${x + d * 18} ${top - 10}" stroke="#6a2620" stroke-width="${7 * k}" stroke-linecap="round"/><circle cx="${x + d * 18}" cy="${top - 11}" r="3.5" fill="#3a2a22" stroke="${INK}" stroke-width="1.2"/>`).join('')}
+        <path d="M${x - 14 * k} ${top}Q${x - 30 * k} ${top + len * 0.45} ${x - 14 * k} ${top + len}Q${x} ${top + len + 12} ${x + 12 * k} ${top + len}Q${x + 24 * k} ${top + len * 0.5} ${x + 14 * k} ${top}Q${x} ${top - 8} ${x - 14 * k} ${top}Z" fill="#5a1c16" stroke="${INK}" stroke-width="2.2"/>
+        <path d="M${x - 10 * k} ${top + 4}Q${x - 22 * k} ${top + len * 0.45} ${x - 10 * k} ${top + len - 4}" stroke="#c4a088" stroke-width="${5 * k}" fill="none" opacity=".75"/>
+        ${Array.from({ length: 6 }, (_, i) => `<path d="M${x - 6 * k} ${top + 14 + i * len / 8}q${12 * k} 4 ${18 * k} 0" stroke="#d8c4b0" stroke-width="2" fill="none" opacity=".7"/>`).join('')}
+        <path d="M${x + 2} ${top + len + 6}v${8 + hash(x + 1) * 14}" stroke="#4a0a08" stroke-width="2"/></g>`;
+      const hook = x => `<g class="sway" style="transform-origin:${x}px 30px;animation-delay:-${(hash(x) * 4).toFixed(2)}s"><path d="M${x} 30v${30 + hash(x) * 30}" stroke="#2a2622" stroke-width="2.5" stroke-dasharray="4 2"/><path d="M${x} ${60 + hash(x) * 30}v8q0 9-8 8q-6-1-5-8" stroke="${INK}" stroke-width="3.5" fill="none"/><path d="M${x} ${60 + hash(x) * 30}v8q0 9-8 8q-6-1-5-8" stroke="#7a6e60" stroke-width="1.6" fill="none"/></g>`;
+      const lamp = x => `<path d="M${x} 30v28" stroke="#1a1714" stroke-width="2"/><circle cx="${x}" cy="74" r="150" fill="url(#glowA)"/><path d="M${x - 22} 72L${x - 8} 58H${x + 8}L${x + 22} 72Z" fill="#2a2a26" stroke="${INK}" stroke-width="2"/><ellipse class="flame" cx="${x}" cy="74" rx="8" ry="4" fill="#ffcf80"/>`;
+      return {
+        back: `<rect width="800" height="340" fill="url(#tiles)"/>
+      <path d="M0 178H800V292H0Z" fill="#2a1d18"/><path d="M0 178H800" stroke="#14100d" stroke-width="5"/>
+      ${[[60, 150, 70], [230, 160, 40], [330, 150, 90], [470, 156, 60], [600, 150, 80], [760, 160, 50]].map(([x, y, h], i) => `<path d="M${x} ${y}q${8 + i * 3} -10 ${20 + i * 4} 2v${h}q-3 6-6 0l-2-${h - 20}q-3 ${h - 12}-6 ${h - 6}q-3 5-5-2Z" fill="#3e0a07" opacity=".75"/>`).join('')}
+      <path d="M340 292V120H460V292Z" fill="#0a0807" stroke="#2e2822" stroke-width="5"/><path d="M340 120L460 120M360 292V140M440 292V140" stroke="#1c1814" stroke-width="3"/>
+      ${Array.from({ length: 8 }, (_, i) => `<path d="M346 ${136 + i * 20}H454" stroke="#16120f" stroke-width="7"/>`).join('')}
+      <path d="M0 26H800" stroke="${INK}" stroke-width="9"/><path d="M0 25H800" stroke="#4a4038" stroke-width="4"/>
+      ${[40, 280, 520, 790].map(x => `<path d="M${x} 0V24" stroke="#2a2622" stroke-width="5"/>`).join('')}
+      ${hook(300)}${hook(380)}${hook(500)}${lamp(220)}${lamp(580)}
+      ${carcass(60, 70, 150, 1)}${carcass(140, 80, 130, 0.9)}${carcass(660, 76, 140, 0.95)}${carcass(748, 66, 156, 1.05)}
+      <path d="M0 292H800V340H0Z" fill="#1d1714"/><ellipse cx="400" cy="292" rx="420" ry="40" fill="url(#floorLightA)"/>
+      <path d="M0 292.5H800M0 306H800M0 322H800" stroke="#0c0908" stroke-width="2"/>${Array.from({ length: 14 }, (_, i) => `<path d="M${i * 60 + (i % 2) * 30} 292V340" stroke="#0c0908" stroke-width="1.5"/>`).join('')}
+      <path d="M380 318h40v12h-40Z" fill="#070605" stroke="#3a322a" stroke-width="2"/>${[386, 394, 402, 410].map(x => `<path d="M${x} 319v10" stroke="#3a322a" stroke-width="2"/>`).join('')}
+      <path d="M120 312Q260 300 384 322M690 314Q560 302 418 324" stroke="#3a0806" stroke-width="5" fill="none" opacity=".8"/>
+      <g><path d="M-6 230H110L104 292H96L92 244H14L10 292H2Z" fill="#3a2a1c" stroke="${INK}" stroke-width="2"/><path d="M-6 230H110V244H-6Z" fill="#4e3826" stroke="${INK}" stroke-width="2"/><path d="M10 232H96" stroke="#5a0e0a" stroke-width="3" opacity=".8"/>
+        <g transform="translate(66 228) rotate(-14)"><path d="M0 0H30V-18H4Z" fill="#8a8a86" stroke="${INK}" stroke-width="1.6"/><path d="M-22-4H0" stroke="#3b2a1d" stroke-width="5" stroke-linecap="round"/></g></g>
+      <g transform="translate(690 292)"><path d="M0 0V-40H60V0Z" fill="#2c2620" stroke="${INK}" stroke-width="2"/><path d="M-4-40H64V-46H-4Z" fill="#3a332b" stroke="${INK}" stroke-width="2"/><path d="M6-44Q30-62 54-44" fill="#4a0e0a" stroke="${INK}" stroke-width="1.5"/></g>`,
+        light: `<g pointer-events="none"><rect width="800" height="340" fill="url(#abS)" style="mix-blend-mode:multiply"/><rect width="800" height="340" fill="url(#lampL)" style="mix-blend-mode:screen"/></g>${vig}`,
+      };
+    },
+  };
+
+  // 戰鬥場景
+  function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '') {
+    const bg = (BG[region] || BG.dungeon)();
+    const k = body(knightDef(eq), pStates, false, wounds.p);
+    const md = MON[monsterId](), m = body(md, eStates, true, wounds.e);
+    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92, rat: 1.4, hound: 1.05, doctor: 1.0, ringer: 0.9, gargoyle: 1.0, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9 }[monsterId] || 1.0;
+    // 四腳動物（def.flip = 身高）：翻肚倒地；其他：往後倒
+    const fall = (d, dir, def) => !d ? '' : def && def.flip ? ` transform="translate(0 ${-def.flip}) scale(1 -1)"` : ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"`;
+    return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
+      ${bg.back}
       <g>${blood.map(b => `<ellipse cx="${b.x}" cy="${b.y}" rx="${b.r}" ry="${b.r * 0.28}" fill="#4a0a08" opacity="${b.o}"/>`).join('')}</g>
       <ellipse cx="262" cy="300" rx="60" ry="10" fill="url(#shadow)"/><ellipse cx="540" cy="300" rx="${70 * ms}" ry="11" fill="url(#shadow)"/>
       <g transform="translate(262 300) scale(.74)"><g id="kn">${k.floor}<g${fall(dead.p, -1)}><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g></g>
-      <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
-      <rect width="800" height="340" fill="url(#fog)" pointer-events="none"/><rect width="800" height="340" fill="url(#vig)" pointer-events="none"/>
+      <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1, md)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
+      ${bg.light}
       <g id="pops"></g>
     </svg>`;
   }
@@ -389,5 +746,34 @@ const ART = (() => {
       </g>`;
   }
 
-  return { scene, doll, wound, crack, notch };
+  const isPixel = m => !!(MON[m] && MON[m]().pixel);
+  // 像素部位換成破損版本（含原本的武器定位點）
+  const partSvg = (m, id, damaged) => MON[m]().parts[id].px(damaged);
+  const knightPartSvg = (eq, id, damaged) => knightDef(eq).parts[id].px(damaged);
+
+  // 鐵匠店的商品圖：只穿那一件，畫出對應的部位
+  const BARE = { weapon: 'longsword', shield: 'none', head: 'none', under: 'none', torso: 'none', coat: 'none', arms: 'none', legs: 'none' };
+  const ICON_VIEW = { head: ['head', '-34 -228 70 72'], under: ['torso', '-44 -180 88 140'], torso: ['torso', '-44 -180 88 140'], coat: ['torso', '-44 -180 88 140'], arms: ['armR', '-8 -188 74 106'], legs: ['legR', '-14 -100 66 104'], shield: ['armL', '-46 -190 98 150'] };
+  const iconSvg = (vb, inner) => `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated">${inner}</svg>`;
+  function itemIcon(o) {
+    if (o.kind === 'weapon') {
+      let b = PIX.wbox(o.id); if (!b) return '';
+      // 長柄武器太長，縮進框裡看不清楚：只框槍頭和上半截柄
+      if (WEAPONS[o.id] && WEAPONS[o.id].fam === 'pole') b = [b[0], b[1], b[2], Math.min(b[3], b[1] + 110)];
+      const c = Math.SQRT1_2, pts = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].map(([x, y]) => [x * c - y * c, x * c + y * c]);
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4;
+      return iconSvg(`${x0} ${y0} ${Math.max(...xs) - x0 + 4} ${Math.max(...ys) - y0 + 4}`, `<g transform="rotate(45)">${PIX.weapon(o.id)}</g>`);
+    }
+    if (o.kind === 'armor') {
+      const [part, vb] = ICON_VIEW[o.slot];
+      const eq = { ...BARE, [o.slot]: o.id };
+      if (o.slot === 'shield') eq.arms = 'earlyplate';
+      return iconSvg(vb, PIX.knightPart(eq, part));
+    }
+    if (o.kind === 'supply') return o.potions
+      ? iconSvg('0 0 32 32', '<path d="M13 4h6v6l6 9a6 6 0 0 1-5 9h-8a6 6 0 0 1-5-9l6-9z" fill="#2a1a14" stroke="#0b0806" stroke-width="2"/><path d="M8 20h16l1 2a5 5 0 0 1-5 5h-8a5 5 0 0 1-5-5z" fill="#8c1b14"/><rect x="12" y="2" width="8" height="4" fill="#6e4a2a"/>')
+      : iconSvg('0 0 32 32', '<rect x="5" y="9" width="22" height="14" rx="7" fill="#cbc1a8" stroke="#0b0806" stroke-width="2"/><path d="M12 10v12M18 10v12" stroke="#8e8468"/><path d="M20 22l8 6" stroke="#cbc1a8" stroke-width="5"/><circle cx="14" cy="16" r="2" fill="#8c1b14"/>');
+    return '';
+  }
+  return { itemIcon, scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
 })();
