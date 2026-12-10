@@ -43,10 +43,10 @@ const REGION = process.argv[2] || 'crypt';
 const N = process.argv[3] ? 500 : 2000;
 let builds = { '長劍（預設屬性）': DEFAULT_BUILD, '釘頭錘': { attrs: DEFAULT_BUILD.attrs, eq: { weapon: 'mace' } }, '雙手巨劍 力13': { attrs: { str: 13, con: 11, agi: 8, skl: 10, wil: 8 }, eq: { weapon: 'greatsword' } } };
 // node tools/run-sim.js crypt swords：每把劍配上適合的屬性（總點數相同）
-// node tools/run-sim.js crypt hafted：斧和錘（力量型屬性）
+// node tools/run-sim.js crypt hafted [axe|blunt|pole]：斧、錘、長柄（力量型屬性）
 if (process.argv[3] === 'hafted') {
   builds = {};
-  for (const k in WEAPONS) if (WEAPONS[k].fam) builds[WEAPONS[k].name + '（' + WEAPONS[k].fam + WEAPONS[k].grade + '）'] = { attrs: { str: 14, con: 12, agi: 7, skl: 10, wil: 7 }, eq: { weapon: k } };
+  for (const k in WEAPONS) if (WEAPONS[k].fam && (process.argv[4] ? WEAPONS[k].fam === process.argv[4] : true)) builds[WEAPONS[k].name + '（' + WEAPONS[k].fam + WEAPONS[k].grade + '）'] = { attrs: { str: 14, con: 12, agi: 7, skl: 10, wil: 7 }, eq: { weapon: k } };
 }
 if (process.argv[3] === 'swords') {
   const AT = { bal: DEFAULT_BUILD.attrs, str: { str: 14, con: 12, agi: 7, skl: 10, wil: 7 }, agi: { str: 8, con: 10, agi: 15, skl: 11, wil: 6 } };

@@ -420,8 +420,15 @@ const PIX = (() => {
   function armSpec(eq, id) {
     const R = id === 'armR', sh = !R && eq.shield && eq.shield !== 'none' && eq.shield;
     const far = !R && !sh;
-    const pts = R ? [[18, -154], [22, -122], [40, -106]] : sh ? [[-24, -154], [-24, -126], [-2, -114]] : [[0, -152], [24, -142], [44, -130]];
-    const s = far ? 0.8 : 1, bz = far ? -0.18 : 0;
+    let pts = R ? [[18, -154], [22, -122], [40, -106]] : sh ? [[-24, -154], [-24, -126], [-2, -114]] : [[0, -152], [24, -142], [44, -130]];
+    // 雙手武器：左手伸過胸前握住柄（兩段手臂的關節用三角形算出手肘，手肘往下彎）
+    if (!R && !sh && eq._grip) {
+      const S = [2, -150], H = eq._grip, dx = H[0] - S[0], dy = H[1] - S[1], d = Math.hypot(dx, dy), l = Math.max(30, d / 2 + 1);
+      const h = Math.sqrt(l * l - (d / 2) ** 2), n = dy > 0 ? [dy / d, -dx / d] : [-dy / d, dx / d];
+      const E = [S[0] + dx / 2 + n[0] * h * (n[1] > 0 ? 1 : -1), S[1] + dy / 2 + n[1] * h * (n[1] > 0 ? 1 : -1)];
+      pts = [S, E, H];
+    }
+    const s = far ? (eq._grip ? 0.92 : 0.8) : 1, bz = far ? (eq._grip ? -0.08 : -0.18) : 0;
     const A = eq.arms || 'none', T = eq.torso || 'none', M = METAL[A] || STEEL;
     const L = [], det = [];
     const up = (r, k = 1) => L.push({ shape: capsule(...pts[0], ...pts[1], 10.5 * s * k, 9 * s * k), ...r, bias: (r.bias || 0) + bz });
@@ -495,7 +502,7 @@ const PIX = (() => {
       L.push({ shape: poly([[1, -168], [7, -168], [7, -58], [1, -58]], [0, -0.1]), ramp: RED, line: false }, { shape: poly([[-16, -132], [26, -132], [26, -124], [-16, -124]], [0, -0.1]), ramp: RED, line: false });
       det.push(d => { [-168, -60].forEach(y => d.line(-20, y, 28, y, '#3a2a18')); });
     }
-    const box = R ? [-6, -184, 64, -86] : sh ? [-42, -186, 48, -44] : [-26, -184, 78, -104];
+    const box = R ? [-6, -184, 64, -86] : sh ? [-42, -186, 48, -44] : eq._grip ? [-26, -184, 60, -60] : [-26, -184, 78, -104];
     return { amb: 0.3, hurt: R ? [22, -132, 9] : [-24, -138, 9], box, layers: L, detail: d => det.forEach(f => f(d)) };
   }
 
@@ -644,7 +651,7 @@ const PIX = (() => {
     if (o.wrap) layers.push({ shape: capsule(0, bot - 2, 0, bot - o.wrap, (o.sr || 3.9) + 0.6), ramp: o.wrapR || LEATHER, pattern: wrapPat });
     layers.push(...heads);
     const X = 22.5;
-    return { box: [-X, -L - 24, X + 12, bot + 6], layers, detail, tip: o.tip };
+    return { box: [-X, -L - (o.over || 24), X + 12, bot + 6], layers, detail, tip: o.tip };
   }
   const AXE_BIT = {
     axe: L => [[2, -L], [17, -L - 6], [27, -L + 3], [26, -L + 23], [15, -L + 19], [2, -L + 14]],
@@ -725,6 +732,28 @@ const PIX = (() => {
   };
   for (const k in AXES) WSPEC[k] = axeSpec(k, AXES[k]);
   for (const k in MACES) WSPEC[k] = maceSpec(k, MACES[k]);
+
+  // ---------- 長柄：同一根長柄，頂上換各種頭 ----------
+  const POLE_HEAD = {
+    pitchfork: (L, M) => ({ heads: [{ shape: poly([[-12, -L + 1], [12, -L + 1], [12, -L + 8], [-12, -L + 8]], [0, -0.3]), ramp: M }, { shape: capsule(-8, -L + 3, -8, -L - 28, 4.6), ramp: M, bias: 0.3 }, { shape: capsule(8, -L + 3, 8, -L - 28, 4.6), ramp: M, bias: 0.3 }], tip: [6, L + 28], over: 36 }),
+    billhook: (L, M) => ({ heads: [{ shape: poly([[-2, -L + 10], [-2, -L - 20], [5, -L - 36], [15, -L - 32], [11, -L - 24], [16, -L - 14], [10, -L + 2], [2, -L + 8]], [-0.3, -0.45]), ramp: M, bias: 0.15 }], tip: [15, L + 32], over: 44 }),
+    glaive: (L, M) => ({ heads: [{ shape: poly([[-2, -L + 12], [-2, -L - 32], [5, -L - 48], [11, -L - 32], [10, -L + 4], [2, -L + 12]], [-0.3, -0.45]), ramp: M, bias: 0.25 }, { shape: poly([[-2, -L - 4], [-9, -L - 9], [-2, -L - 12]], [-0.3, -0.4]), ramp: M, bias: 0.2 }], tip: [5, L + 48], over: 56 }),
+    voulge: (L, M) => ({ heads: [{ shape: poly([[-2, -L + 16], [-2, -L - 26], [4, -L - 42], [15, -L - 28], [15, -L + 6], [2, -L + 16]], [-0.3, -0.45]), ramp: M, bias: 0.15 }], tip: [4, L + 42], over: 50 }),
+    partisan: (L, M) => ({ heads: [{ shape: poly([[0, -L - 52], [7, -L - 28], [5, -L - 10], [13, -L - 5], [4, -L + 2], [-4, -L + 2], [-13, -L - 5], [-5, -L - 10], [-7, -L - 28]], [-0.3, -0.45]), ramp: M, bias: 0.25 }], tip: [0, L + 52], over: 60 }),
+    ranseur: (L, M) => ({ heads: [{ shape: poly([[0, -L - 48], [5, -L - 8], [-5, -L - 8]], [-0.3, -0.45]), ramp: M, bias: 0.25 }, ...[-1, 1].map(sx => ({ shape: poly([[sx * 2, -L - 2], [sx * 17, -L - 22], [sx * 10, -L - 27], [sx * 2, -L - 15]], [sx * 0.3, -0.4]), ramp: M, bias: 0.2 }))], tip: [0, L + 48], over: 56 }),
+    becdecorbin: (L, M) => ({ heads: [{ shape: poly([[2, -L - 9], [15, -L - 7], [26, -L + 8], [12, -L + 3], [2, -L + 4]], [-0.3, -0.45]), ramp: M, bias: 0.2 }, { shape: poly([[-2, -L - 9], [-14, -L - 9], [-14, -L + 4], [-2, -L + 4]], [-0.3, -0.4]), ramp: M, bias: 0.12 }, { shape: poly([[-5, -L - 6], [0, -L - 34], [5, -L - 6]], [-0.3, -0.4]), ramp: M, bias: 0.25 }], tip: [0, L + 34], over: 42 }),
+    ahlspiess: (L, M) => ({ heads: [{ shape: ellipse(0, -L + 3, 9, 3.5), ramp: M, bias: 0.1 }, { shape: poly([[-5, -L + 1], [0, -L - 62], [5, -L + 1]], [-0.3, -0.45]), ramp: M, bias: 0.3 }], tip: [0, L + 62], over: 70 }),
+    guardglaive: (L, M) => ({ heads: [{ shape: poly([[-2, -L + 12], [-2, -L - 36], [6, -L - 54], [13, -L - 36], [8, -L - 20], [13, -L - 8], [10, -L + 4], [2, -L + 12]], [-0.3, -0.45]), ramp: M, bias: 0.3 }, { shape: poly([[-2, -L - 6], [-10, -L - 12], [-2, -L - 14]], [-0.3, -0.4]), ramp: GOLD, bias: 0.2 }, { shape: ellipse(0, -L + 18, 4, 7), ramp: RED, bias: 0.1 }], tip: [6, L + 54], over: 62, det: d => { d.line(3, -L - 30, 3, -L + 6, '#e0b858'); d.set(6, -L - 12, '#e0b858'); } }),
+  };
+  const POLES = { pitchfork: { len: 118, head: IRON }, billhook: { len: 114, head: IRON }, glaive: { len: 118, langet: 26 }, voulge: { len: 114 }, partisan: { len: 118, langet: 24 }, ranseur: { len: 118, langet: 24 }, becdecorbin: { len: 116, langet: 30 }, ahlspiess: { len: 112, langet: 20, wrap: 12 }, guardglaive: { len: 120, langet: 30 } };
+  for (const k in POLES) {
+    const o = { butt: 40, ...POLES[k] }, H = POLE_HEAD[k](o.len, o.head || STEEL);
+    H.heads.push({ shape: poly([[-3.5, -o.len + 1], [3.5, -o.len + 1], [3.5, -o.len + 14], [-3.5, -o.len + 14]], [-0.2, -0.3]), ramp: o.head || STEEL, bias: 0.05 });
+    o.tip = H.tip; o.over = H.over;
+    WSPEC[k] = haft(o, H.heads, H.det || (() => {}));
+  }
+  // 雙手武器第二隻手（左手）握在柄上的位置：從握把原點往柄尾的距離
+  const grip2 = k => WSPEC[k] ? (SWORDS[k] ? SWORDS[k].grip[0] * 0.7 + 4 : k === 'greatsword' ? 20 : k === 'headsman' ? 23 : 34) : 20;
 
   const weapon = k => WSPEC[k] ? (cache['w' + k] ||= render(WSPEC[k])) : '';
 
@@ -974,7 +1003,7 @@ const PIX = (() => {
   const SPRITES = { ghoul: GHOUL, butcher: BUTCHER, orc: ORCS, goblin: GOBLIN, zombie: ZOMBIE, cultist: CULTIST, bishop: BISHOP };
   const cache = {};
   function knightPart(eq, id, damaged = false) {
-    const key = 'k' + id + [eq.head, eq.under, eq.coat, eq.torso, eq.arms, eq.legs, eq.shield].join() + damaged;
+    const key = 'k' + id + [eq.head, eq.under, eq.coat, eq.torso, eq.arms, eq.legs, eq.shield, eq._grip].join() + damaged;
     if (cache[key]) return cache[key];
     const spec = knightSpec(eq, id);
     return cache[key] = render(spec, damaged && spec.hurt ? { hole: spec.hurt } : {});
@@ -988,5 +1017,5 @@ const PIX = (() => {
   const snap = v => Math.round(v / PX) * PX;
   const blocks = list => list.map(([x, y, c, w = 1, h = 1]) => `<rect x="${snap(x)}" y="${snap(y)}" width="${PX * w}" height="${PX * h}" fill="${c}"/>`).join('');
 
-  return { PX, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, blocks, snap, has: m => !!SPRITES[m] };
+  return { PX, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, grip2, blocks, snap, has: m => !!SPRITES[m] };
 })();

@@ -230,6 +230,7 @@
 
   function renderScene() {
     $('scenesvg').innerHTML = ART.scene(drawEq(gear), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds, run && run.region);
+    linkHands($('scenesvg'));
     const p = combat.p;
     $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
     if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));
@@ -400,8 +401,10 @@
     // 騎士平時劍平舉胸前：蓄力時高舉過頭，劈下時砍到前下方；怪物維持原本的掄臂
     const g = arm && b.querySelector('[data-part="armR"]').dataset.guard;
     const up = g ? (power ? -132 : -118) : (power ? -75 : -55), down = g ? (power ? 42 : 34) : (power ? 95 : 80);
+    const wpn = who === 'p' && gear && WEAPONS[drawEq(gear).weapon], thrust = !!(wpn && wpn.thrust);
     const P1 = { x: -22, y: 6, lean: power ? -20 : -14, arm: up, step: 4, guard: 26, twist: power ? -0.16 : -0.11, nod: power ? -16 : -10 };     // 蓄力
     const P2 = { x: power ? 92 : 74, y: 8, lean: power ? 30 : 22, arm: down, step: 26, guard: -30, twist: power ? 0.08 : 0.05, nod: power ? 22 : 16 }; // 劈下
+    if (thrust) Object.assign(P2, { lean: power ? 16 : 10, step: power ? 34 : 28, twist: 0.12, nod: 6 });
     const mix = (A, B, k) => Object.fromEntries(Object.keys(A).map(n => [n, lerp(A[n], B[n], k)]));
     // 先把劈下姿勢擺在原地量一次：刃上經過目標高度的那一點，要衝多遠才會正好砍在目標上
     // 依目標部位決定這一刀的軌跡：先在原地試擺各種收刀角度，
@@ -420,14 +423,18 @@
           pose({ ...P2, x: 0, arm: a });
           const T = pt(tipEl), H = pt(hiltEl);
           if ((T.x - H.x) * fwd < -4) continue; // 刃要朝前
-          const y85 = H.y + (T.y - H.y) * 0.85, score = Math.abs(y85 - at.y);
+          // 突刺：柄要接近水平（上下 40° 內），用槍尖對準目標；劈砍：刃身 85% 處落在目標高度
+          if (thrust && Math.abs(Math.atan2(H.y - T.y, (T.x - H.x) * fwd)) > 0.7) continue;
+          const y85 = H.y + (T.y - H.y) * (thrust ? 1 : 0.85), score = Math.abs(y85 - at.y);
           if (!best || score < best.score) best = { a, score, T, H };
         }
         if (best) {
           P2.arm = best.a;
           P1.arm = best.a - (power ? 200 : 175); // 從背後右上方拉滿，斜劈到前下方 // 蓄力：從反方向拉滿，揮出完整的弧
+          // 長矛類：不劈，雙手把柄往後收到腰側，再整個人往前送出去刺
+          if (thrust) Object.assign(P1, { x: power ? -40 : -30, lean: power ? -10 : -6, arm: best.a + (power ? 16 : 12), twist: 0.02, nod: -4 });
           const { T, H } = best;
-          const t = clamp(Math.abs(T.y - H.y) < 1 ? 0.85 : (at.y - H.y) / (T.y - H.y), 0.45, 1);
+          const t = thrust ? 1 : clamp(Math.abs(T.y - H.y) < 1 ? 0.85 : (at.y - H.y) / (T.y - H.y), 0.45, 1);
           const hitX = H.x + (T.x - H.x) * t;
           // 最多衝到對手身前，不會穿過去
           const other = bodyOf(who === 'p' ? 'e' : 'p');
@@ -450,7 +457,7 @@
     };
     const drawTrail = () => {
       if (trail.length < 2) return;
-      const outer = trail.map(t => t.T), inner = trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * 0.62, y: t.H.y + (t.T.y - t.H.y) * 0.62 }));
+      const outer = trail.map(t => t.T), inner = trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * (thrust ? 0.9 : 0.62), y: t.H.y + (t.T.y - t.H.y) * (thrust ? 0.9 : 0.62) }));
       const P = pts => pts.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L');
       blade.setAttribute('d', `M${P(outer)} L${P(inner.reverse())}Z`);
       edge.setAttribute('d', `M${P(outer)}`);
@@ -557,6 +564,16 @@
 
   // ---------- 擒拿：左手抓住怪物的肢體，右手的武器慢慢鋸下去 ----------
 
+  // 雙手武器：左手的群組跟著右手（武器手）一起轉，攻擊、受擊、鋸肢時兩隻手都握在柄上
+  // 只有左手要去抓怪物的時候（擒拿）才放開：那時 armL 上會有 data-own
+  function linkHands(root) {
+    root.querySelectorAll('[data-part="armL"][data-follow]').forEach(gL => {
+      const gR = gL.parentNode.querySelector(':scope > [data-part="armR"]');
+      const sL = gL.querySelector(':scope > .sw'), sR = gR && gR.querySelector(':scope > .sw');
+      if (!sL || !sR) return;
+      new MutationObserver(() => { if (!gL.dataset.own) sL.setAttribute('transform', sR.getAttribute('transform') || ''); }).observe(sR, { attributes: true, attributeFilter: ['transform'] });
+    });
+  }
   const SC = 0.74; // 騎士在場景裡的縮放（見 art.js 的 scene）
   const sw = (b, id) => { const g = b && b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
   // 算出抓住的姿勢：怪物被往前拖一點，騎士往前靠、左臂伸直扣住那條肢體
@@ -567,7 +584,9 @@
     const T = spot('e', part);
     mb.removeAttribute('transform');
     const sx = 262 + SC * L.px, sy = 300 + SC * L.py;
-    const a0 = Math.atan2(-130 - L.py, 44 - L.px), reach = Math.hypot(44 - L.px, -130 - L.py) * SC * 1.25;
+    // 手原本的位置：單手時垂在身前；雙手武器時握在柄上（data-hand）
+    const [hx, hy] = (L.sw.parentNode.dataset.hand || '44,-130').split(',').map(Number);
+    const a0 = Math.atan2(hy - L.py, hx - L.px), reach = Math.hypot(hx - L.px, hy - L.py) * SC * 1.25;
     const dx = clamp(T.x - sx - reach * 0.85, 0, 70); // 最多往前跨一小步，不會走進怪物身體裡
     const a = Math.atan2(T.y - sy, T.x - (sx + dx));
     // 手臂伸到肢體那裡要多長：手臂沿著指向拉長一點
@@ -582,6 +601,7 @@
     const lean = `rotate(${(H.lean * k).toFixed(2)} 0 ${hipY})`;
     [t, h].forEach(p => p && p.sw.setAttribute('transform', lean));
     if (L) {
+      if (k > 0) L.sw.parentNode.dataset.own = '1'; else delete L.sw.parentNode.dataset.own;
       // 抓人的那隻手畫到最前面，才看得到扣住的樣子
       if (k > 0 && L.sw.parentNode.parentNode.lastElementChild !== L.sw.parentNode) L.sw.parentNode.parentNode.appendChild(L.sw.parentNode);
       const st = 1 + (H.stretch - 1) * k, deg = H.a0 * 180 / Math.PI;
@@ -1055,7 +1075,7 @@
         const gr = o.kind === 'weapon' && WEAPONS[o.id].grade ? `<em class="grade g${WEAPONS[o.id].grade}">${['', '粗製', '普通', '精良', '名匠'][WEAPONS[o.id].grade]}</em>` : '';
         return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span></div></button>`; };
       const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
-      const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '劍'], ['axe', '斧'], ['blunt', '錘'], ['pole', '其他武器'], ['supply', '補給']];
+      const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '劍'], ['axe', '斧'], ['blunt', '錘'], ['pole', '長柄'], ['supply', '補給']];
       // 護甲按鈕：多一行歷史說明
       const abtn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || h.bag.length >= BAG_MAX;
         return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
@@ -1082,7 +1102,7 @@
       if (smithTab === 'weapon') body = BLADES.map(([b, n, t]) => `<h4 class="sub">${n}</h4><p class="it">${t}</p>${grid(wlist(w => w.blade === b))}`).join('');
       if (smithTab === 'axe') body = `<p class="it">斧頭砍中時容易造成大量出血。越好的斧，斧刃越寬、出血機率越高。全部看力量。</p>${byGrade(w => w.fam === 'axe')}`;
       if (smithTab === 'blunt') body = `<p class="it">鈍擊不怕護甲：就算沒打穿，力道也會傳進去，還容易打暈對手。全部看力量。</p>${byGrade(w => w.fam === 'blunt')}`;
-      if (smithTab === 'pole') body = grid(wlist(w => !w.blade && !w.fam));
+      if (smithTab === 'pole') { const rest = wlist(w => !w.blade && !w.fam); body = `<p class="it">長柄武器都要雙手握持，不能拿盾，長度本身就是防禦：對手難以近身，閃避加成。帶鉤或叉的能把盾牌扯開（格擋減半）。全部看力量。</p>${byGrade(w => w.fam === 'pole')}${rest.length ? `<h4 class="sub">其他</h4>${grid(rest)}` : ''}`; }
       if (smithTab === 'supply') body = grid(all.filter(o => o.kind === 'supply'));
       return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」（買的東西放進背包，再從右邊背包裝備；背包裡的東西可以賣）</p>
         <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}${body}`;

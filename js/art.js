@@ -121,19 +121,23 @@ const ART = (() => {
 
   // 16 世紀全身板甲：閉合式頭盔、層疊肩甲、蝕刻飾帶、腿裙甲、翼形膝甲
   // 像素版騎士（玩家）。墮落騎士（dark）仍用向量版
-  function knightPx(eq, weaponKey) {
+  function knightPx(eq0, weaponKey) {
+    // 雙手武器：算出左手要握的位置（武器群組 translate(42 -106) rotate(66) scale(1.3) 裡、柄往下 grip2 的那一點）
+    const twoH = WEAPONS[weaponKey] && WEAPONS[weaponKey].hands === 2 && (!eq0.shield || eq0.shield === 'none');
+    const g2 = twoH ? PIX.grip2(weaponKey) * 1.3 : 0, ang = 66 * Math.PI / 180;
+    const eq = twoH ? { ...eq0, _grip: [Math.round(42 - g2 * Math.sin(ang)), Math.round(-106 + g2 * Math.cos(ang))] } : eq0;
     const w = `<g transform="translate(42 -106) rotate(66) scale(1.3)">${PIX.weapon(weaponKey)}${TIP[weaponKey] ? marks(0, 0, TIP[weaponKey][0], -TIP[weaponKey][1]) : ''}</g>`;
     const P = (id, extra = '') => ({ svg: extra + PIX.knightPart(eq, id), px: d => extra + PIX.knightPart(eq, id, d) });
     return {
       pixel: true,
-      order: eq.shield && eq.shield !== 'none' ? ['legL', 'armR', 'legR', 'torso', 'head', 'armL'] : ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
+      order: eq.shield && eq.shield !== 'none' ? ['legL', 'armR', 'legR', 'torso', 'head', 'armL'] : twoH ? ['legL', 'legR', 'torso', 'head', 'armL', 'armR'] : ['legL', 'armL', 'legR', 'torso', 'head', 'armR'],
       parts: {
         legL: { pivot: [-13, -90], droop: 0, lay: [-46, 90], ...P('legL') },
         legR: { pivot: [10, -90], droop: 0, lay: [40, -90], ...P('legR') },
         torso: P('torso'),
         head: { pivot: [0, -172], droop: 0, lay: [70, 100], ...P('head') },
         armR: { pivot: [20, -158], droop: 60, lay: [60, 160], guard: 1, ...P('armR', w) },
-        armL: { pivot: [-24, -156], droop: 25, lay: [-70, 70], ...P('armL') },
+        armL: { pivot: twoH ? [2, -150] : [-24, -156], droop: 25, lay: [-70, 70], follow: twoH, hand: eq._grip, ...P('armL') },
       },
     };
   }
@@ -408,7 +412,8 @@ const ART = (() => {
     for (const id of def.order) {
       const p = def.parts[id], st = states[id] || 'ok';
       const [px, py] = p.pivot || [0, -130];
-      const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''}${p.bite ? ` data-bite="${p.bite}"` : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
+      const follow = p.follow && st === 'ok' && (states.armR || 'ok') === 'ok';
+      const attrs = `${clickable ? ' class="part"' : ''}${p.guard ? ' data-guard="1"' : ''}${follow ? ' data-follow="1"' : ''}${p.bite ? ` data-bite="${p.bite}"` : ''}${p.hand ? ` data-hand="${p.hand}"` : ''} data-part="${id}" data-px="${px}" data-py="${py}"`;
       if (st === 'severed' && def.pixel) {
         const [dx, rot] = p.lay, P = PIX.PX, X = PIX.snap(px), Y = PIX.snap(py);
         const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - 2 * P, '#2a0402', 2, 5], [X - P, Y - P, '#8e170c', 2, 3], [X - 2 * P, Y, '#5a0a06', 1, 1], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1],
@@ -631,7 +636,9 @@ const ART = (() => {
   const iconSvg = (vb, inner) => `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated">${inner}</svg>`;
   function itemIcon(o) {
     if (o.kind === 'weapon') {
-      const b = PIX.wbox(o.id); if (!b) return '';
+      let b = PIX.wbox(o.id); if (!b) return '';
+      // 長柄武器太長，縮進框裡看不清楚：只框槍頭和上半截柄
+      if (WEAPONS[o.id] && WEAPONS[o.id].fam === 'pole') b = [b[0], b[1], b[2], Math.min(b[3], b[1] + 110)];
       const c = Math.SQRT1_2, pts = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].map(([x, y]) => [x * c - y * c, x * c + y * c]);
       const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4;
       return iconSvg(`${x0} ${y0} ${Math.max(...xs) - x0 + 4} ${Math.max(...ys) - y0 + 4}`, `<g transform="rotate(45)">${PIX.weapon(o.id)}</g>`);
