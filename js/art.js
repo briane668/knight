@@ -754,10 +754,34 @@ const ART = (() => {
       </g>`;
   }
 
-  const isPixel = m => !!(MON[m] && MON[m]().pixel);
+  // 正面視角有畫好的怪物用正面版，還沒畫的先用側面圖頂著
+  const monDef = (m, mEq) => VIEW === 'front' && FRONT_MON[m] ? FRONT_MON[m](mEq) : MON[m](mEq);
+  const isPixel = m => !!(MON[m] && monDef(m).pixel);
   // 像素部位換成破損版本（含原本的武器定位點）
-  const partSvg = (m, id, damaged, mEq) => MON[m](mEq).parts[id].px(damaged);
-  const knightPartSvg = (eq, id, damaged) => knightDef(eq).parts[id].px(damaged);
+  const partSvg = (m, id, damaged, mEq) => monDef(m, mEq).parts[id].px(damaged);
+  const knightPartSvg = (eq, id, damaged) => (VIEW === 'front' ? FRONT.knight(eq) : knightDef(eq)).parts[id].px(damaged);
+
+  // 正面戰鬥場景：騎士的背影在左下（被畫面下緣切掉），怪物站在中間偏右迎面而來
+  function sceneFront(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '', mEq, vw = 800) {
+    // vw：畫面實際看得到的寬度（窄螢幕兩邊會被裁掉），騎士和怪物照這個寬度擺
+    vw = Math.max(280, Math.min(800, vw));
+    const kx = Math.round(400 - vw / 2 + vw * 0.2), mx = Math.round(400 + vw * 0.15), ks = 1.5 * Math.max(0.8, vw / 800);
+    const bg = (BG[region] || BG.dungeon)();
+    const k = body(FRONT.knight(eq), pStates, false, wounds.p);
+    const md = monDef(monsterId, mEq), m = body(md, eStates, true, wounds.e);
+    const side = !md.front, ms = side ? 1.15 * ({ butcher: 0.86, ghoul: 1.25, orc: 0.92, warorc: 1.12, goblin: 1.05, rat: 1.4, hound: 1.05, ringer: 0.9, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9, bishop: 0.92 }[monsterId] || 1) : md.scale || 1;
+    // 怪物死掉：側面圖往後倒；正面圖往後仰、壓扁在地上
+    const mFall = !dead.e ? '' : side ? (md.flip ? ` transform="translate(0 ${-md.flip}) scale(1 -1)"` : ' transform="translate(-30 -14) rotate(84)"') : ' transform="translate(0 -6) scale(1.08 .28)"';
+    return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
+      ${bg.back}
+      <g>${blood.map(b => `<ellipse cx="${b.x}" cy="${b.y}" rx="${b.r}" ry="${b.r * 0.28}" fill="#4a0a08" opacity="${b.o}"/>`).join('')}</g>
+      <ellipse cx="${mx}" cy="300" rx="${80 * ms}" ry="12" fill="url(#shadow)"/>
+      <g transform="translate(${mx} 300) scale(${side ? -ms : ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${mFall}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
+      <g transform="translate(${kx} ${dead.p ? 470 : 392}) scale(${ks.toFixed(3)})"><g id="kn"><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g>
+      ${bg.light}
+      <g id="pops"></g>
+    </svg>`;
+  }
 
   // 鐵匠店的商品圖：只穿那一件，畫出對應的部位
   const BARE = { weapon: 'longsword', shield: 'none', head: 'none', under: 'none', torso: 'none', coat: 'none', arms: 'none', legs: 'none' };
@@ -783,5 +807,5 @@ const ART = (() => {
       : iconSvg('0 0 32 32', '<rect x="5" y="9" width="22" height="14" rx="7" fill="#cbc1a8" stroke="#0b0806" stroke-width="2"/><path d="M12 10v12M18 10v12" stroke="#8e8468"/><path d="M20 22l8 6" stroke="#cbc1a8" stroke-width="5"/><circle cx="14" cy="16" r="2" fill="#8c1b14"/>');
     return '';
   }
-  return { itemIcon, scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
+  return { itemIcon, scene, sceneFront, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
 })();

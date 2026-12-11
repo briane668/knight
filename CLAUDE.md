@@ -5,6 +5,7 @@
 ## 專案是什麼
 - 黑暗恐怖風格的回合制 roguelike：鎧甲騎士在鎮上接委託、找鐵匠買裝備，然後出征三個區域的地牢。
 - 戰鬥時可以選部位砍；手腳會被斬斷。
+- **戰鬥畫面是正面視角**（`VIEW = 'front'`）：鏡頭在騎士背後，騎士背影在左下，怪物迎面站在中間偏右。舊的側面畫面還在，`VIEW = 'side'` 可以切回去。
 - 純靜態 HTML + JS，沒有建置步驟、沒有套件：直接用瀏覽器開 `index.html` 就能玩。
 - 介面文字、敘事、程式註解、commit 訊息都用**繁體中文**；回覆使用者也用繁體中文。
 
@@ -19,13 +20,21 @@
 | `js/pixel.js` | 像素繪製器 `PIX`：用形狀描述部位，逐格打光、抖色、描邊後輸出 PNG。騎士分層穿裝、所有武器（`WSPEC`）、所有怪物（`SPRITES`） |
 | `js/art.js` | 把部位組成角色（`MON`、`knightPx`），以及場景背景、傷口、斷肢、圖示（`itemIcon`） |
 | `js/ui.js` | 畫面與操作：城鎮、鐵匠、地圖、戰鬥動畫（`swing`、擒拿 `holdPose`、雙手持握 `linkHands`） |
-| `front.html`、`js/front.js` | 正面視角試作（只有食屍鬼）：鏡頭在騎士背後，戰鬥規則沿用 `Combat`。正式版不受影響 |
+| `js/front/base.js` | 正面視角：`VIEW` 開關、怪物登記表 `FRONT_MON`、騎士背影 `FRONT.knight(eq)` |
+| `js/front/<怪物>.js` | 每隻正面怪物一個檔（目前只有 `ghoul.js`）。部位格式同 `MON`，加 `front: true`、`scale` |
+| `front.html`、`js/front.js` | 最早的正面試作頁，已被正式版取代，留作參考 |
 | `tools/balance-sim.js` | 單場戰鬥平衡模擬 |
 | `tools/run-sim.js` | 整趟出征模擬（見下方） |
 | `tools/smoke.js` | 瀏覽器冒煙測試 |
 | `ref/armor/` | 使用者提供的盔甲參考圖。**有版權：留在 repo，但不可以發布到 artifact** |
 
-- 腳本載入順序：`sfx → data → engine → run → pixel → art → ui`，全部是全域變數。
+- 腳本載入順序：`sfx → data → engine → run → pixel → front/base → front/<怪物> → art → ui`，全部是全域變數。
+
+## 正面視角改版（進行中）
+- 第一階段已完成：正面場景 `ART.sceneFront`、正面出手 `ui.js` 的 `frontSwing`、命中流程 `landHit`。擒拿的專屬動作在正面視角先用一般揮砍代替。
+- 還沒有正面圖的怪物，先用側面圖（`MON`）翻面頂著。新增正面怪物：在 `js/front/` 加檔、登記到 `FRONT_MON`、在 `index.html` 載入。
+- **省 token**：做正面的工作時，不必讀 `pixel.js` 的怪物段落與 `art.js` 的 `MON`（那是側面舊圖），只在需要參考外型時讀該怪物那一段。
+- 接下來：第二階段提高精細度（食屍鬼重畫當樣板）→ 第三階段騎士背影逐件護甲 → 第四階段怪物逐隻改正面。
 - `engine.js` 和 `run.js` 結尾有 `module.exports`，模擬工具會用 `eval` 讀進來。
 
 ## 存檔
