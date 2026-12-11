@@ -81,7 +81,7 @@ th{color:var(--mute);font-weight:600}
 .scene{position:relative;height:clamp(250px,36vw,440px);border-radius:4px;overflow:hidden;border:1px solid var(--line);background:#000}
 .scene #scenesvg,.scene svg{position:absolute;inset:0;width:100%;height:100%}
 .scene::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 40%,rgba(50,0,20,.85));opacity:calc(var(--mad,0) * var(--mad,0) * 1.6)}
-.flash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 30%,rgba(150,10,0,.55));opacity:0}
+.flash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 25%,rgba(150,10,0,.75));opacity:0;z-index:1}
 .flash.on{animation:flash .5s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
 .cap{position:absolute;left:0;right:0;bottom:0;padding:26px 16px 10px;background:linear-gradient(transparent,rgba(0,0,0,.88) 45%);pointer-events:none;min-height:40px}
@@ -489,6 +489,17 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 #fight .log{top:62px;bottom:auto}
 @media(max-width:900px){#fight .dock{grid-template-columns:minmax(0,1fr) minmax(200px,1fr)}.dock .msg{display:none}.dock .bar{grid-template-columns:repeat(2,auto)}}
 @media(max-width:700px){#fight .dock{left:4px;right:4px;bottom:4px;grid-template-columns:1fr;gap:4px}.dock .frame{min-height:0}.dock .plate{order:-1}.dock .bar{grid-template-columns:repeat(3,minmax(0,1fr))}.dock .ib{min-width:0}.dock .meter{display:inline-block;width:32%;margin-right:1%}#fight .stage{bottom:150px}body:has(#fight:not([hidden])) #mute{top:62px;left:10px}#fight .log{top:112px}}
+/* ---------- 血 ---------- */
+.drip{animation:drip 1.6s cubic-bezier(.5,0,.9,.6) infinite}
+@keyframes drip{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(var(--d,50px));opacity:0}}
+.gush{animation:gush .7s cubic-bezier(.2,.6,.6,1) infinite}
+@keyframes gush{0%{transform:translate(0,0);opacity:1}60%{opacity:1}100%{transform:translate(var(--gx,0),46px);opacity:0}}
+.lens{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.lens i{position:absolute;filter:blur(.4px) drop-shadow(0 1px 1px rgba(0,0,0,.6));animation:lens var(--life,3.6s) ease-in forwards}
+.lens i::after{content:"";position:absolute;left:45%;top:50%;width:10%;height:var(--run,80px);border-radius:0 0 50% 50%;background:linear-gradient(rgba(120,8,4,.85),rgba(90,4,2,0));transform-origin:top;animation:run var(--life,3.6s) ease-in forwards}
+@keyframes lens{0%{opacity:0;scale:.4}6%{opacity:1;scale:1}70%{opacity:.85}100%{opacity:0;translate:0 30px}}
+@keyframes run{0%{scale:1 0}100%{scale:1 1}}
+@media(prefers-reduced-motion:reduce){.drip,.gush{animation:none;opacity:0}.lens i,.lens i::after{animation:none;opacity:.6}}
 </style>
 </head>
 <body>
@@ -556,6 +567,7 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
   <main id="fight" hidden>
     <div class="scene" id="scene">
       <div class="stage" id="stage"><div class="cam" id="cam"><div id="scenesvg"></div><svg id="fx" viewBox="0 -90 800 470" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg></div></div>
+      <div class="lens" id="lens"></div>
       <div class="flash" id="flash"></div>
       <div class="hud">
         <button class="ib logbtn" id="logbtn" data-tip="戰報" aria-label="戰報"></button>

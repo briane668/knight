@@ -17,7 +17,7 @@ const RELICS = {
   rabbit:    { name: '兔腳',       note: '暴擊率 +6' },
   tourniquet:{ name: '止血帶',     note: '用繃帶時另外回復 8 生命' },
   martyr:    { name: '殉道者的遺書', note: '生命低於 30% 時傷害 ×1.3' },
-  gauntlet:  { name: '鐵手套',     note: '擒拿機率 +10%' },
+  gauntlet:  { name: '鐵手套',     note: '手臂受到的傷害 −2' },
   censer:    { name: '小香爐',     note: '戰鬥中每回合理智 +1' },
 };
 

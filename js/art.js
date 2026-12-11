@@ -519,16 +519,23 @@ const ART = (() => {
       for (let i = 0; i < n; i++) { const X = x + (i - n / 2) * dx, Y = y + (i - n / 2) * dy; out.push([X, Y, i % 2 ? '#dfe6ea' : '#aab4bb'], [X, Y + P, '#0d0f11']); }
       return `<g pointer-events="none">${PIX.blocks(out)}</g>`;
     }
-    if (px) { // 像素版：斜斜的一道方塊裂口，紅色的肉、往下滴的血
-      const n = Math.max(3, Math.round(s / px * 1.4)), out = [];
+    if (px) { // 像素版：斜斜的一道翻開的裂口，四周血漬，好幾道血往下流，還有一滴一直在滴
+      const n = Math.max(4, Math.round(s / px * 1.6)), out = [];
       const dx = Math.cos(r * Math.PI / 180) * px, dy = Math.sin(r * Math.PI / 180) * px;
       for (let i = 0; i < n; i++) {
-        const X = x + (i - n / 2) * dx, Y = y + (i - n / 2) * dy;
+        const X = x + (i - n / 2) * dx, Y = y + (i - n / 2) * dy, mid = i > 0 && i < n - 1;
+        if (mid) out.push([X, Y - 2 * px, '#5a0a06'], [X, Y + 2 * px, '#5a0a06']); // 血漬
         out.push([X, Y, i % 2 ? '#2a0402' : '#4a0805']);
-        if (i > 0 && i < n - 1) out.push([X, Y - px, '#b8361f']);
+        if (mid) out.push([X, Y - px, '#b8361f'], [X, Y + px, '#8e170c']);
+        if (i % 3 === 1) out.push([X, Y - px, '#e8dfc8']); // 露出來的白骨／脂肪
       }
-      for (let t = 1; t <= Math.round(d / px / 2); t++) out.push([x, y + t * px, t < 2 ? '#8e170c' : '#5a0a06']);
-      return `<g pointer-events="none">${PIX.blocks(out)}</g>`;
+      const runs = [[0, 1], [Math.round(n * 0.3), 0.6], [-Math.round(n * 0.3), 0.75]];
+      for (const [o, f] of runs) {
+        const X0 = x + o * dx, Y0 = y + o * dy;
+        for (let t = 1; t <= Math.round(d * f / px / 2); t++) out.push([X0 + (t % 5 === 0 ? px : 0), Y0 + (t + 1) * px, t < 3 ? '#8e170c' : t % 2 ? '#5a0a06' : '#6a0c07']);
+      }
+      const dl = Math.round(d / px / 2) + 2;
+      return `<g pointer-events="none">${PIX.blocks(out)}<rect class="drip" x="${PIX.snap(x)}" y="${PIX.snap(y + dl * px)}" width="${px}" height="${px * 2}" fill="#8e170c" style="--d:${(40 + d).toFixed(0)}px;animation-delay:-${(Math.abs(r * 37) % 1500)}ms"/></g>`;
     }
     return `<g transform="translate(${x} ${y}) rotate(${r})" pointer-events="none"><path d="M${-s} 0Q0 ${-s * .32} ${s} 0Q0 ${s * .26} ${-s} 0Z" fill="#3a0402" stroke="#8a1810" stroke-width=".8"/>
       <path d="M${-s * .75} -.6Q0 ${-s * .24} ${s * .75} -.6" stroke="#d2402a" stroke-width=".9" fill="none" opacity=".8"/>
@@ -560,7 +567,8 @@ const ART = (() => {
           [X, Y + 2 * P, '#7d0f0a', 1, 4], [X - P, Y + 2 * P, '#5a0a06', 1, 2], [X, Y + 7 * P, '#7d0f0a', 1, 1]]);
         floor += `${PIX.blocks([[px + dx - 30, -6, '#3a0806', 20, 2], [px + dx - 18, -9, '#5a0a06', 10, 1]])}
           <g transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${stump}</g>`;
-        out += `<g${attrs}><g class="sw">${stump}</g></g>`;
+        const gush = [0, 1, 2, 3].map(i => `<rect class="gush" x="${X + (i - 1.5) * P}" y="${Y}" width="${P}" height="${P}" fill="${i % 2 ? '#b0160c' : '#8a0e08'}" style="animation-delay:-${i * 230}ms;--gx:${((i - 1.5) * 9).toFixed(0)}px"/>`).join('');
+        out += `<g${attrs}><g class="sw">${stump}${gush}</g></g>`;
       } else if (st === 'severed') {
         const [dx, rot] = p.lay;
         floor += `<ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/><ellipse cx="${px + dx - 6}" cy="-4" rx="14" ry="3" fill="#7a120c" opacity=".7"/>
@@ -785,14 +793,14 @@ const ART = (() => {
   // 血跡：addBlood 記的是側面座標（騎士 STAGE.kx、怪物 STAGE.ex），換到正面：怪物的血在牠腳邊、騎士的血在左下
   const frontBlood = (b, mx, gy, kx) => {
     const mine = Math.abs(b.x - STAGE.kx) < Math.abs(b.x - STAGE.ex), dx = b.x - (mine ? STAGE.kx : STAGE.ex), dy = (b.y - 313) / 17;
-    return mine ? [Math.round(kx + 40 + dx * 1.6), Math.round(372 + dy * 8), b.r * 1.6] : [Math.round(mx + dx * 1.3), Math.round(gy + 6 + dy * 10), b.r * 1.15];
+    return mine ? [Math.round(kx + 40 + dx * 1.6), Math.round(372 + dy * 8), b.r * 1.6] : [Math.round(mx + dx * 1.6), Math.round(gy + 4 + dy * 14), b.r * 1.7];
   };
   function sceneFront(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '', mEq, vw = 800) {
     // vw：畫面實際看得到的寬度（窄螢幕兩邊會被裁掉），騎士和怪物照這個寬度擺
     vw = Math.max(280, Math.min(800, vw));
     // 人物縮小：騎士背影只露出上半身但不再佔滿畫面，怪物也跟著縮
     const F = STAGE.front, kx = Math.round(400 - vw / 2 + vw * F.kx), mx = Math.round(400 + vw * F.mx), ks = F.ks * Math.max(0.8, vw / 800);
-    const hall = FRONT.hall(region), gy = Math.round(hall.gy);
+    const hall = FRONT.hall(region), gy = STAGE.front.gy = Math.round(hall.gy);
     const k = body(FRONT.knight(eq), pStates, false, wounds.p);
     const md = monDef(monsterId, mEq), m = body(md, eStates, true, wounds.e);
     const side = !md.front, ms = F.ms * (side ? 1.15 * ({ butcher: 0.86, ghoul: 1.25, orc: 0.92, warorc: 1.12, goblin: 1.05, rat: 1.4, hound: 1.05, ringer: 0.9, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9, bishop: 0.92 }[monsterId] || 1) : md.scale || 1);
@@ -802,7 +810,7 @@ const ART = (() => {
       <linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".55" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
       ${hall.back}
       <rect y="-200" width="800" height="210" fill="url(#ceil)" pointer-events="none"/>
-      <g>${blood.map(b => { const [x, y, r] = frontBlood(b, mx, gy, kx); return `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${(r * 0.26).toFixed(1)}" fill="#5a0a06" opacity="${b.o}"/>`; }).join('')}</g>
+      <g id="pools">${blood.map(b => { const [x, y, r] = b.fx ? [b.x, b.y, b.r] : frontBlood(b, mx, gy, kx); return `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${(r * 0.26).toFixed(1)}" fill="#5a0a06" opacity="${b.o}"/>`; }).join('')}</g>
       <ellipse cx="${mx}" cy="${gy}" rx="${80 * ms}" ry="${10 * ms}" fill="url(#shadow)"/>
       <g transform="translate(${mx} ${gy}) scale(${side ? -ms : ms} ${ms})"${side ? ' style="filter:saturate(.18) brightness(.9)"' : ''}><g id="mo" class="mon">${m.floor}<g${mFall}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
       <g transform="translate(${kx} ${dead.p ? F.ky + 90 : F.ky}) scale(${ks.toFixed(3)})"><g id="kn"><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g>

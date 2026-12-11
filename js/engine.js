@@ -221,11 +221,16 @@ const KIND = {
 const weaponFor = (f, atk) => atk ? atk.weapon : mods(f).weapon;
 function attackCost(f, kind, atk) { return derive(f, weaponFor(f, atk)).atkCost * KIND[kind].cost; }
 
+// 暫時取消的機制（之後想恢復，改成 true 就好；畫面與選項都還在）
+const GRAB_ON = false, BIND_ON = false;
+
 function hitChance(a, d, kind, partId, atk, aimed = true) {
   const wp = weaponFor(a, atk);
   const A = derive(a, wp), D = derive(d), ma = mods(a), md = mods(d);
   const exhausted = !a.traits.undead && a.sta < attackCost(a, kind, atk);
   let h = A.acc + ma.acc + KIND[kind].acc - (D.eva * md.evaMult + md.evaFlat);
+  if (a.talents && a.talents.has('grapple') && partId && partId.startsWith('leg')) h += 10; // 角力大師：專掃下盤
+  if (a.talents && a.talents.has('grip') && kind === 'power') h += 10;                    // 鐵握：重擊不失準
   if (aimed && partId) h += partDef(partId).aim + (a.relics && a.relics.has('eye') && partId !== 'torso' ? 10 : 0);
   if (d.traits.big) h += 15; // 巨大的目標很難砍不到
   if (md.downed) h += 15;
@@ -453,7 +458,7 @@ class Combat {
   grabChance(p) { return clamp(p.attrs.str * 1.2, 0, 30) + (p.talents.has('grip') ? 12 : 0) + (p.talents.has('grapple') ? 8 : 0) + (p.relics.has('gauntlet') ? 10 : 0); }
   tryGrab(a, d, atk) {
     const limb = atk.part.find(id => ok(a, id));
-    if (!d.isPlayer || !limb || this.grab || d.parts.armL.state !== 'ok' || d.stunned || !roll(this.grabChance(d))) return;
+    if (!GRAB_ON || !d.isPlayer || !limb || this.grab || d.parts.armL.state !== 'ok' || d.stunned || !roll(this.grabChance(d))) return;
     this.grab = { part: limb };
     this.say(`你趁牠出招的空檔，左手一把扣住了${nm(a)}的${bare(a.parts[limb].name)}！`, 'good');
     this.fx(a, 'grab', { part: limb });
@@ -657,14 +662,14 @@ class Combat {
       return;
     }
     // 守勢時架住牠的攻擊：刀劍相抵
-    if (d.isPlayer && d.stance === 'guard' && !opt.sure && !this.moment && !this.grab && this.bindable(a) && roll(25 + d.attrs.skl * 1.5 + (d.talents.has('parry') ? 20 : 0))) {
+    if (BIND_ON && d.isPlayer && d.stance === 'guard' && !opt.sure && !this.moment && !this.grab && this.bindable(a) && roll(25 + d.attrs.skl * 1.5 + (d.talents.has('parry') ? 20 : 0))) {
       this.say(`你舉起${mods(d).weapon.name}，硬生生架住了${a.name}的${atk ? atk.name : '攻擊'}！兩邊僵持在一起。`, 'good');
       this.moment = { type: 'bind' }; this.fx(d, 'block'); this.fx(a, 'bind');
       return;
     }
     if (!opt.sure && !roll(hit)) {
       // 你的攻擊被牠架住：刀劍相抵
-      if (a.isPlayer && !this.moment && this.bindable(d) && roll(25)) {
+      if (BIND_ON && a.isPlayer && !this.moment && this.bindable(d) && roll(25)) {
         const arm = ['armR', 'armL'].find(id => ok(d, id));
         this.say(`${d.name}用${bare(d.parts[arm].name)}架住了你的${wp.name}！你們僵持在一起，比的是力氣。`, 'good');
         this.moment = { type: 'bind' }; this.fx(d, 'block'); this.fx(d, 'bind');
@@ -677,7 +682,7 @@ class Combat {
     if (wasHooked) this.say('你被鉤著，無處可躲。', 'bad');
 
     const md = mods(d);
-    let block = md.canBlock ? D.block + (d.stance === 'guard' ? 20 : 0) : 0;
+    let block = md.canBlock ? D.block + (d.stance === 'guard' ? 20 + (d.talents && d.talents.has('parry') ? 15 : 0) : 0) : 0;
     if (md.tired) block /= 2;
     if (d.stunned || wasHooked || d.exposed) block = 0;
     if (wp.sp && wp.sp.unblock) block /= 2;
@@ -697,7 +702,7 @@ class Combat {
     }
 
     const type = wp.type;
-    const prot = D.prot(partId)[type] * (crit ? 1 - (wp.critPen || 0) : 1);
+    const prot = D.prot(partId)[type] * (crit ? 1 - (wp.critPen || 0) : 1) + (d.relics && d.relics.has('gauntlet') && partId.startsWith('arm') ? 2 : 0); // 鐵手套：手臂多擋 2
     let dmg = raw - prot;
     if (type === 'blunt') dmg = Math.max(dmg, raw * 0.25);
     dmg = Math.round(Math.max(0, dmg) * ((d.resist && d.resist[type]) || 1) * D.taken);
