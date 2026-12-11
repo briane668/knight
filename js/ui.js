@@ -149,9 +149,10 @@
     gear = run.eq;
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;
+    $('scene').dataset.arena = node.arena || '';
     power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} };
     only('fight'); // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
-    $('where').textContent = `${REGIONS[run.region].name}・第 ${run.row + 1}/${RUN_ROWS} 間・${ROOMS[node.type].name}`;
+    $('where').textContent = `${REGIONS[run.region].name}・第 ${run.row + 1}/${RUN_ROWS} 間・${ROOMS[node.type].name}${node.arena ? '・' + ARENAS[node.arena].name : ''}`;
     $('log').innerHTML = '';
     renderFight();
     window.scrollTo({ top: 0 });
@@ -308,9 +309,10 @@
       playEvents();
       return;
     }
-    const MICON = { push: 'push', knee: 'knee', slip: 'slip', butt: 'butt', finish: 'finish', stomp: 'stomp', breathe: 'breathe', cut: 'cut', pommel: 'pommel', throw: 'throw' };
+    const MICON = { push: 'push', knee: 'knee', slip: 'slip', butt: 'butt', finish: 'finish', stomp: 'stomp', breathe: 'breathe', cut: 'cut', pommel: 'pommel', throw: 'throw',
+      behead: 'behead', crush: 'crush', impale: 'finish', neck: 'neck', bleed: 'drop', loot: 'coin', pray: 'church' };
     if (combat.moment) {
-      const M = { bind: '刀劍相抵！', down: '牠倒下了！' }[combat.moment.type];
+      const M = { bind: '刀劍相抵！', down: '牠倒下了！', execute: '處決：牠的雙腿都沒了，你要怎麼結束牠？' }[combat.moment.type];
       $('controls').innerHTML = `<div class="banner">${M}</div>
         <div class="bar">${combat.momentOptions().map((o, i) => ib(MICON[o.id] || 'attack', `data-moment="${o.id}"`, tipOf(o), i + 1, '', o.label)).join('')}</div>`;
       playEvents();
@@ -854,13 +856,85 @@
       return;
     }
     if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(46 0)'); mb.setAttribute('transform', 'translate(40 0)'); }
+    else if (m && m.type === 'execute') {
+      // 雙腿都沒了：身體落到斷腿上，跪坐在地
+      const hip = sw(mb, 'legR')?.py ?? -80;
+      mb.setAttribute('transform', `translate(0 ${(-hip * 0.85).toFixed(1)})`);
+    }
     else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
   }
-  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'] };
-  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud' };
+  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'], execute: ['處決！', '#c02020'] };
+  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud', execute: 'thud' };
   const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => { SFX[CUES[x.kind]](); popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true); }, 200 + i * 250));
+  // ---------- 處決動畫 ----------
+  // 斬首：一刀下去，頭往上飛、劃一道弧線落地；脖子噴血
+  async function execBehead() {
+    const mb = bodyOf('e'), hg = mb && mb.querySelector('[data-part="head"]');
+    await swing('p', true, () => {
+      const at = spot('e', 'head');
+      SFX.sever(); spray(at, 1, 40, true);
+      [200, 450, 750, 1100, 1500].forEach((ms, i) => setTimeout(() => spray(at, 1, 22 - i * 3, i < 3, false), ms));
+      if (!hg) return;
+      const { pivot: [px, py], lay: [dx, rot] } = ART.monPart(combat.monsterId, 'head');
+      const off = (mb.getAttribute('transform') || '').match(/translate\(([-\d.]+) ([-\d.]+)\)/);
+      const ox = off ? +off[1] : 0, oy = off ? +off[2] : 0;
+      const fly = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      fly.innerHTML = hg.querySelector('.sw').innerHTML;
+      mb.parentNode.parentNode.parentNode.appendChild(fly); // 放到不會跟著身體倒下的那一層
+      hg.style.visibility = 'hidden';
+      const spin = rot + 360 * (rot > 0 ? 1 : -1);
+      pending.push(tween(900, k => {
+        const x = lerp(px + ox, px + dx, k), y = lerp(py + oy, -8, easeIn(k)) - 90 * Math.sin(Math.PI * Math.min(1, k * 1.1)) * (1 - k * 0.4);
+        fly.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(spin * easeOut(k)).toFixed(1)}) translate(${-px} ${-py})`);
+      }).then(() => { SFX.thud(); return wait(150); }));
+    }, () => spot('e', 'head'));
+    await Promise.all(pending); pending = [];
+  }
+  // 用劍柄（或錘頭）一下一下砸頭，砸到爛掉
+  async function execSmash(pommel) {
+    const kb = bodyOf('p'), mb = bodyOf('e'), R = sw(kb, 'armR'), hg = mb && mb.querySelector('[data-part="head"] > .sw');
+    const T = spot('e', 'head'), n = 5;
+    const crush = i => {
+      const at = spot('e', 'head');
+      (i > 1 ? SFX.crack : SFX.thunk)(); if (i > 2) SFX.flesh(true);
+      spray(at, 1, 8 + i * 5, i > 2, false); sparks(at, 1);
+      popText('e', ['砰！', '喀！', '喀啦！', '噗滋', '……'][i], '#e0b0a0', 'head', i > 2);
+      if (hg) { const k = (i + 1) / n; hg.style.filter = `brightness(${(1 - k * 0.5).toFixed(2)}) sepia(${k.toFixed(2)}) saturate(${(1 + k * 3).toFixed(1)}) hue-rotate(-30deg)`;
+        const g = hg.parentNode, px = +g.dataset.px, py = +g.dataset.py;
+        hg.setAttribute('transform', `translate(0 ${py}) scale(${(1 + k * 0.25).toFixed(2)} ${(1 - k * 0.45).toFixed(2)}) translate(0 ${-py})`); }
+      cracks();
+    };
+    if (!pommel || !kb || !R) { for (let i = 0; i < n; i++) { await swing('p', i === n - 1, () => crush(i), () => T); await wait(60); } return; }
+    // 劍柄：走近、倒轉劍，找柄頭最接近頭的角度，反覆往下砸
+    const hilt = kb.querySelector('[data-part="armR"] .hilt'), fx = $('fx');
+    const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM())); };
+    const hipY = sw(kb, 'legR')?.py ?? -90;
+    const dx = clamp(T.x - 262 - 120, 0, 150) / SC;
+    const setR = (a, lean, x) => { kb.setAttribute('transform', `translate(${x.toFixed(1)} 0)`); R.sw.setAttribute('transform', `rotate(${lean.toFixed(2)} 0 ${hipY}) rotate(${a.toFixed(2)} ${R.px} ${R.py})`); };
+    await tween(300, k => setR(0, 6 * k, dx * easeOut(k)));
+    let best = { a: -60, d: 1e9 };
+    if (hilt) for (let a = -170; a <= 40; a += 4) { setR(a, 14, dx); const P = pt(hilt), d = Math.hypot(P.x - T.x, P.y - T.y); if (d < best.d) best = { a, d }; }
+    const up = best.a - 75;
+    for (let i = 0; i < n; i++) {
+      await tween(i ? 160 : 240, k => setR(lerp(i ? best.a : 0, up, easeOut(k)), lerp(14, 2, k), dx));
+      await tween(80, k => setR(lerp(up, best.a, k * k), lerp(2, 16, k), dx));
+      crush(i);
+      await wait(i === n - 1 ? 380 : 120);
+    }
+    await tween(320, k => setR(best.a * (1 - easeOut(k)), 16 * (1 - easeOut(k)), dx * (1 - easeOut(k))));
+  }
+  async function playExec(how) {
+    if (how === 'behead') await execBehead();
+    else if (how === 'pommel' || how === 'crush') await execSmash(how === 'pommel');
+    else await swing('p', true, () => { const at = spot('e', how === 'neck' ? 'head' : 'torso'); SFX.flesh(true); spray(at, 1, 24, true); hurt('e'); }, () => spot('e', how === 'neck' ? 'head' : 'torso'));
+    await wait(200);
+    renderScene();
+  }
+
   async function playRound(evs) {
     pending = [];
+    const ex = evs.find(x => x.kind === 'exec');
+    if (ex) return playExec(ex.how);
     const first = evs.findIndex(x => x.kind === 'swing');
     popEvents(first < 0 ? evs : evs.slice(0, first));
     // 依 swing 事件把本回合切成一次次出手
@@ -1018,7 +1092,7 @@
     window.scrollTo({ top: 0 });
   }
 
-  const ROOM_ICON = { fight: 'fight', elite: 'elite', event: 'event', camp: 'camp', shop: 'shop', boss: 'boss' };
+  const ROOM_ICON = { fight: 'fight', elite: 'elite', event: 'event', camp: 'camp', shop: 'shop', trap: 'trap', chest: 'chest', shrine: 'candle', boss: 'boss' };
   const TAB_ICON = { board: 'board', go: 'fight', smith: 'anvil', doctor: 'potion', church: 'church' };
   // 錢幣、繃帶、藥水、骨折、等級：圖示＋數字
   const stock = (h, fr) => `<span class="stock">
@@ -1041,7 +1115,7 @@
     const canMove = !run.over && (!room || room.done);
     $('map').innerHTML = run.map.map((row, r) => `<div class="row"><span class="n">${r + 1}</span>${row.map((n, c) => {
       const cls = r < run.row ? 'done' : r === run.row ? (c === run.col ? 'here' : 'done') : r === run.row + 1 && canMove ? 'next' : '';
-      return `<button class="node ${cls} ${n.type}" data-r="${r}" data-c="${c}" data-tip="<b>${ROOMS[n.type].name}</b>${ROOMS[n.type].note}" ${cls === 'next' ? '' : 'disabled'}>${ICONS.img(ROOM_ICON[n.type], 'm')}<b>${ROOMS[n.type].name}</b></button>`;
+      return `<button class="node ${cls} ${n.type}" data-r="${r}" data-c="${c}" data-tip="<b>${ROOMS[n.type].name}</b>${ROOMS[n.type].note}${n.arena ? `<br>${esc(ARENAS[n.arena].name)}：${esc(ARENAS[n.arena].note)}` : ''}" ${cls === 'next' ? '' : 'disabled'}>${ICONS.img(ROOM_ICON[n.type], 'm')}<b>${ROOMS[n.type].name}</b>${n.arena ? `<em class="arena">${ARENAS[n.arena].name}</em>` : ''}</button>`;
     }).join('')}</div>`).join('');
 
     $('room').innerHTML = `<div class="room">${roomHtml()}</div>`;
@@ -1059,26 +1133,109 @@
   // 背包物品跟身上那件比：護甲比防護總和，武器比傷害，盾比格擋
   function compare(it, run) {
     let a, b, unit = '';
-    if (it.slot === 'weapon') { const str = run.attrs.str; const dm = k => wpDmg(WEAPONS[k], run.attrs); a = dm(it.id); b = dm(run.eq.weapon); unit = ' 傷害'; }
+    if (it.slot === 'weapon') {
+      const W = WEAPONS[it.id], dm = k => wpDmg(WEAPONS[k], run.attrs);
+      a = dm(it.id); b = dm(run.eq.weapon);
+      const d = Math.round((a - b) * 10) / 10, warn = [];
+      if (W.req > run.attrs.str) warn.push(`力量不足 ${W.req - run.attrs.str}：命中 -${(W.req - run.attrs.str) * 5}`);
+      if (W.reqAgi > run.attrs.agi) warn.push(`敏捷不足 ${W.reqAgi - run.attrs.agi}`);
+      if (W.hands === 2 && run.eq.shield !== 'none' && WEAPONS[run.eq.weapon].hands !== 2) warn.push('雙手：要放下盾');
+      const acc = (W.acc || 0) - (WEAPONS[run.eq.weapon].acc || 0);
+      return `<span class="cmp ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">傷害 ${b.toFixed(1)} → ${a.toFixed(1)}（${d > 0 ? '+' : ''}${d || '相同'}）</span>${acc ? `<span class="cmp ${acc > 0 ? 'up' : 'dn'}">命中 ${acc > 0 ? '+' : ''}${acc}</span>` : ''}${warn.map(w => `<span class="cmp dn">${w}</span>`).join('')}`;
+    }
     else if (it.slot === 'shield') { a = SHIELDS[it.id].block; b = SHIELDS[run.eq.shield].block; unit = '% 格擋'; }
     else { a = protSum(it.slot, it.id); b = protSum(it.slot, run.eq[it.slot]); unit = ' 防護'; }
     const d = Math.round((a - b) * 10) / 10;
     return d ? `<span class="cmp ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${d}${unit}</span>` : '<span class="cmp">相同</span>';
   }
 
+  // ---------- 暗黑風格的物品說明 ----------
+  // 稀有度：武器看等級；護甲看價格（越好的越貴）
+  const RNAME = ['', '粗製', '普通', '精良', '名匠'];
+  const gradeOf = it => it.kind === 'weapon' ? (WEAPONS[it.id].grade || 2) : it.kind === 'armor' ? (p => p < 35 ? 1 : p < 60 ? 2 : p < 85 ? 3 : 4)(armorPrice(it.slot, it.id)) : 2;
+  const tipKey = (it, price) => `${it.kind}|${it.slot || ''}|${it.id || ''}|${price ?? ''}`;
+  // 一件物品的完整說明：名字依稀有度上色、數值置中、沒達到的需求變紅
+  function itemTip(it, hero, opt = {}) {
+    if (it.kind === 'supply') { const t = describe(it); return `<div class="tip"><b class="r2">${esc(t.title)}</b><p>${esc(t.note)}</p>${opt.price != null ? `<p class="price">價格：${opt.price} 幣</p>` : ''}</div>`; }
+    const g = gradeOf(it), L = [], a = hero.attrs;
+    let head = '', hist = '', en = '';
+    if (it.kind === 'weapon') {
+      const W = WEAPONS[it.id];
+      head = W.name;
+      L.push(`<span class="dim">${W.blade ? '劍' : { axe: '斧', blunt: '錘', pole: '長柄' }[W.fam] || '武器'}・${W.hands === 2 ? '雙手' : '單手'}・${W.weight} kg${W.years ? '・' + W.years : ''}</span>`);
+      L.push(`${DMG[W.type]}擊傷害：<b>${wpDmg(W, a).toFixed(1)}</b>`);
+      if (W.acc) L.push(`命中 ${W.acc > 0 ? '+' : ''}${W.acc}`);
+      if (W.crit) L.push(`暴擊率 +${W.crit}%`);
+      const sp = W.sp || {}, SPN = { reach: v => `閃避 +${v}（長度）`, limb: v => `砍手腳傷害 ×${v}`, head: v => `打頭傷害 ×${v}`, holy: v => `對不死與邪物傷害 ×${v}`, stun: v => `暈眩機率 ${v}%`, unblock: () => '扯開盾牌（格擋減半）', bleed: v => `出血機率 ${v}%` };
+      for (const k in sp) if (SPN[k]) L.push(`<span class="magic">${SPN[k](sp[k])}</span>`);
+      L.push(`<span class="${a.str < W.req ? 'bad' : ''}">需要力量：${W.req}</span>`);
+      if (W.reqAgi) L.push(`<span class="${a.agi < W.reqAgi ? 'bad' : ''}">需要敏捷：${W.reqAgi}</span>`);
+      hist = W.note;
+    } else {
+      const sh = it.slot === 'shield', A = sh ? SHIELDS[it.id] : ARMOR[it.slot][it.id];
+      head = A.name; en = A.en || '';
+      L.push(`<span class="dim">${SLOTN[it.slot]}・${A.weight} kg${A.years ? '・' + A.years : ''}</span>`);
+      if (sh) L.push(`格擋：<b>${A.block}%</b>`);
+      else {
+        L.push(`防護　斬 <b>${A.prot.slash}</b>　刺 <b>${A.prot.pierce}</b>　鈍 <b>${A.prot.blunt}</b>`);
+        for (const k in A.covers || {}) { const c = A.covers[k]; L.push(`<span class="magic">連帶護住${{ arms: '手臂', legs: '腿' }[k]} ${c.slash}/${c.pierce}/${c.blunt}</span>`); }
+        if (A.eva) L.push(`<span class="magic">閃避 +${A.eva}</span>`);
+        if (A.san) L.push(`<span class="magic">戰鬥開始理智 +${A.san}</span>`);
+      }
+      const era = Object.values(ERAS).filter(E => Object.values(E.need).some(l => l.includes(it.id)));
+      if (era.length) L.push(`<span class="set">形制：${era.map(E => E.name).join('、')}</span>`);
+      hist = A.note || '';
+    }
+    return `<div class="tip"><b class="r${g}">${esc(head)}</b>${en ? `<em>${esc(en)}</em>` : ''}<small class="r${g}">${RNAME[g]}</small>
+      ${L.map(x => `<p>${x}</p>`).join('')}
+      ${opt.cmp ? `<div class="cmps">${compare({ ...it, slot: it.kind === 'weapon' ? 'weapon' : it.slot }, hero)}</div>` : ''}
+      ${hist ? `<p class="hist">${esc(hist)}</p>` : ''}
+      ${opt.price != null ? `<p class="price">價格：${opt.price} 幣</p>` : ''}${opt.sell != null ? `<p class="price">賣價：${opt.sell} 幣</p>` : ''}</div>`;
+  }
+  // 滑鼠移到有 data-item 的格子上：浮出說明框（手機沒有滑鼠，就看點選後的說明框）
+  const itemTipEl = document.createElement('div'); itemTipEl.id = 'tipbox'; itemTipEl.hidden = true; document.body.appendChild(itemTipEl);
+  const tipHero = () => (run && !$('run').hidden ? run : town && town.hero);
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('[data-item]');
+    if (!el || !matchMedia('(hover: hover)').matches) { itemTipEl.hidden = true; return; }
+    const [kind, slot, id, price] = el.dataset.item.split('|'), h = tipHero();
+    if (!h) return;
+    const it = kind === 'supply' ? [...SUPPLIES].find(o => o.id === id || describe(o).title === id) || { kind, id } : { kind, slot: slot || undefined, id };
+    itemTipEl.innerHTML = itemTip(it, h, { cmp: el.dataset.cmp === '1', price: price === '' ? null : +price });
+    itemTipEl.hidden = false;
+    const r = el.getBoundingClientRect(), w = itemTipEl.offsetWidth, hh = itemTipEl.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.top - hh - 8;
+    if (y < 8) y = r.bottom + 8;
+    itemTipEl.style.left = clamp(x, 8, innerWidth - w - 8) + 'px'; itemTipEl.style.top = clamp(y, 8, innerHeight - hh - 8) + 'px';
+  });
+  document.addEventListener('scroll', () => { itemTipEl.hidden = true; }, true);
+
   function charHtml(run, sell) {
     const { f, d } = runStats(run);
     const need = xpNeed(run.lvl);
     const ups = run.points && !run.over ? `<p>升級了！分配屬性點（剩 ${run.points} 點）：</p><div class="ups">${ATTRS.map(a => `<button data-up="${a.id}" ${run.attrs[a.id] >= ATTR_CAP ? 'disabled' : ''}>${a.name} ${run.attrs[a.id]} → ${run.attrs[a.id] + 1}<small>${a.note}</small></button>`).join('')}</div>` : '';
+    // 暗黑風格的裝備欄：每格一個圖示，點一下在下方看詳細
+    const itemOf = slot => { const id = run.eq[slot]; return slot === 'weapon' ? { kind: 'weapon', slot, id } : id === 'none' ? null : { kind: 'armor', slot, id }; };
+    if (sel && ((sel.bag != null && !run.bag[sel.bag]) || (sel.slot && !itemOf(sel.slot)))) sel = null;
     const slots = EQ_SLOTS.map(slot => {
-      const id = run.eq[slot];
-      const t = slot === 'weapon' ? describe({ kind: 'weapon', id }) : id === 'none' ? { title: '（空）', note: '' } : describe({ kind: 'armor', slot, id });
-      const off = slot !== 'weapon' && id !== 'none' && run.bag.length < BAG_MAX && !run.over;
-      return `<div class="eqs">${off ? `<button class="x" data-off="${slot}">卸下</button>` : ''}<small>${SLOTN[slot]}</small><b>${esc(t.title)}</b><small>${esc(slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>`;
+      const it = itemOf(slot), on = sel && sel.slot === slot;
+      return `<button class="d2s s-${slot}${on ? ' on' : ''}${it ? ' r' + gradeOf(it) : ''}" data-sels="${slot}" ${it ? `data-item="${tipKey(it)}"` : `title="${SLOTN[slot]}（空）"`}>${it ? ART.itemIcon(it) : `<i>${SLOTN[slot]}</i>`}</button>`;
     }).join('');
     const shop = sell;
-    const bag = run.bag.map((it, i) => { const t = describe(it); return `<div class="bi"><div><b>${esc(t.title)}</b> ${compare(it, run)}<small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>
-      ${run.over ? '' : `<button class="eq" data-eq="${i}">裝備</button>${shop ? `<button data-sell="${i}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${i}">丟掉</button>`}`}</div>`; }).join('');
+    const cells = Array.from({ length: BAG_MAX }, (_, i) => { const it = run.bag[i];
+      if (!it) return '<div class="d2c"></div>';
+      const dmg = compare(it, run), better = /cmp up/.test(dmg.split('</span>')[0]);
+      return `<button class="d2c full r${gradeOf(it)}${sel && sel.bag === i ? ' on' : ''}${better ? ' better' : ''}" data-selb="${i}" data-item="${tipKey(it)}" data-cmp="1">${ART.itemIcon(it)}</button>`; }).join('');
+    // 選中的物品：名稱、數值、跟身上那件比較、能做的事
+    let info = '<p class="it d2hint">點一下裝備欄或背包裡的物品看詳細。綠框是比身上那件好的。</p>';
+    if (sel) {
+      const it = sel.slot ? itemOf(sel.slot) : run.bag[sel.bag], t = describe(it);
+      const acts = run.over ? '' : sel.slot ? (sel.slot !== 'weapon' && run.bag.length < BAG_MAX ? `<button data-off="${sel.slot}">卸下</button>` : '')
+        : `<button class="eq" data-eq="${sel.bag}">裝備</button>${shop ? `<button data-sell="${sel.bag}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${sel.bag}">丟掉</button>`}`;
+      const dmg = it.slot === 'weapon' ? `<span class="cmp">傷害 ${wpDmg(WEAPONS[it.id], run.attrs).toFixed(1)}</span>` : '';
+      info = `<div class="d2info">${itemTip(it, run, { cmp: !sel.slot, sell: sel.slot ? null : sellPrice(it) })}<div class="d2act">${acts}</div></div>`;
+    }
+    const bag = `<div class="d2bag">${cells}</div>${info}`;
     const offer = !run.over && talentOffer(run);
     const tal = offer ? `<p>新的天賦！選一個：</p><div class="ups">${offer.map(k => `<button data-tal="${k}">${TALENTS[k].name}<small>${TALENTS[k].note}</small></button>`).join('')}</div>` : '';
     const owned = (run.talents || []).map(k => `<span class="tal" title="${esc(TALENTS[k].note)}"><b>${TALENTS[k].name}</b>${esc(TALENTS[k].note)}</span>`).join('');
@@ -1086,11 +1243,14 @@
       <div class="lvl"><b>等級 ${run.lvl}</b><span class="xp"><i style="width:${run.xp / need * 100}%"></i></span><span class="it">經驗 ${run.xp} / ${need}</span></div>
       ${ups}${tal}
       <div class="tals">${owned || '<span class="it">還沒有天賦</span>'}</div>
-      <p class="it">${ATTRS.map(a => `${a.name} <b>${run.attrs[a.id]}</b>`).join('　')}　｜　命中 <b>${Math.round(d.acc)}</b>　閃避 <b>${Math.round(d.eva)}</b>　負重 <b>${d.tier.name}</b></p>
-      <div class="eqgrid">${slots}</div>
-      ${protRow(d)}${eraHtml(f)}
-      <h3 style="margin:14px 0 0">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
-      <div class="bag">${bag || '<p class="it">空的。在鐵匠買的裝備會放在這裡。</p>'}</div>`;
+      <div class="d2">
+        <div class="d2eq">${slots}</div>
+        <div class="d2stats">${ATTRS.map(a => `<span>${a.name}<b>${run.attrs[a.id]}</b></span>`).join('')}
+          <span>傷害<b>${d.dmg.toFixed(1)}</b></span><span>命中<b>${Math.round(d.acc)}</b></span><span>閃避<b>${Math.round(d.eva)}</b></span><span>負重<b>${d.tier.name}</b></span></div>
+        ${protRow(d)}${eraHtml(f)}
+        <h3 class="d2h">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
+        ${bag}
+      </div>`;
   }
 
   const offerBtn = (o, i, extra = '', dis = false) => { const t = o.kind === 'setbone' ? { title: '接骨', sub: '服務', note: '治好所有骨折' } : describe(o); return `<button class="offer" data-o="${i}" ${dis ? 'disabled' : ''}>${extra}<b>${esc(t.title)}</b><small>${esc(t.sub)}</small><span>${esc(t.note)}</span></button>`; };
@@ -1128,7 +1288,7 @@
     const node = run.map[r][c];
     room = null;
     if (['fight', 'elite', 'boss'].includes(node.type)) { saveRun(); return startFight(node); }
-    if (node.type === 'event') room = { type: 'event', idx: EVENTS.indexOf(pickEvent(run)) };
+    if (['event', 'trap', 'chest', 'shrine'].includes(node.type)) room = { type: 'event', idx: EVENTS.indexOf(pickEvent(run, node.type)) };
     if (node.type === 'camp') room = { type: 'camp' };
     if (node.type === 'shop') room = { type: 'shop', stock: shopStock(run), sold: [] };
     saveRun(); showRun();
@@ -1138,11 +1298,12 @@
     const c = combat;
     if (c.over === 'lose') { run.over = 'dead'; saveRun(); return showRun(); }
     absorbFight(run, c); run.kills++; tallyFight(run, c);
-    const xp = XP_FOR[c.node.type], ups = gainXP(run, xp);
+    const ar = ARENAS[c.node.arena] || {};
+    const xp = Math.round(XP_FOR[c.node.type] * (ar.xp || 1)), ups = gainXP(run, xp);
     const lvMsg = ups ? `　你升到了第 ${run.lvl} 級！（屬性點 +${ups * 2}，生命回復）` : '';
     if (c.node.type === 'boss') { run.over = 'win'; saveRun(); return showRun(); }
     const elite = c.node.type === 'elite';
-    const gold = fightGold(run, elite);
+    const gold = Math.round(fightGold(run, elite) * (c.goldMult || 1) * (ar.gold || 1));
     run.gold += gold;
     room = { type: 'loot', gold, xp, lvMsg, done: true };
     saveRun(); showRun();
@@ -1152,6 +1313,7 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.eq != null || d.sell != null || d.drop != null || d.off != null) sel = null;
     if (d.r) return enterNode(+d.r, +d.c);
     if (b.id === 'retreat') { run.over = 'retreat'; return goHome(); }
     if (b.id === 'home') return goHome();
@@ -1179,6 +1341,8 @@
       else room.result = `你買下了${describe(o).title}。`;
     }
     else if (b.id === 'leave') { room.done = true; room.result = '你點點頭，走了。'; }
+    else if (d.selb != null) sel = sel && sel.bag === +d.selb ? null : { bag: +d.selb };
+    else if (d.sels) sel = sel && sel.slot === d.sels ? null : { slot: d.sels };
     else return;
     saveRun(); renderRun();
   });
@@ -1214,6 +1378,8 @@
     window.scrollTo({ top: 0 });
   }
   let smithTab = 'era';
+  let sel = null;
+  let smithSel = null; // 鐵匠選中的商品（索引） // 角色面板選中的物品：{ bag: i } 或 { slot }
   const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
   function renderTown() {
     const h = town.hero, { f, d } = runStats(h);
@@ -1245,15 +1411,19 @@
     if (tab === 'smith') {
       const all = [...SUPPLIES, ...smithStock()];
       const owned = o => o.kind !== 'supply' && (h.eq[o.slot] === o.id || h.bag.some(b => b.slot === o.slot && b.id === o.id));
+      // 暗黑風格的商人格子：圖示＋名字＋價格；滑鼠移上去看說明，點一下在上方看詳細再買
+      const cell = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), g = o.kind === 'supply' ? 2 : gradeOf(o), poor = h.gold < o.price;
+        return `<button class="vcell r${g}${smithSel === i ? ' on' : ''}${own ? ' own' : ''}" data-vpick="${i}" data-item="${o.kind === 'supply' ? `supply||${esc(t.title)}|${o.price}` : tipKey(o, o.price)}" data-cmp="1"><div class="vi">${ART.itemIcon(o) || `<span class="vsup">${o.potions ? '⚗' : '✚'}</span>`}</div><b class="r${g}">${esc(t.title)}</b><i class="${poor && !own ? 'bad' : ''}">${own ? '已有' : o.price + ' 幣'}</i></button>`; };
       const btn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX);
         const gr = o.kind === 'weapon' && WEAPONS[o.id].grade ? `<em class="grade g${WEAPONS[o.id].grade}">${['', '粗製', '普通', '精良', '名匠'][WEAPONS[o.id].grade]}</em>` : '';
-        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span></div></button>`; };
-      const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
+        const cmp = o.kind === 'supply' ? '' : `<div class="cmps">${compare({ ...o, slot: o.kind === 'weapon' ? 'weapon' : o.slot }, h)}</div>`;
+        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small>${cmp}<span>${esc(t.note)}</span></div></button>`; };
+      const grid = list => `<div class="vgrid">${list.map(cell).join('')}</div>`;
       const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '劍'], ['axe', '斧'], ['blunt', '錘'], ['pole', '長柄'], ['supply', '補給']];
       // 護甲按鈕：多一行歷史說明
       const abtn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || h.bag.length >= BAG_MAX;
-        return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
-      const agrid = list => `<div class="offers">${list.map(abtn).join('')}</div>`;
+        return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><div class="cmps">${compare(o, h)}</div><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
+      const agrid = list => `<div class="vgrid">${list.map(cell).join('')}</div>`;
       const bySlot = slot => all.filter(o => o.kind === 'armor' && o.slot === slot);
       const SLOTH = { head: '頭盔', under: '內襯（最裡層）', torso: '身甲', coat: '外衣（最外層）', arms: '臂甲', legs: '腿甲' };
       const section = slot => `<h4 class="sub">${SLOTH[slot]}</h4>${agrid(bySlot(slot))}`;
@@ -1278,8 +1448,12 @@
       if (smithTab === 'blunt') body = `<p class="it">鈍擊不怕護甲：就算沒打穿，力道也會傳進去，還容易打暈對手。全部看力量。</p>${byGrade(w => w.fam === 'blunt')}`;
       if (smithTab === 'pole') { const rest = wlist(w => !w.blade && !w.fam); body = `<p class="it">長柄武器都要雙手握持，不能拿盾，長度本身就是防禦：對手難以近身，閃避加成。帶鉤或叉的能把盾牌扯開（格擋減半）。全部看力量。</p>${byGrade(w => w.fam === 'pole')}${rest.length ? `<h4 class="sub">其他</h4>${grid(rest)}` : ''}`; }
       if (smithTab === 'supply') body = grid(all.filter(o => o.kind === 'supply'));
-      return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」（買的東西放進背包，再從右邊背包裝備；背包裡的東西可以賣）</p>
-        <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}${body}`;
+      // 選中的商品：完整說明＋購買
+      const so = smithSel != null && all[smithSel];
+      const pickBox = so ? `<div class="vinfo">${itemTip(so.kind === 'supply' ? so : so, h, { cmp: so.kind !== 'supply', price: so.price })}
+        <div class="d2act"><button class="eq" data-o="${smithSel}" ${owned(so) || h.gold < so.price || (so.kind !== 'supply' && h.bag.length >= BAG_MAX) ? 'disabled' : ''}>${owned(so) ? '已經有了' : h.gold < so.price ? '錢不夠' : `買下（${so.price} 幣）`}</button></div></div>` : '<p class="it vhint">點一下物品看詳細和購買。滑鼠移上去也能看說明。</p>';
+      return `<h3 class="vtitle">鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」</p>
+        <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}<div class="vendor">${pickBox}${body}</div>`;
     }
     if (tab === 'doctor') { const fr = fractures(h); return `<h3>醫師</h3><p>「躺好。會痛，但比長歪了好。」每根骨頭 ${BONE_PRICE} 幣。</p>
       <div class="offers"><button class="offer" data-bone ${fr.length && h.gold >= BONE_PRICE * fr.length ? '' : 'disabled'}><b>接骨</b><span>${fr.length ? `${fr.map(id => PNAME[id]).join('、')}・共 ${BONE_PRICE * fr.length} 幣` : '你沒有骨折'}</span></button></div>${res}`; }
@@ -1291,9 +1465,13 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const d = b.dataset, h = town.hero;
+    if (d.eq != null || d.sell != null || d.drop != null || d.off != null) sel = null;
     town.result = '';
     if (d.tab) { tab = d.tab; town.log = []; }
-    else if (d.stab) smithTab = d.stab;
+    else if (d.stab) { smithTab = d.stab; smithSel = null; }
+    else if (d.vpick != null) smithSel = smithSel === +d.vpick ? null : +d.vpick;
+    else if (d.selb != null) sel = sel && sel.bag === +d.selb ? null : { bag: +d.selb };
+    else if (d.sels) sel = sel && sel.slot === d.sels ? null : { slot: d.sels };
     else if (d.take) { if (town.quests.length < QUEST_MAX) { const q = town.board.splice(+d.take, 1)[0]; q.prog = 0; town.quests.push(q); town.result = `你接下了委託：${questGoal(q)}。`; } }
     else if (d.dropQ) { town.quests.splice(+d.dropQ, 1); }
     else if (d.go) { run = newRun(h, d.go, !!town.cleared[d.go]); room = null; saveRun(); saveTown(); return showRun(); }
