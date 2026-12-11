@@ -101,7 +101,7 @@
 ```bash
 node --check js/*.js
 ```
-- 瀏覽器冒煙測試：畫出所有怪物，再跟每隻怪物各打一場。可以只指定幾隻：`node tools/smoke.js rat,abbess`。
+- 瀏覽器冒煙測試很慢（全部跑要十幾分鐘），開發中**不要每次跑全部**：只指定改到的 1–2 隻，例如 `node tools/smoke.js orc`；改動很大時才跑全部。
   ```bash
   node tools/smoke.js
   ```
