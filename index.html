@@ -191,6 +191,7 @@ th{color:var(--mute);font-weight:600}
 .keys{color:var(--mute);font-size:13px;margin:8px 0 0}
 .shake{animation:shake .4s}
 #fx{pointer-events:none}
+.cam{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
 .jolt{animation:jolt .22s}
 .jolt.big{animation:joltBig .38s}
 @keyframes joltBig{15%{transform:translate(10px,6px)}35%{transform:translate(-9px,-4px)}55%{transform:translate(6px,3px)}75%{transform:translate(-3px,-1px)}}
@@ -379,7 +380,7 @@ body:has(#intro:not([hidden])) header{display:none}
 
   <main id="fight" class="fightgrid" hidden>
     <div>
-      <div class="scene" id="scene"><div id="scenesvg"></div><svg id="fx" viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg><div class="flash" id="flash"></div><div class="cap" id="cap" aria-live="polite"></div></div>
+      <div class="scene" id="scene"><div class="cam" id="cam"><div id="scenesvg"></div><svg id="fx" viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg></div><div class="flash" id="flash"></div><div class="cap" id="cap" aria-live="polite"></div></div>
       <div id="controls"></div>
     </div>
     <div class="side">

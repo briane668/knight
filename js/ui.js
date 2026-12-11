@@ -237,6 +237,7 @@
   function renderScene() {
     $('scenesvg').innerHTML = ART.scene(pEq(), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds, run && run.region, mEq());
     linkHands($('scenesvg'));
+    camSet(camId ? camNow : (camNow = cam0()));
     const p = combat.p;
     $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
     if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));
@@ -380,6 +381,35 @@
       const l = mk('line', { stroke: '#ffd890', 'stroke-width': 1.6 }), a = rnd(-1.2, 1.2) + (dir > 0 ? Math.PI : 0), v = rnd(4, 9);
       tween(260, k => { const d = v * k * 6; setA(l, { x1: x + Math.cos(a) * d, y1: y + Math.sin(a) * d, x2: x + Math.cos(a) * (d + 6), y2: y + Math.sin(a) * (d + 6), opacity: 1 - k }); }).then(() => l.remove());
     }
+  }
+
+  // ---------- 鏡頭 ----------
+  // 平常稍微拉近、對準兩人中間；斷肢、暴擊、護甲碎裂時快速推近到被砍的地方，停一下再拉回來
+  // 寬螢幕才拉近；窄螢幕本來就裁掉兩邊，再拉近會把人切出去
+  const cam0 = () => { const r = $('scene')?.getBoundingClientRect(); return { x: 400, y: 215, z: r && r.height ? clamp((r.width / r.height) / 2.1, 1, 1.18) : 1 }; };
+  let camNow = { x: 400, y: 215, z: 1 }, camId = 0;
+  function camSet(c) {
+    const el = $('cam'), sc = $('scene');
+    if (!el || !sc) return;
+    camNow = c;
+    el.style.transform = 'none';
+    const m = $('fx').getScreenCTM(), r = el.getBoundingClientRect();
+    const px = m.a * c.x + m.e - r.left, py = m.d * c.y + m.f - r.top; // 這一點在鏡頭層裡的像素位置
+    let tx = r.width / 2 - c.z * px, ty = r.height * 0.55 - c.z * py;
+    tx = clamp(tx, r.width * (1 - c.z), 0); ty = clamp(ty, r.height * (1 - c.z), 0); // 不露出場景外面
+    el.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${c.z.toFixed(3)})`;
+  }
+  async function camTo(c, ms) {
+    const id = ++camId, a = { ...camNow };
+    if (still.matches || !ms) return camSet(c);
+    await tween(ms, k => { if (id === camId) { const e = easeOut(k); camSet({ x: lerp(a.x, c.x, e), y: lerp(a.y, c.y, e), z: lerp(a.z, c.z, e) }); } });
+  }
+  // 特寫：at 是特效層座標
+  async function closeUp(at, z, hold) {
+    const id = camId + 1, c0 = cam0();
+    await camTo({ x: lerp(c0.x, at.x, 0.8), y: lerp(c0.y, at.y, 0.8), z: z * c0.z }, 110);
+    await wait(hold);
+    if (camId === id) camTo(c0, 420);
   }
 
   // 不做停頓的動作（擒拿等）直接結算命中
@@ -792,6 +822,8 @@
         return r || { big: arm && arm.broke };
         } };
         function land() {
+        const at0 = spot(def, part);
+        if (sevNow) closeUp(at0, 2.1, 1300); else if (crit) closeUp(at0, 1.7, 450); else if (arm && arm.broke) closeUp(spot(def, arm.part), 1.7, 600);
         if (arm) armorFx(def, arm, spot(def, arm.part), dir, ev.power);
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
