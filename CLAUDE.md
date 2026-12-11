@@ -26,6 +26,7 @@
 | `tools/balance-sim.js` | 單場戰鬥平衡模擬 |
 | `tools/run-sim.js` | 整趟出征模擬（見下方） |
 | `tools/smoke.js` | 瀏覽器冒煙測試 |
+| `tools/front-preview.js` | 正面視角預覽截圖 |
 | `ref/armor/` | 使用者提供的盔甲參考圖。**有版權：留在 repo，但不可以發布到 artifact** |
 
 - 腳本載入順序：`sfx → data → engine → run → pixel → front/base → front/<怪物> → art → ui`，全部是全域變數。
@@ -34,7 +35,9 @@
 - 第一階段已完成：正面場景 `ART.sceneFront`、正面出手 `ui.js` 的 `frontSwing`、命中流程 `landHit`。擒拿的專屬動作在正面視角先用一般揮砍代替。
 - 還沒有正面圖的怪物，先用側面圖（`MON`）翻面頂著。新增正面怪物：在 `js/front/` 加檔、登記到 `FRONT_MON`、在 `index.html` 載入。
 - **省 token**：做正面的工作時，不必讀 `pixel.js` 的怪物段落與 `art.js` 的 `MON`（那是側面舊圖），只在需要參考外型時讀該怪物那一段。
-- 接下來：第二階段提高精細度（食屍鬼重畫當樣板）→ 第三階段騎士背影逐件護甲 → 第四階段怪物逐隻改正面。
+- 第二階段（樣板）：正面的圖用細格子，部位 spec 加 `px: 2`（`PIX.render` 支援）。食屍鬼已照這個標準重畫；騎士背影改成倒三角、收腰，布料有皺褶（`vol`、`folds`）。
+- 預覽工具：`node tools/front-preview.js ghoul 輸出.png '{"armR":"severed"}' zoom`（最後一個參數 `zoom` 放大怪物、`knight` 放大騎士）。畫圖時用它反覆看。
+- 接下來：第三階段騎士背影逐件護甲 → 第四階段怪物逐隻改正面。
 - `engine.js` 和 `run.js` 結尾有 `module.exports`，模擬工具會用 `eval` 讀進來。
 
 ## 存檔

@@ -3,7 +3,7 @@
 // 座標一律用角色自己的座標（跟向量版相同），PX 是一格像素佔幾個座標單位。
 
 const PIX = (() => {
-  const PX = 3;
+  const PX = 3, PX0 = PX;
   const INK = [11, 8, 6];
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.5);
@@ -40,6 +40,7 @@ const PIX = (() => {
   // ---------- 繪製 ----------
   // spec = { box:[x0,y0,x1,y1], layers:[{ shape, ramp:[hex...], line? }], detail(d) , hole? }
   function render(spec, opt = {}) {
+    const PX = spec.px || PX0; // 正面的大圖用比較細的格子（spec.px = 2）
     const [x0, y0, x1, y1] = spec.box;
     const W = Math.ceil((x1 - x0) / PX), H = Math.ceil((y1 - y0) / PX);
     const col = new Array(W * H).fill(null), id = new Int16Array(W * H).fill(-1);

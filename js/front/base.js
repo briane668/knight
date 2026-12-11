@@ -43,69 +43,74 @@ const FRONT = (() => {
   // ---------- 騎士背影 ----------
   function headSpec(eq) {
     const H = eq.head || 'none', L = [], det = [], M = HELM_RAMP[H] || R.steel, sk = eq._skin === 'orc' ? R.orc : R.skin;
-    L.push({ shape: E(0, -160, 16, 8), ramp: sk }); // 脖子
+    L.push({ shape: E(0, -160, 11, 7), ramp: sk }); // 脖子
     if (H === 'none' || H === 'arming_cap') {
-      L.push({ shape: E(-20, -184, 4, 7), ramp: sk }, { shape: E(20, -184, 4, 7), ramp: sk });
-      L.push(H === 'none' ? { shape: E(0, -188, 20, 23), ramp: R.hair, bias: 0.05 } : { shape: E(0, -190, 20, 22), ramp: R.linen, pattern: quiltPat });
+      L.push({ shape: E(-17, -183, 3.5, 6), ramp: sk }, { shape: E(17, -183, 3.5, 6), ramp: sk });
+      L.push(H === 'none' ? { shape: E(0, -186, 17, 20), ramp: R.hair, bias: 0.05 } : { shape: E(0, -187, 17, 19), ramp: R.linen, pattern: quiltPat });
       if (H === 'none') det.push(d => { for (let x = -14; x <= 14; x += 5) d.line(x, -206, x * 1.1, -176, '#0a0705'); });
     } else if (H === 'coif') {
-      L.push({ shape: E(0, -164, 34, 12), ramp: R.mail, pattern: mailPat }, { shape: E(0, -188, 20, 23), ramp: R.mail, pattern: mailPat });
+      L.push({ shape: E(0, -164, 28, 11), ramp: R.mail, pattern: mailPat }, { shape: E(0, -186, 17, 20), ramp: R.mail, pattern: mailPat });
     } else if (OPEN_HELM.includes(H)) {
       // 開面盔：從背後看是鐵殼加上底下的鎖子護頸
-      L.push({ shape: E(0, -166, 30, 12), ramp: R.mail, pattern: mailPat });
-      if (H === 'kettle') L.push({ shape: E(0, -186, 20, 18), ramp: M }, { shape: E(0, -186, 34, 8), ramp: M, bias: -0.05 });
-      else if (H === 'sallet') L.push({ shape: E(0, -190, 22, 21), ramp: M }, { shape: P([[-18, -182], [18, -182], [10, -158], [-10, -158]], [0, 0.3]), ramp: M });
-      else if (H === 'bascinet') L.push({ shape: P([[-21, -180], [0, -220], [21, -180], [18, -168], [-18, -168]], [0, -0.3]), ramp: M }, { shape: E(0, -186, 21, 16), ramp: M });
-      else L.push({ shape: E(0, -190, 21, 22), ramp: M });
+      L.push({ shape: E(0, -165, 26, 11), ramp: R.mail, pattern: mailPat });
+      if (H === 'kettle') L.push({ shape: E(0, -185, 17, 16), ramp: M }, { shape: E(0, -185, 30, 7), ramp: M, bias: -0.05 });
+      else if (H === 'sallet') L.push({ shape: E(0, -187, 19, 18), ramp: M }, { shape: P([[-16, -182], [16, -182], [9, -158], [-9, -158]], [0, 0.3]), ramp: M });
+      else if (H === 'bascinet') L.push({ shape: P([[-18, -180], [0, -214], [18, -180], [15, -168], [-15, -168]], [0, -0.3]), ramp: M }, { shape: E(0, -185, 18, 14), ramp: M });
+      else L.push({ shape: E(0, -187, 18, 19), ramp: M });
       det.push(d => { d.line(0, -210, 0, -172, '#eef2f4'); });
     } else {
       // 閉合式大盔：整顆頭包在鐵裡
       const flat = H === 'greathelm';
-      L.push({ shape: E(0, -164, 28, 10), ramp: M }, flat ? { shape: P([[-22, -212], [22, -212], [22, -166], [-22, -166]], [0, -0.1]) , ramp: M } : { shape: E(0, -190, 23, 25), ramp: M });
+      L.push({ shape: E(0, -164, 28, 10), ramp: M }, flat ? { shape: P([[-19, -208], [19, -208], [19, -166], [-19, -166]], [0, -0.1]) , ramp: M } : { shape: E(0, -188, 19, 22), ramp: M });
       det.push(d => { d.line(0, -212, 0, -168, '#c3cbd1'); for (const y of [-200, -176]) d.line(-18, y, 18, y, '#13161a'); });
     }
-    return { box: [-40, -226, 40, -150], layers: L, detail: d => det.forEach(f => f(d)) };
+    return { px: 2, box: [-40, -226, 40, -150], layers: L, detail: d => det.forEach(f => f(d)) };
   }
+  // 有體積的多邊形：輪廓照多邊形，光影照一顆橢圓算，看起來是圓的背而不是平板
+  const vol = (shape, cx, cy, rx, ry) => { const e = E(cx, cy, rx, ry); return (x, y) => shape(x, y) ? (e(x, y) || [Math.sign(x - cx) * 0.95, 0]) : null; };
+  // 布料的直向皺褶
+  const folds = (i, j) => (Math.sin(i * 0.9 + Math.sin(j * 0.15) * 1.5) > 0.75 ? -1 : Math.sin(i * 0.9 + 1.2) > 0.9 ? 1 : 0);
+  // 背影的輪廓：寬肩、往腰收窄的倒三角。pad 是外層護甲比裡層多出來的厚度
+  const back = (pad = 0, top = -156, bot = -66) => vol(P([[-40 - pad, top + 4], [-30 - pad, top - 4], [30 + pad, top - 4], [40 + pad, top + 4], [22 + pad, bot], [-22 - pad, bot]], [0, -0.12]), 0, (top + bot) / 2, 44 + pad, (bot - top) / 2 + 14);
   function torsoSpec(eq) {
     const T = eq.torso || 'none', L = [], det = [];
-    L.push({ shape: E(0, -110, 48, 64), ...(UNDER[eq.under] || UNDER.none) });
-    if (T === 'haubergeon' || T === 'hauberk') L.push({ shape: E(0, -112, 50, T === 'hauberk' ? 68 : 60), ramp: R.mail, pattern: mailPat });
-    else if (T === 'brigandine' || T === 'coatofplates') { L.push({ shape: E(0, -114, 49, 58), ramp: T === 'brigandine' ? R.velvet : R.leather }); det.push(d => { for (let y = -160; y < -64; y += 10) for (let x = -36; x <= 36; x += 12) d.set(x + (y / 10 % 2) * 6, y, '#d8c88a'); }); }
-    else if (PLATE[T]) { L.push({ shape: E(0, -116, 46, 52), ramp: PLATE[T], pattern: T === 'gothic' || T === 'maximilian' ? flute : null }); det.push(d => { d.line(0, -164, 0, -72, '#eef2f4'); d.line(-30, -80, 30, -80, '#0b0c0e'); }); }
+    L.push({ shape: back(0), ...(UNDER[eq.under] || UNDER.none) });
+    if (T === 'haubergeon' || T === 'hauberk') L.push({ shape: back(2, -158, T === 'hauberk' ? -44 : -56), ramp: R.mail, pattern: mailPat });
+    else if (T === 'brigandine' || T === 'coatofplates') { L.push({ shape: back(2), ramp: T === 'brigandine' ? R.velvet : R.leather }); det.push(d => { for (let y = -150; y < -70; y += 8) for (let x = -30; x <= 30; x += 10) d.set(x + ((y / 8) % 2 ? 5 : 0) * (y < -110 ? 1 : 0.6), y, '#d8c88a'); }); }
+    else if (PLATE[T]) { L.push({ shape: back(1, -156, -76), ramp: PLATE[T], pattern: T === 'gothic' || T === 'maximilian' ? flute : null }); det.push(d => { d.line(0, -154, 0, -80, '#eef2f4'); d.line(-26, -84, 26, -84, '#0b0c0e'); for (const x of [-32, 32]) d.set(x, -150, '#eef2f4'); }); }
     const coat = HERALD[eq.coat];
     if (coat) {
-      L.push({ shape: P([[-38, -164], [38, -164], [46, -40], [-46, -40]], [0, -0.1]), ramp: coat });
-      if (eq.coat === 'templar') det.push(d => { for (let y = -150; y <= -84; y += 3) { d.force(-1, y, '#b02a1d'); d.force(1, y, '#b02a1d'); } for (let x = -24; x <= 24; x += 3) { d.force(x, -128, '#b02a1d'); d.force(x, -126, '#b02a1d'); } });
-      else det.push(d => { for (let x = -24; x <= 24; x += 3) d.force(x, -106, '#e0b858'); });
+      L.push({ shape: vol(P([[-36, -158], [36, -158], [22, -76], [31, -38], [-31, -38], [-22, -76]]), 0, -104, 44, 74), ramp: coat, pattern: folds }); // 收腰、下襬散開
+      if (eq.coat === 'templar') det.push(d => { for (let y = -146; y <= -84; y += 2) for (const x of [-2, 0, 2]) d.force(x, y, '#b02a1d'); for (let x = -20; x <= 20; x += 2) for (const y of [-126, -124, -122]) d.force(x, y, '#b02a1d'); });
     }
-    L.push({ shape: P([[-46, -70], [46, -70], [45, -60], [-45, -60]]), ramp: R.leather }); // 腰帶
-    return { box: [-64, -180, 64, -30], layers: L, detail: d => det.forEach(f => f(d)) };
+    L.push({ shape: P([[-25, -76], [25, -76], [26, -68], [-26, -68]]), ramp: R.leather });               // 腰帶
+    return { px: 2, box: [-50, -172, 50, -34], layers: L, detail: d => det.forEach(f => f(d)) };
   }
   function armSpec(eq, s) {
     const A = eq.arms || 'none', T = eq.torso || 'none', sk = eq._skin === 'orc' ? R.orc : R.skin;
-    const sh = [44 * s, -150], el = s > 0 ? [62, -106] : [-54, -100], hd = s > 0 ? [66, -98] : [-55, -88];
+    const sh = [36 * s, -150], el = s > 0 ? [52, -110] : [-44, -102], hd = s > 0 ? [58, -98] : [-46, -88];
     const mat = PLATE[A] ? { ramp: PLATE[A] } : A === 'leather' ? { ramp: R.leather } : T === 'hauberk' ? { ramp: R.mail, pattern: mailPat } : (UNDER[eq.under] || UNDER.none);
-    const L = [{ shape: C(sh[0], sh[1], el[0], el[1], 13, 10), ...mat }];
-    if (PLATE[A] || PLATE[T]) L.push({ shape: E(sh[0], sh[1] + 2, 16, 12), ramp: PLATE[A] || PLATE[T] }); // 肩甲
-    L.push({ shape: E(hd[0], hd[1], 9, 9), ...(PLATE[A] ? { ramp: PLATE[A] } : eq.arms === 'none' && eq.under === 'none' ? { ramp: sk } : { ramp: R.leather }) });
-    return { box: s > 0 ? [26, -170, 84, -84] : [-74, -170, -26, -74], layers: L };
+    const L = [{ shape: C(sh[0], sh[1], el[0], el[1], 9.5, 8), ...mat }, { shape: C(el[0], el[1], hd[0], hd[1], 8, 7), ...mat }];
+    if (PLATE[A] || PLATE[T]) L.push({ shape: E(sh[0] + 2 * s, sh[1] + 2, 13, 10), ramp: PLATE[A] || PLATE[T] }); // 肩甲
+    L.push({ shape: E(hd[0], hd[1], 7.5, 7.5), ...(PLATE[A] ? { ramp: PLATE[A] } : eq.arms === 'none' && eq.under === 'none' ? { ramp: sk } : { ramp: R.leather }) });
+    return { px: 2, box: s > 0 ? [20, -166, 72, -84] : [-64, -166, -20, -74], layers: L };
   }
   const cache = {};
   const img = (k, spec) => cache[k] ||= render(spec);
   const key = eq => [eq.head, eq.under, eq.torso, eq.coat, eq.arms, eq._skin].join();
   function knight(eq) {
     const k = key(eq), wk = eq.weapon || 'longsword', twoH = WEAPONS[wk] && WEAPONS[wk].hands === 2;
-    const w = `<g transform="translate(66 -98) rotate(${twoH ? 30 : 22}) scale(1.15)">${PIX.weapon(wk)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-80" r=".1" fill="none"/></g>`;
+    const w = `<g transform="translate(58 -98) rotate(${twoH ? 30 : 22}) scale(1.15)">${PIX.weapon(wk)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-80" r=".1" fill="none"/></g>`;
     const part = (id, spec) => { const s = img(id + k, spec); return { svg: s, px: () => s }; };
     const aR = img('armR' + k, armSpec(eq, 1)), aL = img('armL' + k, armSpec(eq, -1));
     return {
       pixel: true, back: true,
       order: ['armL', 'torso', 'head', 'armR'],
       parts: {
-        armL: { pivot: [-44, -150], droop: 25, lay: [-40, 90], svg: aL, px: () => aL },
+        armL: { pivot: [-36, -150], droop: 25, lay: [-40, 90], svg: aL, px: () => aL },
         torso: part('torso', torsoSpec(eq)),
         head: { pivot: [0, -162], droop: 0, lay: [40, 90], ...part('head', headSpec(eq)) },
-        armR: { pivot: [44, -150], droop: 40, lay: [40, -90], svg: w + aR, px: () => w + aR },
+        armR: { pivot: [36, -150], droop: 40, lay: [40, -90], svg: w + aR, px: () => w + aR },
       },
     };
   }
