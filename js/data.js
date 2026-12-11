@@ -468,7 +468,7 @@ const MONSTERS = {
   },
 };
 
-// 天賦：開局選一個，之後每升 3 級（4、7、10…級）從三個裡挑一個。效果寫在 engine.js，用 id 判斷
+// 天賦：出身給初階其中一個，其餘照天賦樹（TALENT_TREE）升級時選。效果寫在 engine.js，用 id 判斷
 const TALENTS = {
   grapple: { name: '角力大師', note: '攻擊腿部命中 +10%，更容易把牠放倒' },
   exec:    { name: '劊子手',   note: '對失去平衡或倒地的敵人必定暴擊' },
@@ -484,11 +484,50 @@ const TALENTS = {
   thick:   { name: '皮糙肉厚', note: '生命上限 +15%' },
   medic:   { name: '戰地醫護', note: '包紮時同時回復 10 生命' },
   thirst:  { name: '嗜血',     note: '每打贏一場戰鬥，回復 15% 生命' },
+  // 職業（6 級三選一）
+  cls_exe:   { name: '處刑人',     note: '職業：處決給的生命回復 ×1.5' },
+  cls_guard: { name: '鐵衛',       note: '職業：持盾格擋 +10%；沒拿盾時閃避 +5' },
+  cls_inq:   { name: '獵魔審判官', note: '職業：對不死、不潔之物傷害 +15%' },
+  // 職業天賦
+  bleeder:    { name: '放血者', note: '斬擊、刺擊造成出血時多 1 層' },
+  guillotine: { name: '斷頭台', note: '敵人生命低於 20% 時砍中頭部，直接跪下等你處決' },
+  cruel:      { name: '殘虐',   note: '每卸掉牠一肢，牠下一擊命中 −15' },
+  stoic:      { name: '堅忍',   note: '每次受到的傷害 −1' },
+  heavy:      { name: '重甲行者', note: '負重造成的閃避懲罰減半' },
+  unbroken:   { name: '不倒',   note: '每場一次，致命傷留下 1 點生命' },
+  revenge:    { name: '復仇',   note: '被打中之後，你的下一擊傷害 +50%' },
+  exorcist:   { name: '驅邪',   note: '對不死、不潔之物暴擊率 +10' },
+  faithshield:{ name: '信仰之盾', note: '理智低於一半時閃避 +10' },
+  ironwill:   { name: '鐵意志', note: '理智上限 +20' },
+  martyrdom:  { name: '殉道',   note: '生命低於 30% 時傷害 +30%' },
+  holystrike: { name: '聖光一擊', note: '重擊打中不死、不潔之物的頭，必定暈眩' },
+  penance:    { name: '苦修',   note: '每場戰鬥開始理智 +10；「祈禱」處決的理智加倍' },
 };
+
+// 天賦樹：初階 2–5 級各二選一 → 6 級選職業 → 職業天賦 8、10、12 級各二選一
+const TALENT_TREE = {
+  base: [
+    { lvl: 2, opts: ['quick', 'thick'] },
+    { lvl: 3, opts: ['limbs', 'brute'] },
+    { lvl: 4, opts: ['medic', 'cold'] },
+    { lvl: 5, opts: ['grip', 'grapple'] },
+  ],
+  classLvl: 6,
+  classes: {
+    cls_exe:   [{ lvl: 8, opts: ['exec', 'thirst'] }, { lvl: 10, opts: ['butcher', 'bleeder'] }, { lvl: 12, opts: ['guillotine', 'cruel'] }],
+    cls_guard: [{ lvl: 8, opts: ['parry', 'counter'] }, { lvl: 10, opts: ['stoic', 'heavy'] }, { lvl: 12, opts: ['unbroken', 'revenge'] }],
+    cls_inq:   [{ lvl: 8, opts: ['exorcist', 'faithshield'] }, { lvl: 10, opts: ['ironwill', 'martyrdom'] }, { lvl: 12, opts: ['holystrike', 'penance'] }],
+  },
+};
+// 依序列出這個騎士的每一層（職業層只有選了職業才展開）
+function talentTiers(talents) {
+  const T = TALENT_TREE, cls = Object.keys(T.classes).find(c => talents.includes(c));
+  return [...T.base, { lvl: T.classLvl, opts: Object.keys(T.classes), cls: true }, ...(cls ? T.classes[cls] : [])];
+}
 
 // 出身：決定起始屬性（總和 50）和一點起始物資
 const ORIGINS = {
-  noble:    { name: '落魄貴族', note: '家道中落的次子，劍術是家教打下的底子。什麼都會一點。', attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 }, weapon: 'longsword', talent: 'parry', gold: 40, perk: '起始錢幣 +20' },
+  noble:    { name: '落魄貴族', note: '家道中落的次子，劍術是家教打下的底子。什麼都會一點。', attrs: { str: 11, con: 11, agi: 9, skl: 10, wil: 9 }, weapon: 'longsword', talent: 'grip', gold: 40, perk: '起始錢幣 +20' },
   veteran:  { name: '傭兵老兵', note: '打過三場不屬於自己的戰爭。力氣大、耐打，但腦子裡的聲音從沒停過。', attrs: { str: 13, con: 12, agi: 8, skl: 9, wil: 8 }, weapon: 'axe', talent: 'brute', potions: 2, perk: '多帶一瓶藥水' },
   zealot:   { name: '教會審判官', note: '奉主教之命而來。見過太多不該存在的東西，所以不怕。', attrs: { str: 10, con: 10, agi: 8, skl: 10, wil: 12 }, weapon: 'mace', talent: 'cold', bandages: 5, perk: '多帶兩卷繃帶' },
   hunter:   { name: '獵人', note: '在山裡追過熊，也被狼追過。快、準，但不太經打。', attrs: { str: 9, con: 9, agi: 13, skl: 11, wil: 8 }, weapon: 'rondel', talent: 'quick', perk: '敏捷與技巧特別高' },

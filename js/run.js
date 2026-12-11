@@ -385,23 +385,21 @@ function gainXP(run, n) {
   let ups = 0;
   while (run.xp >= xpNeed(run.lvl)) {
     run.xp -= xpNeed(run.lvl); run.lvl++; run.points += 2; ups++;
-    if ((run.lvl - 1) % 3 === 0) run.talentPicks = (run.talentPicks || 0) + 1; // 4、7、10…級多一個天賦
     const max = runStats(run).d.maxHP;
     run.hp = Math.min(max, (run.hp ?? max) + Math.round(max * 0.3));
   }
   return ups;
 }
-// 天賦：要選的時候才擲出三個（存起來，重新整理也不會換）
+// 天賦樹：等級到了、還沒選的最前面那一層
 function talentOffer(h) {
   h.talents ||= [];
-  if (!h.talentPicks) return null;
-  if (!h.talentOffer) h.talentOffer = shuffle(Object.keys(TALENTS).filter(k => !h.talents.includes(k))).slice(0, 3);
-  return h.talentOffer;
+  const t = talentTiers(h.talents).find(t => !t.opts.some(k => h.talents.includes(k)));
+  return t && (h.lvl || 1) >= t.lvl ? t.opts : null;
 }
 function learn(h, id) {
-  if (!h.talentPicks || !(h.talentOffer || []).includes(id)) return;
+  if (!(talentOffer(h) || []).includes(id)) return;
   const before = runStats(h).d.maxHP;
-  h.talents.push(id); h.talentPicks--; h.talentOffer = null;
+  h.talents.push(id);
   if (h.hp != null) h.hp += runStats(h).d.maxHP - before;
 }
 function raise(run, id) {

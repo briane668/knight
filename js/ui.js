@@ -41,7 +41,7 @@
   const RUN_KEY = 'knight.run.v1';
   const TOWN_KEY = 'knight.town.v1';
   const saveTown = () => { try { town ? localStorage.setItem(TOWN_KEY, JSON.stringify(town)) : localStorage.removeItem(TOWN_KEY); } catch (e) {} };
-  const loadTown = () => { try { const t = JSON.parse(localStorage.getItem(TOWN_KEY) || 'null'); if (t && t.hero) { t.hero.talents ||= []; t.hero.talentPicks ||= 0; migrateEq(t.hero.eq); t.hero.bag = migrateBag(t.hero.bag); } return t && t.v === 1 && t.hero ? t : null; } catch (e) { return null; } };
+  const loadTown = () => { try { const t = JSON.parse(localStorage.getItem(TOWN_KEY) || 'null'); if (t && t.hero) { t.hero.talents ||= []; migrateEq(t.hero.eq); t.hero.bag = migrateBag(t.hero.bag); } return t && t.v === 1 && t.hero ? t : null; } catch (e) { return null; } };
   const saveRun = () => { try { run ? localStorage.setItem(RUN_KEY, JSON.stringify({ run, room })) : localStorage.removeItem(RUN_KEY); } catch (e) {} };
   const loadRun = () => { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); if (!(s && s.run && s.run.v === 2)) return null;
     Object.assign(s.run, { bag: migrateBag(s.run.bag), lvl: s.run.lvl || 1, xp: s.run.xp || 0, points: s.run.points || 0 }); // 舊存檔補欄位
@@ -72,7 +72,7 @@
       <div class="slot"><h3>${s.name}${s.id === 'weapon' || s.id === 'shield' ? '' : '　<span>斬/刺/鈍</span>'}</h3><div class="chips">
       ${Object.entries(s.list()).map(([k, it]) => `<button class="chip" data-s="${s.id}" data-k="${k}" aria-pressed="${build.eq[s.id] === k}" ${s.id === 'shield' && twoH && k !== 'none' ? 'disabled' : ''}>${it.name}<small>${s.sub(it)}</small></button>`).join('')}
       </div>${s.id === 'weapon' ? `<p class="wnote">${WEAPONS[build.eq.weapon].note}</p>` : ''}${s.id === 'shield' && twoH ? '<p class="wnote">雙手武器無法持盾。</p>' : ''}</div>`).join('')
-      + `<div class="slot"><h3>起始天賦</h3><div class="chips">${Object.entries(TALENTS).map(([k, t]) => `<button class="chip" data-tal="${k}" aria-pressed="${build.talent === k}">${t.name}<small>${t.note}</small></button>`).join('')}</div>
+      + `<div class="slot"><h3>起始天賦</h3><div class="chips">${TALENT_TREE.base.flatMap(t => t.opts).map(k => [k, TALENTS[k]]).map(([k, t]) => `<button class="chip" data-tal="${k}" aria-pressed="${build.talent === k}">${t.name}<small>${t.note}</small></button>`).join('')}</div>
         <p class="wnote">之後每升 3 級（第 4、7、10… 級）可以再從三個裡選一個。</p></div>`;
 
     const pe = startEq();
@@ -1342,8 +1342,14 @@
     }
     const bag = `<div class="d2bag">${cells}</div>${info}`;
     const offer = !run.over && talentOffer(run);
-    const tal = offer ? `<p>新的天賦！選一個：</p><div class="ups">${offer.map(k => `<button data-tal="${k}">${TALENTS[k].name}<small>${TALENTS[k].note}</small></button>`).join('')}</div>` : '';
-    const owned = (run.talents || []).map(k => `<span class="tal" title="${esc(TALENTS[k].note)}"><b>${TALENTS[k].name}</b>${esc(TALENTS[k].note)}</span>`).join('');
+    const tal = offer ? `<p>天賦樹：選一個${offer.some(k => TALENT_TREE.classes[k]) ? '職業（之後只能走這條路）' : ''}：</p><div class="ups">${offer.map(k => `<button data-tal="${k}">${TALENTS[k].name}<small>${TALENTS[k].note}</small></button>`).join('')}</div>` : '';
+    const have = run.talents || [], cls = Object.keys(TALENT_TREE.classes).find(c => have.includes(c));
+    const node = (k, lvl) => { const on = have.includes(k), lock = run.lvl < lvl; return `<span class="tn${on ? ' on' : ''}${lock ? ' lock' : ''}" data-tip="<b>${TALENTS[k].name}</b>${esc(TALENTS[k].note)}">${TALENTS[k].name}</span>`; };
+    const row = t => `<div class="tr"><i>${t.lvl}</i>${t.opts.map(k => node(k, t.lvl)).join('<em>／</em>')}</div>`;
+    const branch = c => `<div class="tb${cls === c ? ' on' : cls ? ' off' : ''}"><div class="tr"><i>${TALENT_TREE.classLvl}</i>${node(c, TALENT_TREE.classLvl)}</div>${TALENT_TREE.classes[c].map(row).join('')}</div>`;
+    const extra = have.filter(k => !talentTiers(have).some(t => t.opts.includes(k)) && !Object.values(TALENT_TREE.classes).flat().some(t => t.opts.includes(k)));
+    const owned = `<div class="ttree"><div class="tb">${TALENT_TREE.base.map(row).join('')}</div><div class="tcls">${Object.keys(TALENT_TREE.classes).map(branch).join('')}</div></div>`
+      + (extra.length ? `<p class="it">舊天賦：${extra.map(k => TALENTS[k].name).join('、')}</p>` : '');
     return `<h2>角色</h2>
       <div class="lvl"><b>等級 ${run.lvl}</b><span class="xp"><i style="width:${run.xp / need * 100}%"></i></span><span class="it">經驗 ${run.xp} / ${need}</span></div>
       ${ups}${tal}
@@ -1629,7 +1635,7 @@
       <small>${ATTRS.map(a => `${a.name} ${o.attrs[a.id]}`).join('・')}</small><span class="perk">${o.perk}</span></button>`).join('')}</div>`;
     if (cs.step === 1) body = `<h2>你帶著什麼？</h2><div class="cards">${Object.entries(WEAPONS).filter(([, w]) => !w.rare).map(([k, w]) => `<button class="card" data-wpn="${k}" aria-pressed="${cs.weapon === k}"><b>${w.name}</b><small>${w.note}</small>
       <small>${DMG[w.type]} ${w.base}・${w.weight} kg・需要力量 ${w.req}${w.hands === 2 ? '・雙手' : ''}</small>${w.req > attrs.str ? `<p class="warn">你的力量只有 ${attrs.str}：命中 -${(w.req - attrs.str) * 5}、更耗體力</p>` : ''}</button>`).join('')}</div>`;
-    if (cs.step === 2) body = `<h2>你擅長什麼？</h2><p class="it">之後每升 3 級，還能再學一個。</p><div class="cards">${Object.entries(TALENTS).map(([k, t]) => `<button class="card" data-tl="${k}" aria-pressed="${cs.talent === k}"><b>${t.name}</b><small>${t.note}</small></button>`).join('')}</div>`;
+    if (cs.step === 2) body = `<h2>你擅長什麼？</h2><p class="it">這是天賦樹初階的一格。升級後照天賦樹繼續學：5 級前四層二選一，6 級選職業。</p><div class="cards">${TALENT_TREE.base.flatMap(t => t.opts).map(k => [k, TALENTS[k]]).map(([k, t]) => `<button class="card" data-tl="${k}" aria-pressed="${cs.talent === k}"><b>${t.name}</b><small>${t.note}</small></button>`).join('')}</div>`;
     $('cpick').innerHTML = body + `<div class="cnav">${cs.step ? '<button class="go alt" id="c-back">上一步</button>' : ''}<button class="go" id="c-next">${cs.step < 2 ? '下一步' : '步入灰燼鎮'}</button></div>`;
     const eq = { ...newHero({ attrs, eq: { weapon: cs.weapon } }).eq };
     $('cdoll').innerHTML = ART.doll(drawEq(eq));
