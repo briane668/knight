@@ -679,21 +679,28 @@ const ART = (() => {
     },
   };
 
-  // 戰鬥場景
+  // 戰鬥場景：畫面比背景高（上方是天花板陰影、下方是地板），人物縮小站在中間
+  const STAGE = { vb: '0 -90 800 470', kx: 290, ex: 515, gy: 300, ks: 0.46, es: 0.63 };
+  const tall = str => str.replace(/<rect width="800" height="340"/g, '<rect y="-200" width="800" height="620"').replace(/V340H0Z/g, 'V420H0Z');
   function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '') {
     const bg = (BG[region] || BG.dungeon)();
     const k = body(knightDef(eq), pStates, false, wounds.p);
     const md = MON[monsterId](), m = body(md, eStates, true, wounds.e);
-    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92, rat: 1.4, hound: 1.05, doctor: 1.0, ringer: 0.9, gargoyle: 1.0, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9 }[monsterId] || 1.0;
+    const ms = STAGE.es * ({ butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92, rat: 1.4, hound: 1.05, doctor: 1.0, ringer: 0.9, gargoyle: 1.0, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9 }[monsterId] || 1.0);
+    const { kx, ex, gy, ks } = STAGE;
     // 四腳動物（def.flip = 身高）：翻肚倒地；其他：往後倒
     const fall = (d, dir, def) => !d ? '' : def && def.flip ? ` transform="translate(0 ${-def.flip}) scale(1 -1)"` : ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"`;
-    return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
-      ${bg.back}
+    return `<svg viewBox="${STAGE.vb}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
+      <linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".55" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+      <linearGradient id="pit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient>
+      ${tall(bg.back)}
+      <rect y="-200" width="800" height="250" fill="url(#ceil)" pointer-events="none"/>
       <g>${blood.map(b => `<ellipse cx="${b.x}" cy="${b.y}" rx="${b.r}" ry="${b.r * 0.28}" fill="#4a0a08" opacity="${b.o}"/>`).join('')}</g>
-      <ellipse cx="262" cy="300" rx="60" ry="10" fill="url(#shadow)"/><ellipse cx="540" cy="300" rx="${70 * ms}" ry="11" fill="url(#shadow)"/>
-      <g transform="translate(262 300) scale(.74)"><g id="kn">${k.floor}<g${fall(dead.p, -1)}><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g></g>
-      <g transform="translate(540 300) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1, md)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
-      ${bg.light}
+      <ellipse cx="${kx}" cy="${gy}" rx="${80 * ks}" ry="8" fill="url(#shadow)"/><ellipse cx="${ex}" cy="${gy}" rx="${70 * ms}" ry="9" fill="url(#shadow)"/>
+      <g transform="translate(${kx} ${gy}) scale(${ks})"><g id="kn">${k.floor}<g${fall(dead.p, -1)}><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g></g>
+      <g transform="translate(${ex} ${gy}) scale(${-ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${fall(dead.e, 1, md)}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
+      ${tall(bg.light)}
+      <rect y="300" width="800" height="90" fill="url(#pit)" pointer-events="none"/>
       <g id="pops"></g>
     </svg>`;
   }
@@ -775,5 +782,5 @@ const ART = (() => {
       : iconSvg('0 0 32 32', '<rect x="5" y="9" width="22" height="14" rx="7" fill="#cbc1a8" stroke="#0b0806" stroke-width="2"/><path d="M12 10v12M18 10v12" stroke="#8e8468"/><path d="M20 22l8 6" stroke="#cbc1a8" stroke-width="5"/><circle cx="14" cy="16" r="2" fill="#8c1b14"/>');
     return '';
   }
-  return { itemIcon, scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
+  return { STAGE, itemIcon, scene, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
 })();

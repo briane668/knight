@@ -17,6 +17,7 @@
 | `js/engine.js` | 戰鬥引擎 `Combat`：部位傷害、斷肢、出血、暈眩、理智、擒拿、刀劍相抵、首領第二階段（`enrage`）。不碰畫面，可在 node 裡跑 |
 | `js/run.js` | 一趟出征與城鎮：`REGIONS`（雜兵表、首領、首領池 `alts`）、地圖、詞綴、遺物、事件、商人、鐵匠庫存、委託、存檔遷移 |
 | `js/pixel.js` | 像素繪製器 `PIX`：用形狀描述部位，逐格打光、抖色、描邊後輸出 PNG。騎士分層穿裝、所有武器（`WSPEC`）、所有怪物（`SPRITES`） |
+| `js/icons.js` | 介面圖示 `ICONS`：16×16 字元像素圖，自動描邊；`ICONS.img(名稱, 'm')` 輸出 `<img>`。戰鬥行動、擒拿與時刻選項、意圖、部位、城鎮分頁、地圖房間、資源都用它 |
 | `js/art.js` | 把部位組成角色（`MON`、`knightPx`），以及場景背景、傷口、斷肢、圖示（`itemIcon`） |
 | `js/ui.js` | 畫面與操作：城鎮、鐵匠、地圖、戰鬥動畫（`swing`、擒拿 `holdPose`、雙手持握 `linkHands`） |
 | `tools/balance-sim.js` | 單場戰鬥平衡模擬 |
@@ -24,7 +25,7 @@
 | `tools/smoke.js` | 瀏覽器冒煙測試 |
 | `ref/armor/` | 使用者提供的盔甲參考圖。**有版權：留在 repo，但不可以發布到 artifact** |
 
-- 腳本載入順序：`sfx → data → engine → run → pixel → art → ui`，全部是全域變數。
+- 腳本載入順序：`sfx → data → engine → run → pixel → icons → art → ui`，全部是全域變數。
 - `engine.js` 和 `run.js` 結尾有 `module.exports`，模擬工具會用 `eval` 讀進來。
 
 ## 存檔
@@ -59,6 +60,11 @@
   - 第二階段用 `rage: { at, attrs, hide, say, san, why }`。
   - 放進 `REGIONS[區].alts`，`say` 是開場白。
   - 第一次去該區一定是主線首領 `boss`；討伐後再去才從池裡隨機。
+
+## 介面慣例
+- 戰鬥畫面鋪滿整個視窗：場景在 `.stage`（固定 800×470 比例，`ART.STAGE` 定義人物位置與縮放），狀態、部位、行動列都是疊在場景上的小面板。
+- 選項一律用圖示按鈕 `.ib`；說明放在 `data-tip`（可以有 `<b>`），滑過時顯示。新選項要在 `icons.js` 畫圖示。
+- 戰報預設收起，左下角卷軸按鈕打開。
 
 ## 像素美術慣例
 - `PX = 3`，座標用角色自己的座標，地面是 y = 0，角色面朝 +x，怪物在場景裡會左右翻轉。
