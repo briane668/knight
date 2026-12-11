@@ -7,14 +7,23 @@
 // 畫面左邊是牠的右手（armR，s = -1），拿主武器。
 FRONT.human = (() => {
   const { render, capsule: C, ellipse: E } = PIX;
+  // 預設是戰鬥姿態：屈膝、兩腳張開、上身壓低往前，持武器的右手舉到胸前、左手護在身前。
+  // o.stance = 'stand' 改回直立；o.crouch 調整蹲低的程度（像素，預設 12）
   const geo = (H = 1, W = 1, o = {}) => {
-    const y = v => v * H, x = v => v * W;
+    const st = o.stance !== 'stand', C = st ? (o.crouch ?? 12) : 0;
+    const y = v => v * H, x = v => v * W, u = v => v * H + C;   // u：上半身，整體壓低 C
+    const arm = st ? {
+      [-1]: { el: [o.elX ?? 54, -148], wr: [o.wrX ?? 36, -134], hand: [o.wrX ?? 34, -126] },   // 武器手：舉到胸前
+      [1]: { el: [o.elX ?? 50, -140], wr: [(o.wrX ?? 40) - 4, -112], hand: [(o.wrX ?? 40) - 4, -104] }, // 空手：護在身前
+    } : null;
+    const A = (s, k, dx, dy) => arm ? [x(arm[s][k][0]) * s, u(arm[s][k][1])] : [x(dx) * s, y(dy)];
     return {
-      H, W, x, y,
-      head: [0, y(o.headY ?? -210)], headR: [15 * (o.headK ?? 1), 18 * (o.headK ?? 1)], neck: y(-190), top: y(-232),
-      sh: s => [x(34) * s, y(-180)], el: s => [x(o.elX ?? 44) * s, y(-134)], wr: s => [x(o.wrX ?? 46) * s, y(-92)], hand: s => [x(o.wrX ?? 46) * s, y(-82)],
-      hip: s => [x(14) * s, y(-110)], knee: s => [x(18) * s, y(-58)], ankle: s => [x(18) * s, y(-12)],
-      chestY: y(-152), waistY: y(-122), hemY: y(o.hemY ?? -96),
+      H, W, x, y, u, C, stance: st,
+      head: [st ? 0 : 0, u(o.headY ?? -210) + (st ? 3 : 0)], headR: [15 * (o.headK ?? 1), 18 * (o.headK ?? 1)], neck: u(-190), top: u(-232),
+      sh: s => [x(st ? 36 : 34) * s, u(-180) + (st && s === -1 ? -2 : 0)],
+      el: s => A(s, 'el', o.elX ?? 44, -134), wr: s => A(s, 'wr', o.wrX ?? 46, -92), hand: s => A(s, 'hand', o.wrX ?? 46, -82),
+      hip: s => [x(st ? 16 : 14) * s, u(-110)], knee: s => [x(st ? 30 : 18) * s, y(-58) + C * 0.4], ankle: s => [x(st ? 34 : 18) * s, y(-12)],
+      chestY: u(-152), waistY: u(-122), hemY: u(o.hemY ?? -96),
     };
   };
   // 一隻手：上臂、前臂、手。mat = { upper, fore, hand }（每個是 { ramp, pattern, bias }），r 是粗細倍率
