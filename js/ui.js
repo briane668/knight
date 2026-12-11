@@ -493,14 +493,18 @@
   // 正面視角的出手：不只是手在動，整個上半身跟著出力
   // 騎士：沉肩扭腰把武器拉到右上後方（另一隻手往前平衡）→ 蹬地往前壓進畫面深處、腰甩回來、武器斜劈下去
   // 怪物：上身後仰、高舉攻擊的手（另一隻手往後甩）→ 整個撲向鏡頭、上身前壓、手掄下來
-  async function frontSwing(who, power, impact, target) {
+  async function frontSwing(who, power, impact, target, limb = 'armR') {
     const b = bodyOf(who);
     if (!b) return now(impact());
     const get = n => { const g = b.querySelector(`[data-part="${n}"]`); return g && { g, sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
     const P = Object.fromEntries(['torso', 'head', 'armL', 'armR', 'legL', 'legR'].map(n => [n, get(n)]));
-    const st = combat[who].parts, alive = n => P[n] && st[n] && st[n].state !== 'severed';
-    // 怪物右手沒了就用左手打；騎士固定右手
-    const main = who === 'p' || alive('armR') ? 'armR' : 'armL', off = main === 'armR' ? 'armL' : 'armR', sg = main === 'armR' ? 1 : -1;
+    const st = combat[who].parts, usable = n => P[n] && st[n] && st[n].state === 'ok';
+    // 怪物：用實際出招的那隻手；用頭（咬、頭槌）或腳（踢、踩）出招時，兩隻手都不揮
+    // 斷掉或打殘的手垂著不動（不揮、也不跟著擺）
+    const arm = who === 'p' ? 'armR' : /^arm/.test(limb) ? limb : null;
+    const main = arm || 'armR', off = main === 'armR' ? 'armL' : 'armR', sg = main === 'armR' ? 1 : -1;
+    const swingMain = who === 'p' || (arm && usable(arm)), swingOff = who === 'p' || usable(off);
+    const head = who !== 'p' && limb === 'head', kick = who !== 'p' && /^leg/.test(limb);
     const hipY = P.legR ? P.legR.py : who === 'p' ? -70 : -100;
     const R = (a, p) => p ? `rotate(${a.toFixed(2)} ${p.px} ${p.py})` : '';
     const twoH = who === 'p' && (WEAPONS[drawEq(gear).weapon] || {}).hands === 2;
@@ -510,12 +514,13 @@
       const L = `rotate(${q.lean.toFixed(2)} 0 ${hipY}) translate(0 ${hipY}) scale(${(1 + q.tw).toFixed(3)} ${(1 + q.sy).toFixed(3)}) translate(0 ${-hipY})`;
       if (P.torso) P.torso.sw.setAttribute('transform', L);
       if (P.head) P.head.sw.setAttribute('transform', `${L} ${R(q.nod, P.head)}`);
-      if (P[main]) P[main].sw.setAttribute('transform', `${L} ${R(q.arm, P[main])}`);
-      if (P[off]) P[off].sw.setAttribute('transform', `${L} ${R(q.off, P[off])}`);
-      if (P.legR) P.legR.sw.setAttribute('transform', R(q.leg, P.legR));
-      if (P.legL) P.legL.sw.setAttribute('transform', R(-q.leg * 0.7, P.legL));
+      if (P[main]) P[main].sw.setAttribute('transform', `${L} ${swingMain ? R(q.arm, P[main]) : ''}`);
+      if (P[off]) P[off].sw.setAttribute('transform', `${L} ${swingOff ? R(q.off, P[off]) : ''}`);
+      const kl = kick && usable(limb) ? limb : null; // 踢：出招的那條腿往前踢
+      if (P.legR) P.legR.sw.setAttribute('transform', R(kl === 'legR' ? q.kick : q.leg, P.legR));
+      if (P.legL) P.legL.sw.setAttribute('transform', R(kl === 'legL' ? -q.kick : -q.leg * 0.7, P.legL));
     };
-    const Z = { x: 0, y: 0, z: 1, lean: 0, tw: 0, sy: 0, nod: 0, arm: 0, off: 0, leg: 0 };
+    const Z = { x: 0, y: 0, z: 1, lean: 0, tw: 0, sy: 0, nod: 0, arm: 0, off: 0, leg: 0, kick: 0 };
     const mix = (A, B, k) => Object.fromEntries(Object.keys(A).map(n => [n, lerp(A[n], B[n], k)]));
     let A1, A2;
     if (who === 'p') {
@@ -528,9 +533,12 @@
       const front = FRONT.has(combat.monsterId);
       const up = front ? 100 : -60, hit = front ? -35 : 85;
       // 蓄力：上身後仰往出手那側轉、胸口撐開、頭往後甩、手高舉、另一手往後拉
-      A1 = { x: 0, y: -6, z: 0.96, lean: -sg * (power ? 9 : 6), tw: 0.05, sy: 0.05, nod: power ? -14 : -9, arm: up * sg, off: -sg * 30, leg: 6 };
+      A1 = { x: 0, y: -6, z: 0.96, lean: -sg * (power ? 9 : 6), tw: 0.05, sy: 0.05, nod: power ? -14 : -9, arm: up * sg, off: -sg * 30, leg: 6, kick: -25 };
       // 撲擊：整個撲向鏡頭往下壓、上身往另一側甩過去、頭壓低、手掄下來
-      A2 = { x: front ? sg * 14 : 90, y: front ? 40 : 10, z: front ? (power ? 1.36 : 1.28) : 1.15, lean: sg * (power ? 14 : 10), tw: -0.05, sy: -0.06, nod: power ? 18 : 12, arm: hit * sg, off: sg * 40, leg: -10 };
+      A2 = { x: front ? sg * 14 : 90, y: front ? 40 : 10, z: front ? (power ? 1.36 : 1.28) : 1.15, lean: sg * (power ? 14 : 10), tw: -0.05, sy: -0.06, nod: power ? 18 : 12, arm: hit * sg, off: sg * 40, leg: -10, kick: 55 };
+      // 咬／頭槌：手收在身邊，頭往後仰再整個往前撞；踢：上身後仰、腿踢出去
+      if (head) { A1 = { ...A1, arm: 0, off: 0, nod: -24, sy: 0.07 }; A2 = { ...A2, arm: 0, off: 0, nod: 30, z: A2.z + 0.06 }; }
+      if (kick) { A1 = { ...A1, arm: -sg * 20, off: sg * 20, lean: -A1.lean }; A2 = { ...A2, arm: sg * 25, off: -sg * 25, lean: -sg * 6, y: 20 }; }
     }
     // 蓄力用 easeOut（慢慢拉滿）→ 停頓 → 出手用加速（越來越快）→ 打中後頓住 → 慢慢收回
     await tween(power ? 360 : 240, k => pose(mix(Z, A1, easeOut(k))));
@@ -1002,7 +1010,7 @@
       const grab = rest.find(x => x.kind === 'grab');
       const part = (hits.find(x => x.part) || ev).part || 'torso';
       const arm = rest.find(x => x.who === def && x.kind === 'armor');
-      await (VIEW === 'front' ? (fn => swing(ev.who, ev.power, fn, () => spot(def, part))) : ev.cut ? (fn => grabCut(part, fn)) : ev.anim === 'pommel' ? grabPommel : ev.anim === 'throw' ? grabThrow : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
+      await (VIEW === 'front' ? (fn => frontSwing(ev.who, ev.power, fn, () => spot(def, part), ev.limb)) : ev.cut ? (fn => grabCut(part, fn)) : ev.anim === 'pommel' ? grabPommel : ev.anim === 'throw' ? grabThrow : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
         const sevNow = hits.some(x => x.kind === 'severed');
         const stop = hits.length ? (sevNow ? 170 : crit ? 130 : ev.power ? 100 : 70) : arm ? 55 : 0;
         return { stop, flash: { who: def, part, metal: !!arm && !hits.length }, go: () => {

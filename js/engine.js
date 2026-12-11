@@ -632,7 +632,7 @@ class Combat {
 
   // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
   attack(a, d, kind, partId, atk, aimed, opt = {}) {
-    this.fx(a, 'swing', { part: partId, power: kind === 'power', cut: !!opt.cut, anim: opt.anim });
+    this.fx(a, 'swing', { part: partId, power: kind === 'power', cut: !!opt.cut, anim: opt.anim, limb: atk ? atk.part.find(id => ok(a, id)) : 'armR' }); // limb：實際出招的部位（動畫用）
     const ma = mods(a), wp = opt.wp || weaponFor(a, atk);
     const A = derive(a, wp), D = derive(d);
     const cost = attackCost(a, kind, atk);
