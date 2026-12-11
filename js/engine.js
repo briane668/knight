@@ -69,7 +69,7 @@ function erasOf(ids) {
 const hasEra = (f, id) => !!(f.isPlayer && f.eras && f.eras.has(id));
 
 const WIELD_HP = 2.2;
-const PLAYER_ACC = 12;
+const PLAYER_ACC = 22; // 擒拿、刀劍相抵取消後從 12 調高補回來
 // 戰場：有些房間的地形會改變戰鬥。acc 雙方命中、eva 雙方閃避倍率、dmg 怪物傷害倍率、gold 錢幣倍率
 const ARENAS = {
   dark:   { name: '黑暗', note: '火把快熄了：雙方命中 -12；錢幣 ×1.4', acc: -12, gold: 1.4, intro: '你的火把只剩一點火星。黑暗裡，你只聽得到牠的呼吸。' },
