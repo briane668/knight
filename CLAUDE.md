@@ -19,6 +19,7 @@
 | `js/pixel.js` | 像素繪製器 `PIX`：用形狀描述部位，逐格打光、抖色、描邊後輸出 PNG。騎士分層穿裝、所有武器（`WSPEC`）、所有怪物（`SPRITES`） |
 | `js/art.js` | 把部位組成角色（`MON`、`knightPx`），以及場景背景、傷口、斷肢、圖示（`itemIcon`） |
 | `js/ui.js` | 畫面與操作：城鎮、鐵匠、地圖、戰鬥動畫（`swing`、擒拿 `holdPose`、雙手持握 `linkHands`） |
+| `front.html`、`js/front.js` | 正面視角試作（只有食屍鬼）：鏡頭在騎士背後，戰鬥規則沿用 `Combat`。正式版不受影響 |
 | `tools/balance-sim.js` | 單場戰鬥平衡模擬 |
 | `tools/run-sim.js` | 整趟出征模擬（見下方） |
 | `tools/smoke.js` | 瀏覽器冒煙測試 |
@@ -96,7 +97,7 @@ node --check js/*.js
   - commit 訊息用繁中，不要寫模型名稱。
 - 使用者沒有要求就不要開 PR。
 - 線上試玩版是 claude.ai artifact，slug 是 `508868ee-6a10-4455-b623-1ad70d5a9854`。
-  - 用 `publish_files` 只上傳改過的 `index.html`、`js/*.js`；**不要上傳 `ref/`**。
+  - 用 `publish_files` 只上傳改過的 `index.html`、`front.html`、`js/*.js`；**不要上傳 `ref/`**。
   - 需要 `base_version`：先用 `get_artifact` 或 `list_files` 查目前版本。
 - 使用者的個人資訊（email 等）不可以寫進任何檔案或外部請求。
 
@@ -109,6 +110,7 @@ node --check js/*.js
   - 劍分三條路線、四個等級；斧、錘、長柄也各四級。
   - 雙手武器的左手握柄動作；刺擊類長柄的突刺動作。
 - 打擊停頓（`swing` 的 `res.stop`）、護甲磨損（`engine.js` 的 `wear`／`wearArmor`，碎裂後 `visEq` 把那件從圖上拿掉）。
+- 動態鏡頭：`ui.js` 的 `camSet`／`closeUp`，鏡頭層是 `#cam`（包住場景與特效層）。
 - 鎧甲獸人 `warorc`：用騎士的分層穿甲畫（`_skin: 'orc'`），裝備由 `run.js` 的 `ORC_KITS`／`dressOrc` 依深度隨機挑。
 - 怪物 18 隻：
   - 雜兵新增墓鼠、骷髏、剝皮獵犬、瘟疫醫生、敲鐘人、石像鬼。

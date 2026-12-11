@@ -1382,5 +1382,5 @@ const PIX = (() => {
   const snap = v => Math.round(v / PX) * PX;
   const blocks = list => list.map(([x, y, c, w = 1, h = 1]) => `<rect x="${snap(x)}" y="${snap(y)}" width="${PX * w}" height="${PX * h}" fill="${c}"/>`).join('');
 
-  return { PX, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, grip2, blocks, snap, has: m => !!SPRITES[m] };
+  return { PX, render, capsule, ellipse, poly, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, grip2, blocks, snap, has: m => !!SPRITES[m] };
 })();
