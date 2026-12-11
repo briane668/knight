@@ -3,7 +3,7 @@
 // 座標一律用角色自己的座標（跟向量版相同），PX 是一格像素佔幾個座標單位。
 
 const PIX = (() => {
-  const PX = 3;
+  const PX = 3, PX0 = PX;
   const INK = [11, 8, 6];
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.5);
@@ -40,6 +40,7 @@ const PIX = (() => {
   // ---------- 繪製 ----------
   // spec = { box:[x0,y0,x1,y1], layers:[{ shape, ramp:[hex...], line? }], detail(d) , hole? }
   function render(spec, opt = {}) {
+    const PX = spec.px || PX0; // 正面的大圖用比較細的格子（spec.px = 2）
     const [x0, y0, x1, y1] = spec.box;
     const W = Math.ceil((x1 - x0) / PX), H = Math.ceil((y1 - y0) / PX);
     const col = new Array(W * H).fill(null), id = new Int16Array(W * H).fill(-1);
@@ -204,6 +205,9 @@ const PIX = (() => {
   const CLOTH = ['#0c0a08', '#1a1511', '#2a221b', '#3b3027', '#4e4135', '#655546'];
   const QUILT = ['#120e09', '#262014', '#3a3020', '#50432d', '#685838', '#827048'];
   const HSKIN = ['#3a2218', '#5c3826', '#7e5036', '#a06a4a', '#bf8a64', '#d9a982', '#efc8a2'];
+  // 獸人的灰綠皮膚：穿上同一套分層護甲，露出來的臉和手換成這個色階
+  const OSKIN = ['#141a10', '#243020', '#36452c', '#4b5c3a', '#62744a', '#7d8f5e', '#9aac78'];
+  let SKN = HSKIN;
   const RED = ['#120303', '#2a0705', '#460c09', '#68130e', '#8c1b14', '#b02a1d', '#cc4430'];
   const GOLD = ['#2a1a06', '#5a3e12', '#8a6420', '#b88a34', '#e0b858', '#f6dc90'];
   const WOOD = ['#100905', '#22150a', '#382312', '#50341b', '#6a4826', '#865e33'];
@@ -254,8 +258,11 @@ const PIX = (() => {
   };
   const UNDER = { gambeson: { ramp: QUILT, pattern: quiltPat }, doublet: { ramp: VELVET }, jack: { ramp: JACK, pattern: (i, j) => ((i + j) % 4 === 0 || (i - j + 100) % 4 === 0 ? -2 : 0) }, none: { ramp: LINEN } };
   const under = eq => UNDER[eq.under] || UNDER.none;
-  const face = (x = 3, y = -190, rx = 12, ry = 16) => ({ shape: ellipse(x, y, rx, ry), ramp: HSKIN, bias: 0.15 });
-  const faceDetail = (d, dx = 0) => { d.set(12 + dx, -192, '#0b0806'); d.line(4 + dx, -198, 13 + dx, -197, '#2a1a10'); d.line(14 + dx, -188, 15 + dx, -184, '#7a4a30'); d.line(9 + dx, -179, 13 + dx, -179, '#3a1a10'); };
+  const face = (x = 3, y = -190, rx = 12, ry = 16) => ({ shape: ellipse(x, y, rx, ry), ramp: SKN, bias: 0.15 });
+  const faceDetail = (d, dx = 0) => {
+    if (SKN === OSKIN) { d.set(12 + dx, -192, '#d8a020'); d.line(3 + dx, -197, 14 + dx, -195, '#141a10'); d.line(8 + dx, -179, 14 + dx, -180, '#141a10'); d.force(9 + dx, -183, '#e8dcc0'); d.force(9 + dx, -186, '#e8dcc0'); d.force(14 + dx, -183, '#e8dcc0'); return; } // 黃眼、獠牙
+    d.set(12 + dx, -192, '#0b0806'); d.line(4 + dx, -198, 13 + dx, -197, '#2a1a10'); d.line(14 + dx, -188, 15 + dx, -184, '#7a4a30'); d.line(9 + dx, -179, 13 + dx, -179, '#3a1a10');
+  };
   const slit = (d, x0, x1, y, hi) => { d.line(x0, y, x1, y, '#030303'); d.line(x0, y + 1.2, x1, y + 1.2, '#030303'); if (hi) d.line(x0, y - 3, x1 - 2, y - 3, hi); };
   const holes = (d, xs, ys) => xs.forEach(x => ys.forEach(y => d.set(x, y, '#050505')));
   // 紋章外衣的顏色
@@ -264,7 +271,7 @@ const PIX = (() => {
   function headSpec(eq) {
     const H = eq.head || 'none', M = METAL[H] || STEEL;
     const L = [], det = [];
-    const coif = () => { L.push({ shape: ellipse(0, -172, 19, 8), ...MAILL }, { shape: ellipse(1, -189, 17, 21), ...MAILL }, { shape: ellipse(9, -189, 7, 10), ramp: HSKIN, line: false, bias: 0.2 }); det.push(d => { d.set(12, -191, '#0b0806'); d.line(13, -186, 14, -183, '#7a4a30'); }); };
+    const coif = () => { L.push({ shape: ellipse(0, -172, 19, 8), ...MAILL }, { shape: ellipse(1, -189, 17, 21), ...MAILL }, { shape: ellipse(9, -189, 7, 10), ramp: SKN, line: false, bias: 0.2 }); det.push(d => { d.set(12, -191, '#0b0806'); d.line(13, -186, 14, -183, '#7a4a30'); }); };
     const gorget = (y = -170) => L.push({ shape: ellipse(0, y, 17, 7), ramp: M, pattern: lames, bias: -0.04 });
     switch (H) {
       case 'none':
@@ -301,7 +308,7 @@ const PIX = (() => {
       }
       case 'bascinet':
         L.push({ shape: ellipse(0, -172, 21, 10), ...MAILL }, { shape: poly([[-17, -194], [-19, -172], [20, -172], [18, -184], [12, -186]], [0, 0]), ...MAILL });
-        L.push({ shape: ellipse(10, -188, 8, 11), ramp: HSKIN, line: false, bias: 0.25 });
+        L.push({ shape: ellipse(10, -188, 8, 11), ramp: SKN, line: false, bias: 0.25 });
         L.push({ shape: cut(ellipse(-1, -201, 16, 22, -18), (x, y) => y < -194 || x < -8), ramp: M });
         det.push(d => { d.set(12, -191, '#0b0806'); [-14, -8, -2, 4, 10, 16].forEach(x => d.set(x, -194, '#e0b858')); d.line(-10, -216, -4, -204, M[M.length - 1]); }); break;
       case 'hounskull':
@@ -440,7 +447,7 @@ const PIX = (() => {
     if (T === 'hauberk' || T === 'coatofplates') { up(MAILL, 1.04); lo(MAILL, 1.04); }
     if (T === 'haubergeon') { up(MAILL, 1.04); L.push({ shape: capsule(...pts[1], (pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2, 9.4 * s, 9 * s), ...MAILL, bias: bz }); }
     // 手：鎖子手套、皮手套或光手
-    const hand = T === 'hauberk' ? MAILL : A === 'none' ? { ramp: HSKIN, bias: 0.1 } : { ramp: LEATHER.slice(0, 5) };
+    const hand = T === 'hauberk' ? MAILL : A === 'none' ? { ramp: SKN, bias: 0.1 } : { ramp: LEATHER.slice(0, 5) };
     const hi = M[M.length - 1];
     switch (A) {
       case 'leather':
@@ -542,6 +549,7 @@ const PIX = (() => {
   }
 
   function knightSpec(eq, id) {
+    SKN = eq._skin === 'orc' ? OSKIN : HSKIN;
     if (id === 'head') return headSpec(eq);
     if (id === 'torso') return torsoSpec(eq);
     if (id === 'armL' || id === 'armR') return armSpec(eq, id);
@@ -1361,7 +1369,7 @@ const PIX = (() => {
   const SPRITES = { ghoul: GHOUL, butcher: BUTCHER, orc: ORCS, goblin: GOBLIN, zombie: ZOMBIE, cultist: CULTIST, bishop: BISHOP, rat: RAT, hound: HOUND, doctor: DOCTOR, ringer: RINGER, gargoyle: GARGOYLE, skeleton: SKELETON, ossuary: OSSUARY, stitched: STITCHED, abbess: ABBESS };
   const cache = {};
   function knightPart(eq, id, damaged = false) {
-    const key = 'k' + id + [eq.head, eq.under, eq.coat, eq.torso, eq.arms, eq.legs, eq.shield, eq._grip].join() + damaged;
+    const key = 'k' + id + [eq.head, eq.under, eq.coat, eq.torso, eq.arms, eq.legs, eq.shield, eq._grip, eq._skin].join() + damaged;
     if (cache[key]) return cache[key];
     const spec = knightSpec(eq, id);
     return cache[key] = render(spec, damaged && spec.hurt ? { hole: spec.hurt } : {});
@@ -1375,5 +1383,5 @@ const PIX = (() => {
   const snap = v => Math.round(v / PX) * PX;
   const blocks = list => list.map(([x, y, c, w = 1, h = 1]) => `<rect x="${snap(x)}" y="${snap(y)}" width="${PX * w}" height="${PX * h}" fill="${c}"/>`).join('');
 
-  return { PX, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, grip2, blocks, snap, has: m => !!SPRITES[m] };
+  return { PX, render, capsule, ellipse, poly, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, grip2, blocks, snap, has: m => !!SPRITES[m] };
 })();

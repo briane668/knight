@@ -61,6 +61,28 @@ function genMap() {
   return map;
 }
 
+// 鎧甲獸人的裝備：四個等級，每個欄位從同級或低一級裡隨便挑，所以每一隻都穿得不一樣
+const ORC_KITS = [
+  { name: '', head: ['none', 'cervelliere', 'kettle'], under: ['gambeson', 'none'], torso: ['none'], coat: ['none'], arms: ['none', 'leather'], legs: ['none'], weapon: ['woodaxe', 'cudgel', 'hatchet'] },
+  { name: '鎖甲', head: ['nasal', 'kettle', 'coif'], under: ['gambeson'], torso: ['haubergeon', 'hauberk'], coat: ['none', 'surcoat'], arms: ['leather'], legs: ['chausses', 'none'], weapon: ['bearded', 'morningstar', 'falchion'] },
+  { name: '鐵甲', head: ['bascinet', 'greathelm', 'kettle'], under: ['jack', 'gambeson'], torso: ['brigandine', 'coatofplates'], coat: ['none'], arms: ['splinted'], legs: ['splinted', 'poleyns'], weapon: ['daneaxe', 'warhammer', 'glaive'] },
+  { name: '板甲', head: ['sallet', 'barbute', 'greatbascinet'], under: ['gambeson'], torso: ['munition', 'globose'], coat: ['none'], arms: ['munition', 'earlyplate'], legs: ['tassets', 'munition'], weapon: ['pollaxe', 'maul', 'bardiche'] },
+];
+function dressOrc(m, tier) {
+  tier = clamp(tier, 0, ORC_KITS.length - 1);
+  const K = ORC_KITS[tier], low = ORC_KITS[Math.max(0, tier - 1)];
+  m.armor = {};
+  for (const slot of ['head', 'under', 'torso', 'coat', 'arms', 'legs']) {
+    const id = pick(Math.random() < 0.7 ? K[slot] : low[slot]);
+    if (ARMOR[slot][id]) m.armor[slot] = id;
+  }
+  const w = pick(K.weapon);
+  m.weapon = w;
+  for (const a of m.attacks) if (a.main) a.weapon = w;
+  if (K.name) m.name = K.name + m.name.replace('鎧甲', '');
+  m.terror += tier * 2;
+}
+
 // 依深度與詞綴做出一隻怪
 // opt.up：區域額外加的強度；opt.force：指定詞綴；opt.name：首領的名字
 function makeMonster(id, row, nAffix, opt = {}) {
@@ -80,6 +102,7 @@ function makeMonster(id, row, nAffix, opt = {}) {
   m.name = opt.name || names.join('') + m.name;
   m.affixes = keys.map(k => AFFIXES[k]);
   m.id = id;
+  if (id === 'warorc') dressOrc(m, Math.floor((opt.up || 0) + row / 4 + Math.random() * 1.6 - 0.4));
   if (opt.intro) m.intro = opt.intro;
   return m;
 }
@@ -100,7 +123,7 @@ function newHero(build) {
 const REGIONS = {
   crypt: {
     name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢，死人從墳裡爬了出來，哥布林跟著來撿剩的。老鼠吃死人吃到跟狗一樣大，最深的墓室裡還有骷髏守著門。', up: 0, extra: 0,
-    foes: [['ghoul', 32], ['zombie', 22], ['goblin', 18], ['rat', 20], ['skeleton', 8]],
+    foes: [['ghoul', 36], ['zombie', 28], ['goblin', 26], ['skeleton', 10]], // 墓鼠先拿掉：以人形、有血肉的怪物為主
     boss: { id: 'ghoul', name: '食屍鬼之母', force: ['huge', 'rotten', 'frenzied'], up: 1, say: '巢穴最深處，一個腫脹的身影從骨堆裡站了起來。' },
     // 第一次一定是 boss；打倒之後，再來會從 bosses 裡隨機挑一個
     alts: [
@@ -110,7 +133,7 @@ const REGIONS = {
   },
   abattoir: {
     name: '廢棄屠宰場', note: '鎮上的舊屠宰場，十年前就關了。最近夜裡又傳出剁肉的聲音，還有獸人在門口站崗。被剝了皮的狗在院子裡遊蕩，一個戴鳥嘴面具的醫生在裡面「看診」。', up: 1, extra: 1, needs: 'crypt',
-    foes: [['orc', 34], ['hound', 20], ['doctor', 16], ['ghoul', 12], ['zombie', 8], ['goblin', 10]],
+    foes: [['orc', 18], ['warorc', 20], ['hound', 20], ['doctor', 16], ['ghoul', 12], ['zombie', 8], ['goblin', 10]],
     boss: { id: 'butcher', name: '屠宰者', force: [], up: 0, say: '鐵鉤上掛滿了東西。最大的那個轉過身來。' },
     alts: [
       { id: 'stitched', name: '縫合巨人', say: '冷藏室的門被從裡面撞開。走出來的東西身上有好幾種顏色的皮，每一塊都用粗麻線縫在一起。' },
@@ -119,7 +142,7 @@ const REGIONS = {
   },
   abbey: {
     name: '無聲修道院', note: '山上的修道院。主教上個月帶著修士們走進去之後，鐘聲就停了。最近又開始響，但沒有人在敲——至少不是活人在敲。屋簷上的石像鬼也不在原來的位置了。', up: 2, extra: 1, needs: 'abattoir', final: true,
-    foes: [['cultist', 42], ['gargoyle', 12], ['ringer', 8], ['zombie', 12], ['ghoul', 10], ['orc', 8], ['doctor', 8]],
+    foes: [['cultist', 42], ['gargoyle', 12], ['ringer', 8], ['zombie', 12], ['ghoul', 10], ['orc', 4], ['warorc', 10], ['doctor', 8]],
     boss: { id: 'bishop', name: '主教', force: [], up: 0, say: '祭壇前跪著一個穿白袍的人。他站起來轉過身，金冠底下那張臉，從中間慢慢裂開了。' },
     alts: [
       { id: 'abbess', name: '修道院長', say: '唱詩班的位置上只坐著一個人。她蒙著黑紗，一直在唱，聲音從四面八方的牆裡傳出來。' },

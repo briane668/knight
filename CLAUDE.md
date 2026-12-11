@@ -5,6 +5,7 @@
 ## 專案是什麼
 - 黑暗恐怖風格的回合制 roguelike：鎧甲騎士在鎮上接委託、找鐵匠買裝備，然後出征三個區域的地牢。
 - 戰鬥時可以選部位砍；手腳會被斬斷。
+- **戰鬥畫面是正面視角**（`VIEW = 'front'`）：鏡頭在騎士背後，騎士背影在左下，怪物迎面站在中間偏右。舊的側面畫面還在，`VIEW = 'side'` 可以切回去。
 - 純靜態 HTML + JS，沒有建置步驟、沒有套件：直接用瀏覽器開 `index.html` 就能玩。
 - 介面文字、敘事、程式註解、commit 訊息都用**繁體中文**；回覆使用者也用繁體中文。
 
@@ -20,12 +21,28 @@
 | `js/icons.js` | 介面圖示 `ICONS`：16×16 字元像素圖，自動描邊；`ICONS.img(名稱, 'm')` 輸出 `<img>`。戰鬥行動、擒拿與時刻選項、意圖、部位、城鎮分頁、地圖房間、資源都用它 |
 | `js/art.js` | 把部位組成角色（`MON`、`knightPx`），以及場景背景、傷口、斷肢、圖示（`itemIcon`） |
 | `js/ui.js` | 畫面與操作：城鎮、鐵匠、地圖、戰鬥動畫（`swing`、擒拿 `holdPose`、雙手持握 `linkHands`） |
+| `js/front/base.js` | 正面視角：`VIEW` 開關、怪物登記表 `FRONT_MON`、共用色階 `FRONT.R`、花紋 `FRONT.pat`、`vol`／`cut`／`union` |
+| `js/front/knight.js` | 騎士背影 `FRONT.knight(eq)`：每件頭盔（`HEAD`）、身甲（`TORSO`）、外衣（`COAT`）、臂甲、盾牌內側、腿裙都有背面畫法 |
+| `js/front/human.js` | 人形骨架 `FRONT.human(cfg)`：給頭、身體、手腳材質就組出正面怪物。預設是戰鬥姿態（屈膝、張腳、壓低、舉武器），`geo: { stance: 'stand' }` 改回直立、`crouch` 調蹲低程度 |
+| `js/front/<怪物>.js` | 每隻正面怪物一個檔：所有人形怪物都已有正面圖（鎧甲獸人 `warorc.js` 用 `FRONT.orcBody` 依護甲類別換材質） |
+| `front.html`、`js/front.js` | 最早的正面試作頁，已被正式版取代，留作參考 |
 | `tools/balance-sim.js` | 單場戰鬥平衡模擬 |
 | `tools/run-sim.js` | 整趟出征模擬（見下方） |
 | `tools/smoke.js` | 瀏覽器冒煙測試 |
+| `tools/front-preview.js` | 正面視角預覽截圖 |
+| `tools/knight-gallery.js` | 騎士背影圖鑑：一個欄位的每件護甲排在一起 |
 | `ref/armor/` | 使用者提供的盔甲參考圖。**有版權：留在 repo，但不可以發布到 artifact** |
 
-- 腳本載入順序：`sfx → data → engine → run → pixel → icons → art → ui`，全部是全域變數。
+- 腳本載入順序：`sfx → data → engine → run → pixel → icons → front/base → front/knight → front/human → front/<怪物> → art → ui`，全部是全域變數。
+
+## 正面視角改版（進行中）
+- 第一階段已完成：正面場景 `ART.sceneFront`、正面出手 `ui.js` 的 `frontSwing`、命中流程 `landHit`。擒拿的專屬動作在正面視角先用一般揮砍代替。
+- 還沒有正面圖的怪物，先用側面圖（`MON`）翻面頂著。新增正面怪物：在 `js/front/` 加檔、登記到 `FRONT_MON`、在 `index.html` 載入。
+- **省 token**：做正面的工作時，不必讀 `pixel.js` 的怪物段落與 `art.js` 的 `MON`（那是側面舊圖），只在需要參考外型時讀該怪物那一段。
+- 第二階段（樣板）：正面的圖用細格子，部位 spec 加 `px: 2`（`PIX.render` 支援）。食屍鬼已照這個標準重畫；騎士背影改成倒三角、收腰，布料有皺褶（`vol`、`folds`）。
+- 預覽工具：`node tools/front-preview.js ghoul 輸出.png '{"armR":"severed"}' zoom`（最後一個參數 `zoom` 放大怪物、`knight` 放大騎士）。畫圖時用它反覆看。
+- 第三階段已完成：騎士背影逐件護甲。新增護甲時，除了 `pixel.js`（鐵匠圖示與側面），也要在 `knight.js` 補背面畫法。圖鑑：`node tools/knight-gallery.js head 輸出.png`（欄位 head／torso／arms／coat／shield）。預覽工具可用環境變數 `EQ='{...}'` 指定騎士裝備。
+- 第四階段：人形、有血肉的怪物已全部改正面（食屍鬼、殭屍、哥布林、獸人、鎧甲獸人、修道士、屠夫、主教、瘟疫醫生、敲鐘人、縫合巨人、院長）。還沒做：骷髏、骨堆、剝皮獵犬、石像鬼。墓鼠暫時從雜兵表與 `OPEN_FOES` 拿掉（資料保留）。注意 `PIX.blocks` 的寬高單位是 3 像素。
 - `engine.js` 和 `run.js` 結尾有 `module.exports`，模擬工具會用 `eval` 讀進來。
 
 ## 存檔
@@ -92,7 +109,7 @@ node --check js/*.js
 - 雲端環境已經裝好 Playwright 與 Chromium，`require('playwright')` 直接可用，不要重裝。
 
 ## 目前的平衡基準（改數值後對照）
-- 整趟出征通關率（預設長劍／釘頭錘／巨劍）：墓園 77/76/90%、屠宰場 33/27/48%、修道院 4/2/13%。
+- 整趟出征通關率（預設長劍／釘頭錘／巨劍）：墓園 76/76/87%、屠宰場 29/27/44%、修道院 4/3/11%。
   - 模擬用的是一級騎士；實際玩家到後面的區域已經升級。
 - 首領勝率（滿血、多 6 點屬性）：主線首領 93–99%，新首領與變種 86–98%。
 - 武器同類同級的通關率要接近；等級越高越好（例：長柄 71–74 / 85–89 / 86–90 / 95–97%）。
@@ -102,7 +119,7 @@ node --check js/*.js
   - commit 訊息用繁中，不要寫模型名稱。
 - 使用者沒有要求就不要開 PR。
 - 線上試玩版是 claude.ai artifact，slug 是 `508868ee-6a10-4455-b623-1ad70d5a9854`。
-  - 用 `publish_files` 只上傳改過的 `index.html`、`js/*.js`；**不要上傳 `ref/`**。
+  - 用 `publish_files` 只上傳改過的 `index.html`、`front.html`、`js/*.js`；**不要上傳 `ref/`**。
   - 需要 `base_version`：先用 `get_artifact` 或 `list_files` 查目前版本。
 - 使用者的個人資訊（email 等）不可以寫進任何檔案或外部請求。
 
@@ -114,7 +131,10 @@ node --check js/*.js
 - 武器：
   - 劍分三條路線、四個等級；斧、錘、長柄也各四級。
   - 雙手武器的左手握柄動作；刺擊類長柄的突刺動作。
-- 怪物 17 隻：
+- 打擊停頓（`swing` 的 `res.stop`）、護甲磨損（`engine.js` 的 `wear`／`wearArmor`，碎裂後 `visEq` 把那件從圖上拿掉）。
+- 鏡頭層 `#cam`（包住場景與特效層），`ui.js` 的 `camSet` 在寬螢幕稍微拉近。特寫鏡頭試過、效果不好，已拿掉。
+- 鎧甲獸人 `warorc`：用騎士的分層穿甲畫（`_skin: 'orc'`），裝備由 `run.js` 的 `ORC_KITS`／`dressOrc` 依深度隨機挑。
+- 怪物 18 隻：
   - 雜兵新增墓鼠、骷髏、剝皮獵犬、瘟疫醫生、敲鐘人、石像鬼。
   - 首領池：每區 3 隻，各有第二階段。
 

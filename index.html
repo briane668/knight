@@ -175,7 +175,10 @@ th{color:var(--mute);font-weight:600}
 .keys{color:var(--mute);font-size:13px;margin:8px 0 0}
 .shake{animation:shake .4s}
 #fx{pointer-events:none}
+.cam{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
 .jolt{animation:jolt .22s}
+.jolt.big{animation:joltBig .38s}
+@keyframes joltBig{15%{transform:translate(10px,6px)}35%{transform:translate(-9px,-4px)}55%{transform:translate(6px,3px)}75%{transform:translate(-3px,-1px)}}
 @keyframes jolt{25%{transform:translate(5px,3px)}55%{transform:translate(-4px,-2px)}80%{transform:translate(2px,1px)}}
 .breathe{animation:breathe 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
 .breathe.slow{animation-duration:3.4s}
@@ -354,7 +357,7 @@ body:has(#fight:not([hidden])) header{display:none}
 #mute{width:44px;height:44px;bottom:12px;right:10px}
 #tip{position:fixed;z-index:60;pointer-events:none;max-width:260px;background:#15110de8;border:1px solid #4a3f33;border-radius:4px;padding:5px 8px;font-size:12px;line-height:1.45;color:var(--ink);box-shadow:0 4px 14px #000a}
 #tip b{display:block;font-size:13px;color:#f0e4cc}
-@media(max-width:700px){.hud{flex-wrap:wrap}.hud .mid{order:3;flex-basis:100%}.hud .plate{width:calc(50% - 5px)}.ib{width:46px;height:46px}.ib .ico{width:30px;height:30px}.cap{top:208px;width:94vw}.cap p{font-size:13px}#pe{order:0}}
+@media(max-width:700px){.hud{flex-wrap:wrap}.hud .mid{order:3;flex-basis:100%}.hud .plate{width:calc(50% - 5px)}.ib{width:46px;height:46px}.ib .ico{width:30px;height:30px}.cap{top:250px;width:94vw}.cap p{font-size:13px}#pe{order:0}.ib{width:42px;height:42px}.ib .ico{width:28px;height:28px}.logbtn,#mute{bottom:76px}#fight .log{bottom:124px}}
 
 /* 城鎮與地圖：圖示 */
 .stock{display:flex;gap:12px;align-items:center}
@@ -371,6 +374,7 @@ body:has(#fight:not([hidden])) header{display:none}
 <div class="wrap">
   <header>
     <h1>黑暗地牢騎士</h1>
+    <a href="front.html" style="float:right;font-size:12px;color:#8a8070">正面視角試作</a>
     <p id="sub">整備你的騎士，選擇對手，然後步入黑暗。</p>
   </header>
 
@@ -430,7 +434,7 @@ body:has(#fight:not([hidden])) header{display:none}
 
   <main id="fight" hidden>
     <div class="scene" id="scene">
-      <div class="stage"><div id="scenesvg"></div><svg id="fx" viewBox="0 -90 800 470" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg></div>
+      <div class="stage" id="stage"><div class="cam" id="cam"><div id="scenesvg"></div><svg id="fx" viewBox="0 -90 800 470" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg></div></div>
       <div class="flash" id="flash"></div>
       <div class="hud">
         <div class="plate" id="pp"></div>
@@ -452,6 +456,21 @@ body:has(#fight:not([hidden])) header{display:none}
 <script src="js/run.js"></script>
 <script src="js/pixel.js"></script>
 <script src="js/icons.js"></script>
+<script src="js/front/base.js"></script>
+<script src="js/front/knight.js"></script>
+<script src="js/front/human.js"></script>
+<script src="js/front/ghoul.js"></script>
+<script src="js/front/zombie.js"></script>
+<script src="js/front/goblin.js"></script>
+<script src="js/front/orc.js"></script>
+<script src="js/front/cultist.js"></script>
+<script src="js/front/butcher.js"></script>
+<script src="js/front/bishop.js"></script>
+<script src="js/front/doctor.js"></script>
+<script src="js/front/ringer.js"></script>
+<script src="js/front/stitched.js"></script>
+<script src="js/front/abbess.js"></script>
+<script src="js/front/warorc.js"></script>
 <script src="js/art.js"></script>
 <script src="js/ui.js"></script>
 </body>
