@@ -175,14 +175,6 @@
       tween(280, k => { const d = v * k * 6; setA(l, { x1: at.x + Math.cos(a) * d, y1: at.y + Math.sin(a) * d, x2: at.x + Math.cos(a) * (d + 8), y2: at.y + Math.sin(a) * (d + 8), opacity: 1 - k }); }).then(() => l.remove());
     }
   }
-  // 特寫：鏡頭往命中點推近
-  async function closeUp(at, z, hold) {
-    const c = $('cam'), r = $('stage').getBoundingClientRect(), m = $('scene').getScreenCTM();
-    c.style.transformOrigin = `${(m.a * at.x + m.e - r.left) / r.width * 100}% ${(m.d * at.y + m.f - r.top) / r.height * 100}%`;
-    c.style.transition = 'transform .12s ease-out'; c.style.transform = `scale(${z})`;
-    await wait(hold);
-    c.style.transition = 'transform .45s ease-in-out'; c.style.transform = '';
-  }
   function addWound(id, at) {
     const g = partEl(id); if (!g) return;
     const sw = g.querySelector('.sw'); let q = $('scene').createSVGPoint(); q.x = at.x + rnd(-10, 10); q.y = at.y + rnd(-10, 10);
@@ -266,10 +258,9 @@
             shake(sev || crit);
             if (crit) pop('暴擊！', at, '#ffcf4a', true);
             if (n) pop('-' + n, { x: at.x + 30, y: at.y + 10 }, '#ff8a6a');
-            if (sev) { closeUp(at, 1.9, 1400); await sever(sev.part); }
+            if (sev) await sever(sev.part);
             else {
               SFX.flesh(ev.power); spray(at, ev.power ? 14 : 9, false); addWound(part, at);
-              if (crit) closeUp(at, 1.5, 450);
               if (brk) { SFX.crack(); draw(); }
             }
           } else if (blocked) { SFX.clang(); sparks(at); pop('格擋', at, '#c9d4dc'); }

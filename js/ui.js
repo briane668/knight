@@ -404,14 +404,6 @@
     if (still.matches || !ms) return camSet(c);
     await tween(ms, k => { if (id === camId) { const e = easeOut(k); camSet({ x: lerp(a.x, c.x, e), y: lerp(a.y, c.y, e), z: lerp(a.z, c.z, e) }); } });
   }
-  // 特寫：at 是特效層座標
-  async function closeUp(at, z, hold) {
-    const id = camId + 1, c0 = cam0();
-    await camTo({ x: lerp(c0.x, at.x, 0.8), y: lerp(c0.y, at.y, 0.8), z: z * c0.z }, 110);
-    await wait(hold);
-    if (camId === id) camTo(c0, 420);
-  }
-
   // 不做停頓的動作（擒拿等）直接結算命中
   const now = r => (r && r.go ? r.go() : r) || {};
   // 打在護甲上：火花、刮痕；凹陷時多一道深痕；碎裂時鐵片飛散、整片從身上消失
@@ -822,8 +814,6 @@
         return r || { big: arm && arm.broke };
         } };
         function land() {
-        const at0 = spot(def, part);
-        if (sevNow) closeUp(at0, 2.1, 1300); else if (crit) closeUp(at0, 1.7, 450); else if (arm && arm.broke) closeUp(spot(def, arm.part), 1.7, 600);
         if (arm) armorFx(def, arm, spot(def, arm.part), dir, ev.power);
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
