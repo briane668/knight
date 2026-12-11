@@ -22,7 +22,8 @@
 | `js/ui.js` | 畫面與操作：城鎮、鐵匠、地圖、戰鬥動畫（`swing`、擒拿 `holdPose`、雙手持握 `linkHands`） |
 | `js/front/base.js` | 正面視角：`VIEW` 開關、怪物登記表 `FRONT_MON`、共用色階 `FRONT.R`、花紋 `FRONT.pat`、`vol`／`cut`／`union` |
 | `js/front/knight.js` | 騎士背影 `FRONT.knight(eq)`：每件頭盔（`HEAD`）、身甲（`TORSO`）、外衣（`COAT`）、臂甲、盾牌內側、腿裙都有背面畫法 |
-| `js/front/<怪物>.js` | 每隻正面怪物一個檔（目前只有 `ghoul.js`）。部位格式同 `MON`，加 `front: true`、`scale` |
+| `js/front/human.js` | 人形骨架 `FRONT.human(cfg)`：給頭、身體、手腳材質就組出正面怪物 |
+| `js/front/<怪物>.js` | 每隻正面怪物一個檔：食屍鬼、殭屍、哥布林、獸人（`FRONT.orcBody`）、修道士 |
 | `front.html`、`js/front.js` | 最早的正面試作頁，已被正式版取代，留作參考 |
 | `tools/balance-sim.js` | 單場戰鬥平衡模擬 |
 | `tools/run-sim.js` | 整趟出征模擬（見下方） |
@@ -31,7 +32,7 @@
 | `tools/knight-gallery.js` | 騎士背影圖鑑：一個欄位的每件護甲排在一起 |
 | `ref/armor/` | 使用者提供的盔甲參考圖。**有版權：留在 repo，但不可以發布到 artifact** |
 
-- 腳本載入順序：`sfx → data → engine → run → pixel → front/base → front/knight → front/<怪物> → art → ui`，全部是全域變數。
+- 腳本載入順序：`sfx → data → engine → run → pixel → front/base → front/knight → front/human → front/<怪物> → art → ui`，全部是全域變數。
 
 ## 正面視角改版（進行中）
 - 第一階段已完成：正面場景 `ART.sceneFront`、正面出手 `ui.js` 的 `frontSwing`、命中流程 `landHit`。擒拿的專屬動作在正面視角先用一般揮砍代替。
@@ -40,7 +41,7 @@
 - 第二階段（樣板）：正面的圖用細格子，部位 spec 加 `px: 2`（`PIX.render` 支援）。食屍鬼已照這個標準重畫；騎士背影改成倒三角、收腰，布料有皺褶（`vol`、`folds`）。
 - 預覽工具：`node tools/front-preview.js ghoul 輸出.png '{"armR":"severed"}' zoom`（最後一個參數 `zoom` 放大怪物、`knight` 放大騎士）。畫圖時用它反覆看。
 - 第三階段已完成：騎士背影逐件護甲。新增護甲時，除了 `pixel.js`（鐵匠圖示與側面），也要在 `knight.js` 補背面畫法。圖鑑：`node tools/knight-gallery.js head 輸出.png`（欄位 head／torso／arms／coat／shield）。預覽工具可用環境變數 `EQ='{...}'` 指定騎士裝備。
-- 接下來：第四階段怪物逐隻改正面。
+- 第四階段進行中：以人形、有血肉的怪物優先。剩下屠夫、主教、瘟疫醫生、敲鐘人、縫合巨人、院長、鎧甲獸人（可用 `FRONT.orcBody` 疊護甲）。墓鼠暫時從雜兵表與 `OPEN_FOES` 拿掉（資料保留）。
 - `engine.js` 和 `run.js` 結尾有 `module.exports`，模擬工具會用 `eval` 讀進來。
 
 ## 存檔
