@@ -17,22 +17,22 @@ function playRun(build) {
     const hpR = (run.hp ?? d.maxHP) / d.maxHP;
     if (run.potions && hpR < 0.5) { run.potions--; heal(run, Math.round(d.maxHP * 0.4)); }
     const row = run.map[r];
-    const pref = t => ({ camp: hpR < 0.6 || fractures(run).length ? 5 : 1, shop: run.gold >= 30 ? 3 : 0, event: 2, fight: hpR > 0.6 ? 3 : 1, elite: hpR > 0.8 ? 4 : 0, boss: 9 })[t];
+    const pref = t => ({ camp: hpR < 0.6 || fractures(run).length ? 5 : 1, shop: run.gold >= 30 ? 3 : 0, event: 2, trap: 1, chest: 2, shrine: 2, fight: hpR > 0.6 ? 3 : 1, elite: hpR > 0.8 ? 4 : 0, boss: 9 })[t];
     const node = row.slice().sort((a, b) => pref(b.type) - pref(a.type))[0];
     run.row = r;
     if (['fight', 'elite', 'boss'].includes(node.type)) {
       const mon = runMonster(run, node), id = mon.id;
       const c = new Combat({ attrs: run.attrs, eq: run.eq }, id, mon, run); let g = 0;
-      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : 'finish') : c.doRound(skilled(c));
+      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : c.moment.type === 'execute' ? c.execOptions()[0].id : 'finish') : c.doRound(skilled(c));
       if (c.over !== 'win') return { dead: r, run };
       absorbFight(run, c); gainXP(run, XP_FOR[node.type]);
       if (node.type === 'boss') return { win: true, run };
-      run.gold += fightGold(run, node.type === 'elite');
+      run.gold += Math.round(fightGold(run, node.type === 'elite') * ((ARENAS[node.arena] || {}).gold || 1));
       tidy(run);
     } else if (node.type === 'camp') {
       if (fractures(run).length && hpR > 0.4) { run.parts = {}; heal(run, Math.round(d.maxHP * 0.2)); } else { heal(run, Math.round(d.maxHP * 0.5)); calm(run, 15); }
-    } else if (node.type === 'event') {
-      const ev = pick(EVENTS); const ch = ev.choices.filter(c => !c.ok || c.ok(run)); pick(ch).go(run); tidy(run);
+    } else if (['event', 'trap', 'chest', 'shrine'].includes(node.type)) {
+      const ev = pickEvent(run, node.type); const ch = ev.choices.filter(c => !c.ok || c.ok(run)); pick(ch).go(run); tidy(run);
     } else if (node.type === 'shop') {
       for (const o of shopStock(run)) if (run.gold >= o.price && o.kind !== 'weapon') { run.gold -= o.price; if (o.kind === 'setbone') run.parts = {}; else take(run, o); }
       tidy(run);
@@ -61,7 +61,7 @@ if (process.argv[3] === 'bosses') {
     for (let i = 0; i < 1000; i++) {
       const run = newRun(newHero(DEFAULT_BUILD), REGION); run.bossIx = ix; run.points = 6; tidy(run); run.row = RUN_ROWS - 1;
       const mon = runMonster(run, { type: 'boss' }), c = new Combat({ attrs: run.attrs, eq: run.eq }, mon.id, mon, run); let g = 0;
-      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : 'finish') : c.doRound(skilled(c));
+      while (!c.over && g++ < 200) c.grab ? c.doGrab('cut') : c.moment ? c.doMoment(c.moment.type === 'bind' ? 'knee' : c.moment.type === 'execute' ? c.execOptions()[0].id : 'finish') : c.doRound(skilled(c));
       if (c.over === 'win') { w++; hp += c.p.hp / derive(c.p).maxHP; }
     }
     console.log(B.name.padEnd(8), '勝率', (w / 10).toFixed(0) + '%', ' 贏時剩血', (w ? hp / w * 100 : 0).toFixed(0) + '%');

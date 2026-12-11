@@ -36,6 +36,9 @@ const ROOMS = {
   event: { name: '事件', icon: '?', note: '黑暗裡有什麼東西。' },
   camp:  { name: '營火', icon: '▲', note: '休息，或是把骨頭接回去。' },
   shop:  { name: '商人', icon: '$', note: '用錢幣換東西。' },
+  trap:  { name: '陷阱', icon: '⚠', note: '機關。看屬性過關，失敗會受傷或骨折。' },
+  chest: { name: '寶箱', icon: '▣', note: '可能有錢、補給或遺物，也可能有機關。' },
+  shrine:{ name: '神龕', icon: '✝', note: '付出代價，換取祝福。' },
   boss:  { name: '首領', icon: '♛', note: '這一層的主人。' },
 };
 
@@ -51,13 +54,42 @@ function genMap() {
     let types;
     if (r === RUN_ROWS - 2) types = ['camp', pick(['shop', 'event'])]; // 首領前一定有營火可選
     else {
-      const w = [['fight', 40], ['event', 25], ['elite', r >= 2 ? 14 : 0], ['shop', r >= 2 ? 10 : 0], ['camp', r >= 3 ? 12 : 0]];
+      const w = [['fight', 38], ['event', 17], ['trap', 8], ['chest', 8], ['shrine', r >= 2 ? 6 : 0], ['elite', r >= 2 ? 14 : 0], ['shop', r >= 2 ? 10 : 0], ['camp', r >= 3 ? 12 : 0]];
       types = [];
       while (types.length < n) { const t = wpick(w); if (!types.includes(t) || t === 'fight') types.push(t); }
       if (!types.includes('fight') && !types.includes('elite')) types[0] = 'fight'; // 每列至少有一場仗可打
     }
     map.push(shuffle(types).map(type => ({ type })));
   }
+  return map;
+}
+
+// 鎧甲獸人的裝備：四個等級，每個欄位從同級或低一級裡隨便挑，所以每一隻都穿得不一樣
+const ORC_KITS = [
+  { name: '', head: ['none', 'cervelliere', 'kettle'], under: ['gambeson', 'none'], torso: ['none'], coat: ['none'], arms: ['none', 'leather'], legs: ['none'], weapon: ['woodaxe', 'cudgel', 'hatchet'] },
+  { name: '鎖甲', head: ['nasal', 'kettle', 'coif'], under: ['gambeson'], torso: ['haubergeon', 'hauberk'], coat: ['none', 'surcoat'], arms: ['leather'], legs: ['chausses', 'none'], weapon: ['bearded', 'morningstar', 'falchion'] },
+  { name: '鐵甲', head: ['bascinet', 'greathelm', 'kettle'], under: ['jack', 'gambeson'], torso: ['brigandine', 'coatofplates'], coat: ['none'], arms: ['splinted'], legs: ['splinted', 'poleyns'], weapon: ['daneaxe', 'warhammer', 'glaive'] },
+  { name: '板甲', head: ['sallet', 'barbute', 'greatbascinet'], under: ['gambeson'], torso: ['munition', 'globose'], coat: ['none'], arms: ['munition', 'earlyplate'], legs: ['tassets', 'munition'], weapon: ['pollaxe', 'maul', 'bardiche'] },
+];
+function dressOrc(m, tier) {
+  tier = clamp(tier, 0, ORC_KITS.length - 1);
+  const K = ORC_KITS[tier], low = ORC_KITS[Math.max(0, tier - 1)];
+  m.armor = {};
+  for (const slot of ['head', 'under', 'torso', 'coat', 'arms', 'legs']) {
+    const id = pick(Math.random() < 0.7 ? K[slot] : low[slot]);
+    if (ARMOR[slot][id]) m.armor[slot] = id;
+  }
+  const w = pick(K.weapon);
+  m.weapon = w;
+  for (const a of m.attacks) if (a.main) a.weapon = w;
+  if (K.name) m.name = K.name + m.name.replace('鎧甲', '');
+  m.terror += tier * 2;
+}
+
+// 戰場地形：第二列以後的戰鬥，約三成在特殊地形上；每個區域有自己常見的地形
+const REGION_ARENAS = { crypt: [['dark', 3], ['chapel', 2], ['narrow', 2], ['miasma', 1]], abattoir: [['blood', 3], ['miasma', 2], ['narrow', 2], ['moon', 1]], abbey: [['chapel', 2], ['moon', 2], ['dark', 2], ['blood', 1]] };
+function arenas(map, region) {
+  map.forEach((row, r) => row.forEach(n => { if (r >= 1 && (n.type === 'fight' || n.type === 'elite') && Math.random() < 0.32) n.arena = wpick(REGION_ARENAS[region] || REGION_ARENAS.crypt); }));
   return map;
 }
 
@@ -80,6 +112,7 @@ function makeMonster(id, row, nAffix, opt = {}) {
   m.name = opt.name || names.join('') + m.name;
   m.affixes = keys.map(k => AFFIXES[k]);
   m.id = id;
+  if (id === 'warorc') dressOrc(m, Math.floor((opt.up || 0) + row / 4 + Math.random() * 1.6 - 0.4));
   if (opt.intro) m.intro = opt.intro;
   return m;
 }
@@ -100,7 +133,7 @@ function newHero(build) {
 const REGIONS = {
   crypt: {
     name: '墓園地窖', note: '城外的老墓園底下。食屍鬼在棺材之間築了巢，死人從墳裡爬了出來，哥布林跟著來撿剩的。老鼠吃死人吃到跟狗一樣大，最深的墓室裡還有骷髏守著門。', up: 0, extra: 0,
-    foes: [['ghoul', 32], ['zombie', 22], ['goblin', 18], ['rat', 20], ['skeleton', 8]],
+    foes: [['ghoul', 36], ['zombie', 28], ['goblin', 26], ['skeleton', 10]], // 墓鼠先拿掉：以人形、有血肉的怪物為主
     boss: { id: 'ghoul', name: '食屍鬼之母', force: ['huge', 'rotten', 'frenzied'], up: 1, say: '巢穴最深處，一個腫脹的身影從骨堆裡站了起來。' },
     // 第一次一定是 boss；打倒之後，再來會從 bosses 裡隨機挑一個
     alts: [
@@ -110,7 +143,7 @@ const REGIONS = {
   },
   abattoir: {
     name: '廢棄屠宰場', note: '鎮上的舊屠宰場，十年前就關了。最近夜裡又傳出剁肉的聲音，還有獸人在門口站崗。被剝了皮的狗在院子裡遊蕩，一個戴鳥嘴面具的醫生在裡面「看診」。', up: 1, extra: 1, needs: 'crypt',
-    foes: [['orc', 34], ['hound', 20], ['doctor', 16], ['ghoul', 12], ['zombie', 8], ['goblin', 10]],
+    foes: [['orc', 18], ['warorc', 20], ['hound', 20], ['doctor', 16], ['ghoul', 12], ['zombie', 8], ['goblin', 10]],
     boss: { id: 'butcher', name: '屠宰者', force: [], up: 0, say: '鐵鉤上掛滿了東西。最大的那個轉過身來。' },
     alts: [
       { id: 'stitched', name: '縫合巨人', say: '冷藏室的門被從裡面撞開。走出來的東西身上有好幾種顏色的皮，每一塊都用粗麻線縫在一起。' },
@@ -119,7 +152,7 @@ const REGIONS = {
   },
   abbey: {
     name: '無聲修道院', note: '山上的修道院。主教上個月帶著修士們走進去之後，鐘聲就停了。最近又開始響，但沒有人在敲——至少不是活人在敲。屋簷上的石像鬼也不在原來的位置了。', up: 2, extra: 1, needs: 'abattoir', final: true,
-    foes: [['cultist', 42], ['gargoyle', 12], ['ringer', 8], ['zombie', 12], ['ghoul', 10], ['orc', 8], ['doctor', 8]],
+    foes: [['cultist', 42], ['gargoyle', 12], ['ringer', 8], ['zombie', 12], ['ghoul', 10], ['orc', 4], ['warorc', 10], ['doctor', 8]],
     boss: { id: 'bishop', name: '主教', force: [], up: 0, say: '祭壇前跪著一個穿白袍的人。他站起來轉過身，金冠底下那張臉，從中間慢慢裂開了。' },
     alts: [
       { id: 'abbess', name: '修道院長', say: '唱詩班的位置上只坐著一個人。她蒙著黑紗，一直在唱，聲音從四面八方的牆裡傳出來。' },
@@ -134,7 +167,7 @@ const regionOpen = (town, id) => !REGIONS[id].needs || town.cleared[REGIONS[id].
 function newRun(hero, region = 'crypt', cleared = false) {
   const h = clone(hero), alts = REGIONS[region].alts || [];
   return {
-    ...h, v: 2, region, bossIx: cleared ? Math.floor(Math.random() * (alts.length + 1)) : 0, row: -1, map: genMap(), hp: null, relics: [], kills: 0, over: null,
+    ...h, v: 2, region, bossIx: cleared ? Math.floor(Math.random() * (alts.length + 1)) : 0, row: -1, map: arenas(genMap(), region), hp: null, relics: [], kills: 0, over: null,
     tally: { kills: 0, elites: 0, arms: 0, legs: 0, boss: false },
     snap: clone({ gold: h.gold, bag: h.bag, eq: h.eq, bandages: h.bandages, potions: h.potions }),
   };
@@ -145,7 +178,9 @@ function runMonster(run, node) {
   const R = REGIONS[run.region || 'crypt'];
   if (node.type === 'boss') { const B = runBoss(run); return makeMonster(B.id, run.row, 0, { force: B.force || [], up: B.up || 0, name: B.name, intro: B.say }); }
   const n = node.type === 'elite' ? 2 : (Math.random() < 0.6 ? 1 : 0) + (R.extra && Math.random() < 0.5 ? 1 : 0);
-  return makeMonster(wpick(R.foes), run.row, Math.min(3, n), { up: R.up });
+  const m = makeMonster(wpick(R.foes), run.row, Math.min(3, n), { up: R.up });
+  if (node.arena) m.arena = node.arena;
+  return m;
 }
 // 一場仗打完，記下委託要的數字
 function tallyFight(run, c) {
@@ -511,7 +546,102 @@ const EVENTS = [
   },
 ];
 const hurtRun = (run, n) => { run.hp = Math.max(1, (run.hp ?? runStats(run).d.maxHP) - n); };
+// ---------- 陷阱、寶箱、神龕、各區域專屬事件 ----------
+// kind：trap／chest／shrine 是地圖上自己的房間；region 限定只在那個區域出現
+const chk = (run, attr, base = 0) => Math.random() * 20 < run.attrs[attr] + base; // 屬性檢定
+const breakBone = (run, id) => { run.parts[id] = { state: 'fractured' }; };
+const newRelic = run => { const r = Object.keys(RELICS).filter(k => !run.relics.includes(k)); if (!r.length) return null; const k = pick(r); run.relics.push(k); return RELICS[k]; };
+const EXTRA_EVENTS = [
+  // 陷阱
+  { kind: 'trap', title: '鬆動的石板', text: '你腳下的石板往下一沉，「喀」。牆上的孔裡傳來機關轉動的聲音。',
+    choices: [
+      { label: '往前撲（看敏捷）', go: run => chk(run, 'agi', 2) ? '你往前一撲，背後一排鐵矛刺穿了你剛才站的地方。' : (hurtRun(run, 14), '你慢了一步。一根鐵矛擦過你的腰側。（生命 -14）') },
+      { label: '舉盾硬擋（看力量）', go: run => chk(run, 'str') ? '鐵矛撞在你的盾和臂甲上，你咬牙撐住了。' : (hurtRun(run, 8), breakBone(run, 'armL'), '矛撞得你整條左臂發麻，然後是骨頭裂開的聲音。（生命 -8、左臂骨折）') },
+    ] },
+  { kind: 'trap', title: '擺盪的刀刃', text: '走廊裡有三把巨大的鐮刀在擺盪，刃上還掛著上一個人的布條。',
+    choices: [
+      { label: '算準時機衝過去（看技巧）', go: run => chk(run, 'skl', 2) ? '你數著節奏，在第三把刀擦過頭盔的瞬間鑽了過去。' : (hurtRun(run, 16), '最後一把刀削過你的肩膀。（生命 -16）') },
+      { label: '繞遠路（理智 -10）', go: run => (calm(run, -10), '你在黑暗裡繞了很久，好幾次覺得背後有人跟著。（理智 -10）') },
+    ] },
+  { kind: 'trap', title: '坍塌的地板', text: '地板裂開了，下面是一個不知道多深的坑。你聽得到坑底有東西在動。',
+    choices: [
+      { label: '跳過去（看敏捷，重裝更難）', go: run => { const heavy = runStats(run).d.tier.name !== '輕裝'; return chk(run, 'agi', heavy ? -4 : 2) ? '你落在對面，鐵靴在石頭上滑了一下。' : (hurtRun(run, 10), breakBone(run, 'legR'), '你沒跳過去。你抓住了邊緣，但右腿撞上了坑壁。（生命 -10、右腿骨折）'); } },
+      { label: '用繃帶綁成繩子垂降（繃帶 -2）', ok: run => run.bandages >= 2, go: run => { run.bandages -= 2; const g = 20 + Math.floor(Math.random() * 20); run.gold += g; return `你垂降到坑底，在一堆骨頭裡摸到一個錢袋，再爬了上來。（錢幣 +${g}）`; } },
+    ] },
+  { kind: 'trap', title: '毒氣', text: '你踩斷了一條細線。天花板噴出一股黃綠色的霧。',
+    choices: [
+      { label: '憋氣衝過去（看體質）', go: run => chk(run, 'con', 2) ? '你憋著氣跑到走廊盡頭，肺快要炸開了。' : (hurtRun(run, 12), calm(run, -8), '你吸了一口。接下來的一段路，你一直在嘔吐。（生命 -12、理智 -8）') },
+      { label: '退回去，用斗篷搧散（理智 -5）', go: run => (calm(run, -5), '霧散得很慢。你在黑暗裡等著，聽著自己的心跳。（理智 -5）') },
+    ] },
+  // 寶箱
+  { kind: 'chest', title: '鐵箍木箱', text: '一口鐵箍木箱，鎖頭生鏽，箱蓋上刻著一個家徽。',
+    choices: [
+      { label: '撬開', go: run => { const r = Math.random(); if (r < 0.55) { const g = 25 + Math.floor(Math.random() * 30); run.gold += g; return `箱子裡是一個騎士家族藏起來的錢。（錢幣 +${g}）`; } if (r < 0.8) { run.potions += 1; run.bandages += 2; return '裡面是整齊包好的藥品。（藥水 +1、繃帶 +2）'; } hurtRun(run, 10); return '箱蓋一開，一根毒針扎進你的手指。（生命 -10）'; } },
+      { label: '先用劍敲敲看', go: run => { if (Math.random() < 0.3) { calm(run, -6); return '箱子裡傳來指甲刮木頭的聲音。你決定不開了。（理智 -6）'; } const g = 15 + Math.floor(Math.random() * 15); run.gold += g; return `沒有機關。你小心地打開，拿到一些錢。（錢幣 +${g}）`; } },
+    ] },
+  { kind: 'chest', title: '石棺', text: '一具石棺，棺蓋推開了一條縫。裡面有金屬的反光。',
+    choices: [
+      { label: '推開棺蓋（看力量）', go: run => { if (!chk(run, 'str', 2)) { hurtRun(run, 6); return '棺蓋太重，滑下來壓到你的手。（生命 -6）'; } const rel = Math.random() < 0.5 && newRelic(run); if (rel) { calm(run, -6); return `乾屍的手裡握著一樣東西。你把它一根一根手指扳開。（遺物：${rel.name}——${rel.note}、理智 -6）`; } const g = 30 + Math.floor(Math.random() * 25); run.gold += g; return `陪葬的錢幣散在乾屍旁邊。（錢幣 +${g}）`; } },
+      { label: '為死者禱告，然後離開', go: run => (calm(run, 10), '你在棺前畫了個十字。死者應該安息。（理智 +10）') },
+    ] },
+  { kind: 'chest', title: '腐爛的行囊', text: '一個被啃得只剩一半的行囊，掛在一具骷髏的肩上。',
+    choices: [
+      { label: '翻找', go: run => { const o = pick([{ kind: 'supply', bandages: 2, potions: 0 }, { kind: 'supply', bandages: 0, potions: 1 }, { kind: 'gold', n: 20 }]); take(run, o); return `你找到了${describe(o).title}。`; } },
+    ] },
+  // 神龕
+  { kind: 'shrine', title: '無名聖人的神龕', text: '牆上凹進去一個小神龕，聖人的臉被人刮掉了。底下還有幾根沒點完的蠟燭。',
+    choices: [
+      { label: '點燃蠟燭，禱告', go: run => (calm(run, 25), '燭光安靜地燒著。你想起了很久以前的某個早晨。（理智 +25）') },
+      { label: '用血換祝福（生命 -15）', go: run => { hurtRun(run, 15); const rel = newRelic(run); return rel ? `神龕裡傳來一聲嘆息。你的手裡多了一樣東西。（生命 -15、遺物：${rel.name}——${rel.note}）` : '神龕喝下了你的血，什麼也沒給。（生命 -15）'; } },
+    ] },
+  { kind: 'shrine', title: '戰神的石像', text: '一尊缺了頭的戰士石像，劍插在地上。劍柄上刻著古老的字：「以痛換力」。',
+    choices: [
+      { label: '握住石劍（生命 -10，經驗 +15）', go: run => { hurtRun(run, 10); const ups = gainXP(run, 15); return `一股熱流從石劍竄進你的手臂。（生命 -10、經驗 +15${ups ? `，升到第 ${run.lvl} 級！` : ''}）`; } },
+      { label: '跪下，請求治療', go: run => { const h = heal(run, Math.round(runStats(run).d.maxHP * 0.3)); return `石像沒有回應。但你站起來的時候，傷口不那麼痛了。（生命 +${h}）`; } },
+    ] },
+  { kind: 'shrine', title: '骨頭堆成的祭壇', text: '有人用指骨排成了一個圓，中間放著一只銅碗。碗是空的，但看得出曾經裝過什麼。',
+    choices: [
+      { label: '放進 20 枚錢幣', ok: run => run.gold >= 20, go: run => { run.gold -= 20; run.parts = {}; heal(run, 15); return '錢幣一落進碗裡就不見了。你骨頭裡的疼痛也跟著消失了。（錢幣 -20、骨折全好、生命 +15）'; } },
+      { label: '踢翻它', go: run => { calm(run, -12); const g = 10 + Math.floor(Math.random() * 20); run.gold += g; return `碗底黏著幾枚錢。整條走廊的火把同時暗了一下。（錢幣 +${g}、理智 -12）`; } },
+    ] },
+  // 墓園專屬
+  { region: 'crypt', title: '守墓人的小屋', text: '一間塞在墓穴之間的小屋，桌上有一盞還亮著的燈和半碗冷粥。主人不在。',
+    choices: [
+      { label: '休息一下', go: run => { const h = heal(run, 20); calm(run, 8); return `你坐在他的椅子上睡著了一會兒。醒來時燈還亮著。（生命 +${h}、理智 +8）`; } },
+      { label: '翻他的抽屜', go: run => { run.bandages += 2; calm(run, -4); return '抽屜裡有乾淨的布，還有一本記滿名字的冊子，最後一頁寫的是他自己的名字。（繃帶 +2、理智 -4）'; } },
+    ] },
+  { region: 'crypt', title: '還在動的棺材', text: '一具釘死的棺材在輕輕晃動，裡面有東西在敲。叩、叩、叩。',
+    choices: [
+      { label: '撬開', go: run => { if (Math.random() < 0.5) { calm(run, 15); run.potions += 1; return '裡面是一個被活埋的修士，瘦得只剩骨頭。他把唯一的藥水塞給你，然後斷了氣。（理智 +15、藥水 +1）'; } hurtRun(run, 12); calm(run, -10); return '棺蓋一開，一隻乾枯的手掐住你的喉嚨。你砍斷了它，但它的手指還在你脖子上抓。（生命 -12、理智 -10）'; } },
+      { label: '再釘上幾根釘子', go: run => (calm(run, -4), '敲擊聲停了。你不想知道為什麼。（理智 -4）') },
+    ] },
+  // 屠宰場專屬
+  { region: 'abattoir', title: '掛滿肉的冷藏間', text: '一整排鐵鉤上掛著剝了皮的屍體。有些不是動物。最裡面那一具，還穿著跟你一樣的護甲。',
+    choices: [
+      { label: '取下他的護甲零件', go: run => { const g = 35; run.gold += g; calm(run, -10); return `你把還能賣的鐵件拆下來。他的眼睛一直看著你。（錢幣 +${g}、理智 -10）`; } },
+      { label: '把他放下來', go: run => (calm(run, 12), '你把他從鉤子上取下，平放在地上。至少他不用再掛著了。（理智 +12）') },
+    ] },
+  { region: 'abattoir', title: '屠夫的磨刀台', text: '一座磨刀台，旁邊的砂輪還在轉。地上全是鐵屑和乾掉的血。',
+    choices: [
+      { label: '磨利你的武器', go: run => { if (run.relics.includes('whetstone')) return '你已經有一塊好磨刀石了。你還是磨了一下，刃口閃著光。'; run.relics.push('whetstone'); return `你把刃口磨得像剃刀一樣。（遺物：${RELICS.whetstone.name}——${RELICS.whetstone.note}）`; } },
+      { label: '拆下砂輪賣錢', go: run => { run.gold += 25; return '砂輪很重，但值錢。（錢幣 +25）'; } },
+    ] },
+  // 修道院專屬
+  { region: 'abbey', title: '抄經室', text: '一排排斜面的書桌，每張桌上都攤著寫到一半的經文。墨水還是濕的。',
+    choices: [
+      { label: '讀一讀', go: run => { if (chk(run, 'wil', 2)) { const ups = gainXP(run, 20); return `你讀懂了一些不該懂的東西，但你撐住了。（經驗 +20${ups ? `，升到第 ${run.lvl} 級！` : ''}）`; } calm(run, -18); return '字在紙上爬動，爬進你的眼睛裡。（理智 -18）'; } },
+      { label: '燒掉它們', go: run => (calm(run, 10), '火燒得很旺，經文在火裡尖叫。（理智 +10）') },
+    ] },
+  { region: 'abbey', title: '修女的告解', text: '一個年輕的修女跪在走廊中間，背對著你。「騎士大人，我做了很可怕的事。您可以原諒我嗎？」',
+    choices: [
+      { label: '原諒她', go: run => { if (Math.random() < 0.5) { calm(run, 20); run.potions += 1; return '她轉過頭，臉上是淚。她把一瓶聖水塞進你手裡就跑走了。（理智 +20、藥水 +1）'; } hurtRun(run, 14); calm(run, -12); return '她轉過頭。她沒有臉。（生命 -14、理智 -12）'; } },
+      { label: '從她身邊走過', go: run => (calm(run, -5), '你走過去的時候，她開始低聲笑。（理智 -5）') },
+    ] },
+];
+EVENTS.push(...EXTRA_EVENTS);
 // 不重複：這一趟已經遇過的事件先跳過
-const pickEvent = (run) => { const seen = (run && run.seenEv) || []; const pool = EVENTS.filter((_, i) => !seen.includes(i)); const ev = pick(pool.length ? pool : EVENTS); if (run) run.seenEv = [...seen, EVENTS.indexOf(ev)]; return ev; };
+const pickEvent = (run, kind = 'event') => { const seen = (run && run.seenEv) || [];
+  const fits = e => (e.kind || 'event') === kind && (!e.region || (run && e.region === run.region));
+  const all = EVENTS.filter(fits), pool = all.filter(e => !seen.includes(EVENTS.indexOf(e))); const ev = pick(pool.length ? pool : all); if (run) run.seenEv = [...seen, EVENTS.indexOf(ev)]; return ev; };
 
 if (typeof module !== 'undefined') module.exports = { migrateEq, migrateBag, armorPrice, smithStock, genMap, makeMonster, newRun, newHero, newTown, returnHome, fightGold, take, equip, gainXP, EVENTS };

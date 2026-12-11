@@ -6,7 +6,7 @@
   const KEY = 'knight.build.v1';
 
   // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
-  const OPEN_FOES = ['ghoul', 'goblin', 'zombie', 'orc', 'cultist', 'butcher', 'bishop', 'rat', 'skeleton', 'hound', 'doctor', 'ringer', 'gargoyle'];
+  const OPEN_FOES = ['ghoul', 'goblin', 'zombie', 'orc', 'cultist', 'butcher', 'bishop', 'skeleton', 'hound', 'doctor', 'ringer', 'gargoyle', 'warorc'];
   let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
 
   function loadBuild(saved) {
@@ -29,6 +29,12 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...build, foe })); } catch (e) {} }
   const pointsLeft = b => ATTRS.length * ATTR_BASE + ATTR_FREE - ATTRS.reduce((s, a) => s + b.attrs[a.id], 0);
   const drawEq = eq => ({ ...eq, shield: WEAPONS[eq.weapon].hands === 2 ? 'none' : eq.shield });
+  // 打爛的護甲不再畫出來：身甲碎了連外衣一起掉
+  const STRIP = { head: ['head'], torso: ['torso', 'coat'], arms: ['arms'], legs: ['legs'] };
+  const visEq = (f, eq) => { const o = { ...eq }; for (const s in STRIP) if (f.wear && f.wear[s] <= 0) STRIP[s].forEach(k => { o[k] = 'none'; }); return o; };
+  const pEq = () => visEq(combat.p, drawEq(gear));
+  const wKey = w => Object.keys(WEAPONS).find(k => WEAPONS[k] === w);
+  const mEq = () => combat.monsterId === 'warorc' ? visEq(combat.e, { ...combat.e.armorIds, weapon: wKey(combat.e.weapon) || 'woodaxe' }) : undefined;
 
   // ---------- 整備 ----------
 
@@ -143,9 +149,10 @@
     gear = run.eq;
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;
+    $('scene').dataset.arena = node.arena || '';
     power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} };
     only('fight'); // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
-    $('sub').textContent = `${REGIONS[run.region].name}　·　第 ${run.row + 1} / ${RUN_ROWS} 間　·　${ROOMS[node.type].name}　·　${mon.name}${mon.affixes.length ? '（' + mon.affixes.map(a => a.note).join('；') + '）' : ''}`;
+    $('where').textContent = `${REGIONS[run.region].name}・第 ${run.row + 1}/${RUN_ROWS} 間・${ROOMS[node.type].name}${node.arena ? '・' + ARENAS[node.arena].name : ''}`;
     $('log').innerHTML = '';
     renderFight();
     window.scrollTo({ top: 0 });
@@ -154,6 +161,11 @@
   const states = f => Object.fromEntries(Object.values(f.parts).map(p => [p.id, p.state === 'fractured' ? 'ok' : p.state]));
   const meter = (cls, label, v, max, txt) =>
     `<div class="meter ${cls}"><i style="width:${clamp(v / max, 0, 1) * 100}%"></i><em><span>${label}</span><span>${txt ?? `${Math.max(0, Math.round(v))} / ${max}`}</span></em></div>`;
+  // 戰鬥畫面上的小狀態條：圖示代替文字
+  const MICO = { hp: 'heart', st: 'sta', sn: 'san' }, MNAME = { hp: '生命', st: '耐力', sn: '理智' };
+  const hudMeter = (cls, v, max) =>
+    `<div class="meter ${cls}" data-tip="${MNAME[cls]}">${ICONS.img(MICO[cls])}<i style="width:${clamp(v / max, 0, 1) * 100}%"></i><em><span></span><span>${Math.max(0, Math.round(v))}/${max}</span></em></div>`;
+  const PART_ICON = { head: 'head', torso: 'torso', armR: 'arm', armL: 'arm', legR: 'leg', legL: 'leg' };
 
   function playerPlate(p) {
     const d = derive(p), m = mods(p);
@@ -166,13 +178,14 @@
     if (m.tired) tags.push(['st', '疲憊']);
     if (p.san < p.maxSan * 0.25) tags.push(['mind', '恐慌']);
     else if (p.san < p.maxSan * 0.5) tags.push(['mind', '顫抖']);
-    const limbs = ['head', 'armR', 'armL', 'legR', 'legL'].map(id => {
+    // 四肢只在受傷時才顯示
+    for (const id of ['head', 'armR', 'armL', 'legR', 'legL']) {
       const pt = p.parts[id];
-      return `<div class="limb ${pt.state === 'fractured' ? 'broken' : pt.state}"><span>${bare(pt.name)}</span>${pt.state === 'ok' ? `<i><b style="width:${pt.hp / pt.max * 100}%"></b></i>` : `<em>${pt.state === 'severed' ? '斷' : pt.state === 'fractured' ? '骨折' : '廢'}</em>`}</div>`;
-    }).join('');
-    return `<div class="top"><b>騎士</b><span>繃帶 ${p.bandages} · ${d.tier.name}</span></div>
-      ${meter('hp', '生命', p.hp, d.maxHP)}${meter('st', '耐力', p.sta, d.maxSTA)}${meter('sn', '理智', p.san, p.maxSan)}
-      <div class="limbs">${limbs}</div>
+      if (pt.state !== 'ok') tags.push(['bad', `${bare(pt.name)}${pt.state === 'severed' ? '斷' : pt.state === 'fractured' ? '骨折' : '廢'}`]);
+      else if (pt.hp < pt.max * 0.5) tags.push(['', `${bare(pt.name)}傷`]);
+    }
+    return `<div class="top"><b>騎士</b><span data-tip="繃帶">${ICONS.img('bandage', 's')}${p.bandages}</span></div>
+      ${hudMeter('hp', p.hp, d.maxHP)}${hudMeter('st', p.sta, d.maxSTA)}${hudMeter('sn', p.san, p.maxSan)}
       <div class="tags">${tags.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>`;
   }
 
@@ -181,26 +194,23 @@
     const tags = [];
     if (e.bleed) tags.push(['bad', `出血 ${e.bleed}`]);
     if (e.stunned) tags.push(['bad', '暈眩']);
-    if (m.downed) tags.push(['bad', '倒地爬行']);
-    if (e.traits.undead) tags.push(['', '不知疲倦']);
-    const usable = combat.usableAttacks(e).map(a => a.name);
+    if (m.downed) tags.push(['bad', '倒地']);
     const rows = PARTS.map((pd, i) => {
       const pt = e.parts[pd.id], gone = pt.state === 'severed';
       const armor = e.armor[pd.slot] ? e.armor[pd.slot].name : e.hide ? '厚皮' : '無甲';
       const hp = pd.id === 'torso' ? `${Math.max(0, Math.round(e.hp))}` : gone ? '已斷' : pt.state === 'broken' ? '已廢' : `${Math.round(pt.hp)}`;
       const w = pd.id === 'torso' ? e.hp / d.maxHP : pt.state === 'ok' ? pt.hp / pt.max : 0;
       const uses = e.attacks.filter(a => a.part.includes(pd.id)).map(a => a.name);
-      const note = [armor, ...new Set(uses)].join(' · ');
-      return `<button class="tgt ${pt.state}${hover === pd.id ? ' hov' : ''}" data-tgt="${pd.id}" ${gone || combat.over ? 'disabled' : ''}>
-        <span class="k">${i + 1}</span><span class="pn">${esc(bare(pt.name))}${pt.vital && pd.id === 'head' ? '<small>致命</small>' : ''}</span>
+      const tip = `<b>${esc(bare(pt.name))}　${gone ? '已斷' : '命中 ' + hitChance(p, e, kind, pd.id) + '%'}</b>耐久 ${hp}・${esc([armor, ...new Set(uses)].join('・'))}${pt.vital && pd.id === 'head' ? '・致命' : ''}`;
+      return `<button class="tgt ${pt.state}${hover === pd.id ? ' hov' : ''}" data-tgt="${pd.id}" data-tip="${esc(tip)}" ${gone || combat.over ? 'disabled' : ''}>
+        <span class="k">${i + 1}</span>${ICONS.img(PART_ICON[pd.id], 's')}<span class="pn">${esc(bare(pt.name))}</span>
         <span class="hc">${gone ? '' : hitChance(p, e, kind, pd.id) + '%'}</span>
-        <span class="pb"><i style="width:${clamp(w, 0, 1) * 100}%"></i></span><span class="ph">${hp}</span>
-        <span class="pnote">${esc(note)}</span></button>`;
+        <span class="pb"><i style="width:${clamp(w, 0, 1) * 100}%"></i></span></button>`;
     }).join('');
-    return `<div class="top"><b>${esc(e.name)}</b><span>${ROOMS[combat.node.type].name} · 還能用：${usable.length ? esc([...new Set(usable)].join('、')) : '無'}</span></div>
-      ${meter('hp', '生命', e.hp, d.maxHP)}${e.traits.undead ? '' : meter('st', '耐力', e.sta, d.maxSTA)}
+    return `<div class="top"><b>${esc(e.name)}</b></div>
+      ${hudMeter('hp', e.hp, d.maxHP)}${e.traits.undead ? '' : hudMeter('st', e.sta, d.maxSTA)}
       <div class="tags">${tags.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>
-      <p class="pick">${combat.over ? '' : '選擇要砍的部位'}</p><div class="tgts">${rows}</div>`;
+      <div class="tgts">${rows}</div>`;
   }
 
   function renderLog() {
@@ -216,21 +226,23 @@
     const now = combat.log.filter(l => l.r === combat.round && l.cls !== 'round' && l.cls !== 'dim');
     const key = now.filter(l => /gore|end/.test(l.cls));
     const cap = (key.length ? key : now).slice(-2);
+    if (!$('log').hidden) el.scrollTop = el.scrollHeight;
     $('cap').innerHTML = cap.map(l => `<p class="${l.cls}">${esc(l.t)}</p>`).join('');
   }
 
   function addBlood() {
     for (const ev of combat.events) {
       if (!['hit', 'severed', 'broken', 'bleed'].includes(ev.kind)) continue;
-      const cx = ev.who === 'p' ? 262 : 540, n = ev.kind === 'severed' ? 5 : ev.kind === 'bleed' ? 1 : 2;
+      const cx = ev.who === 'p' ? ART.STAGE.kx : ART.STAGE.ex, n = ev.kind === 'severed' ? 5 : ev.kind === 'bleed' ? 1 : 2;
       for (let i = 0; i < n; i++) blood.push({ x: Math.round(cx + rnd(-70, 70)), y: Math.round(rnd(296, 330)), r: Math.round(rnd(4, ev.kind === 'severed' ? 24 : 12)), o: rnd(0.5, 0.9).toFixed(2) });
     }
     if (blood.length > 70) blood = blood.slice(-70);
   }
 
   function renderScene() {
-    $('scenesvg').innerHTML = ART.scene(drawEq(gear), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds, run && run.region);
+    $('scenesvg').innerHTML = (VIEW === 'front' ? ART.sceneFront : ART.scene)(pEq(), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds, run && run.region, mEq(), (w => w ? 800 * Math.min(1, $('scene').getBoundingClientRect().width / w) : 800)($('stage').getBoundingClientRect().width));
     linkHands($('scenesvg'));
+    camSet(camId ? camNow : (camNow = cam0()));
     const p = combat.p;
     $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
     if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));
@@ -247,7 +259,7 @@
         const g = b.querySelector(`[data-part="${pt.id}"] > .sw`);
         if (!low || !g || g.querySelector('.crk') || g.dataset.notched) return;
         if (who === 'p' || ART.isPixel(combat.monsterId)) { // 像素角色：重畫成有破口的像素圖
-          g.innerHTML = (who === 'p' ? ART.knightPartSvg(drawEq(gear), pt.id, true) : ART.partSvg(combat.monsterId, pt.id, true)) + (wounds[who][pt.id] || []).map(ART.wound).join('');
+          g.innerHTML = (who === 'p' ? ART.knightPartSvg(pEq(), pt.id, true) : ART.partSvg(combat.monsterId, pt.id, true, mEq())) + (wounds[who][pt.id] || []).map(ART.wound).join('');
           g.dataset.notched = '1';
           return;
         }
@@ -268,9 +280,9 @@
   function playEvents() {
     const pops = document.querySelector('#pops');
     const sum = w => combat.events.filter(ev => ev.who === w).reduce((t, ev) => t + (ev.n || 0), 0);
-    if (pops) [['p', 262], ['e', 540]].forEach(([w, x]) => {
+    if (pops) [['p', ART.STAGE.kx], ['e', ART.STAGE.ex]].forEach(([w, x]) => {
       const n = sum(w);
-      if (n > 0) pops.insertAdjacentHTML('beforeend', `<text class="pop" x="${x}" y="60" text-anchor="middle" fill="${w === 'p' ? '#e0483c' : '#efe6d2'}" stroke="#000" stroke-width="5" paint-order="stroke">-${n}</text>`);
+      if (n > 0) pops.insertAdjacentHTML('beforeend', `<text class="pop" x="${x}" y="110" text-anchor="middle" fill="${w === 'p' ? '#e0483c' : '#efe6d2'}" stroke="#000" stroke-width="5" paint-order="stroke">-${n}</text>`);
     });
     combat.events = [];
   }
@@ -279,46 +291,56 @@
     const p = combat.p, e = combat.e;
     addBlood();
     renderScene();
-    if (combat.grab) { hold = holdPose(combat.grab.part); applyHold(hold, 1); } else hold = null;
+    if (combat.grab && VIEW !== 'front') { hold = holdPose(combat.grab.part); applyHold(hold, 1); } else hold = null;
     momentPose(combat.moment);
     $('pp').innerHTML = playerPlate(p);
     $('pe').innerHTML = enemyPlate(e, p);
     renderLog();
+    const ib = (icon, attrs, tip, k, c = '', label = '') =>
+      `<button class="ib${label ? ' wide' : ''}" ${attrs} data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/<[^>]+>/g, ' '))}">${k ? `<span class="k">${k}</span>` : ''}${ICONS.img(icon)}${label ? `<small>${esc(label)}</small>` : ''}${c !== '' ? `<span class="c">${c}</span>` : ''}</button>`;
+    const tipOf = o => `<b>${esc(o.label)}</b>${esc(o.note)}`;
+    $('intent').innerHTML = ''; $('intent').className = '';
     if (combat.over) {
       const win = combat.over === 'win';
       if (!combat._sfxEnd) { combat._sfxEnd = 1; setTimeout(() => win ? SFX.bell() : SFX.death(), 600); }
-      $('controls').innerHTML = `<div class="end-box"><b>${win ? '你活了下來' : '你死了'}</b>
-        <button class="go" id="onward">${win ? (combat.node.type === 'boss' ? '走出地牢' : '搜刮戰利品') : '眼前一黑……'}</button></div>`;
+      const go = win ? (combat.node.type === 'boss' ? '走出地牢' : '搜刮戰利品') : '眼前一黑……';
+      $('controls').innerHTML = `<div class="endmsg" style="color:${win ? '#f0e4cc' : '#e0483c'}">${win ? '你活了下來' : '你死了'}</div>
+        <div class="bar"><button class="ib wide" id="onward" data-tip="${go}">${ICONS.img(win ? (combat.node.type === 'boss' ? 'door' : 'chest') : 'dead')}<small>${go}</small></button></div>`;
       playEvents();
       return;
     }
+    const MICON = { push: 'push', knee: 'knee', slip: 'slip', butt: 'butt', finish: 'finish', stomp: 'stomp', breathe: 'breathe', cut: 'cut', pommel: 'pommel', throw: 'throw',
+      behead: 'behead', crush: 'crush', impale: 'finish', neck: 'neck', bleed: 'drop', loot: 'coin', pray: 'church' };
     if (combat.moment) {
-      const M = { bind: ['刀劍相抵！', '你們的武器卡在一起，誰先鬆手誰就輸。'], down: ['牠倒下了！', '牠還沒爬起來之前，你有一次機會：'] }[combat.moment.type];
-      $('controls').innerHTML = `<div class="grab"><b>${M[0]}</b><p>${M[1]}</p>
-        <div class="acts">${combat.momentOptions().map((o, i) => `<button class="act on" data-moment="${o.id}"><span class="k">${i + 1}</span>${esc(o.label)}<small>${esc(o.note)}</small></button>`).join('')}</div></div>`;
+      const M = { bind: '刀劍相抵！', down: '牠倒下了！', execute: '處決：牠的雙腿都沒了，你要怎麼結束牠？' }[combat.moment.type];
+      $('controls').innerHTML = `<div class="banner">${M}</div>
+        <div class="bar">${combat.momentOptions().map((o, i) => ib(MICON[o.id] || 'attack', `data-moment="${o.id}"`, tipOf(o), i + 1, '', o.label)).join('')}</div>`;
       playEvents();
       return;
     }
     if (combat.grab) {
-      $('controls').innerHTML = `<div class="grab"><b>擒拿！你抓住了${esc(bare(e.parts[combat.grab.part].name))}</b><p>牠掙脫之前，你只有一次機會：</p>
-        <div class="acts">${combat.grabOptions().map((o, i) => `<button class="act on" data-grab="${o.id}"><span class="k">${i + 1}</span>${esc(o.label)}<small>${esc(o.note)}</small></button>`).join('')}</div></div>`;
+      $('controls').innerHTML = `<div class="banner">擒拿！抓住了${esc(bare(e.parts[combat.grab.part].name))}</div>
+        <div class="bar">${combat.grabOptions().map((o, i) => ib(MICON[o.id] || 'attack', `data-grab="${o.id}"`, tipOf(o), i + 1, '', o.label)).join('')}</div>`;
       playEvents();
       return;
     }
     const c1 = attackCost(p, 'attack'), c2 = attackCost(p, 'power');
     const it = combat.intentInfo();
     if (it.kind === 'power' && combat._sfxChg !== combat.round) { combat._sfxChg = combat.round; setTimeout(SFX.charge, 300); }
-    $('controls').innerHTML = `<div class="intent ${it.kind}"><b>${esc(it.title)}</b>${it.hint ? `<span>${esc(it.hint)}</span>` : ''}</div><div class="acts">
-      <div class="seg" role="group" aria-label="攻擊方式">
-        <button class="act${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}">攻擊<small>耗耐 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}</small></button>
-        <button class="act${power ? ' on' : ''}" data-mode="1" aria-pressed="${power}">重擊<small>傷害×1.5・耗耐 ${Math.round(c2)}</small></button>
-      </div>
-      <button class="act" data-act="guard">防禦<small>${mods(p).canBlock ? '閃避＋格擋 +20' : '閃避 +20'}</small></button>
-      <button class="act" data-act="evade">閃身<small>閃避 +35・讓蓄力落空</small></button>
-      <button class="act" data-act="rest">喘息<small>回耐力・理智 +5</small></button>
-      <button class="act" data-act="bandage" ${!p.bandages || !p.bleed ? 'disabled' : ''}>包紮<small>${p.bleed ? '止血' : '未流血'}・剩 ${p.bandages}</small></button>
-    </div>
-    <p class="keys">點畫面上的怪物部位，或右邊清單攻擊。鍵盤：1–6 攻擊部位、空白鍵 切換重擊、G 防禦、E 閃身、R 喘息、B 包紮</p>`;
+    const ITI = { atk: 'claw', power: 'warn', calm: 'calm', stun: 'stun' };
+    $('intent').className = it.kind;
+    $('intent').dataset.tip = `<b>${esc(it.title)}</b>${esc(it.hint || '')}`;
+    $('intent').innerHTML = `${ICONS.img(ITI[it.kind] || 'claw', 'm')}<span>${esc(it.title.replace(e.name, '牠'))}</span>`;
+    const block = mods(p).canBlock;
+    $('controls').innerHTML = `<div class="bar">
+      <button class="ib${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}" data-tip="<b>攻擊</b>耗耐力 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}。點怪物身上的部位出手（1–6）" aria-label="攻擊">${ICONS.img('attack')}<span class="c">${Math.round(c1)}</span></button>
+      <button class="ib${power ? ' on' : ''}" data-mode="1" aria-pressed="${power}" data-tip="<b>重擊</b>傷害 ×1.5・耗耐力 ${Math.round(c2)}（空白鍵切換）" aria-label="重擊">${ICONS.img('power')}<span class="c">${Math.round(c2)}</span></button>
+      <span class="sep"></span>
+      ${ib('guard', 'data-act="guard"', `<b>防禦</b>${block ? '閃避＋格擋 +20' : '閃避 +20'}`, 'G')}
+      ${ib('evade', 'data-act="evade"', '<b>閃身</b>閃避 +35，讓牠的蓄力整個落空', 'E')}
+      ${ib('rest', 'data-act="rest"', '<b>喘息</b>回復耐力，理智 +5', 'R')}
+      ${ib('bandage', `data-act="bandage" ${!p.bandages || !p.bleed ? 'disabled' : ''}`, `<b>包紮</b>${p.bleed ? '止血' : '沒有流血'}・剩 ${p.bandages} 捲`, 'B', p.bandages)}
+    </div>`;
     playEvents();
   }
 
@@ -339,7 +361,7 @@
   function spot(who, part) {
     const b = bodyOf(who), fx = $('fx');
     const el = b && (b.querySelector(`[data-part="${part}"]`) || b.querySelector('[data-part="torso"]'));
-    if (!el) return { x: who === 'p' ? 262 : 540, y: 200 };
+    if (!el) return { x: who === 'p' ? ART.STAGE.kx : ART.STAGE.ex, y: 220 };
     const bb = el.getBBox();
     let pt = fx.createSVGPoint(); pt.x = bb.x + bb.width / 2; pt.y = bb.y + bb.height / 2;
     pt = pt.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM()));
@@ -376,10 +398,116 @@
     }
   }
 
+  // ---------- 鏡頭 ----------
+  // 平常稍微拉近、對準兩人中間；斷肢、暴擊、護甲碎裂時快速推近到被砍的地方，停一下再拉回來
+  // 寬螢幕才拉近；窄螢幕本來就裁掉兩邊，再拉近會把人切出去
+  const cam0 = () => { const r = $('scene')?.getBoundingClientRect(); return { x: 400, y: 215, z: r && r.height ? clamp((r.width / r.height) / 2.1, 1, 1.18) : 1 }; };
+  let camNow = { x: 400, y: 215, z: 1 }, camId = 0;
+  function camSet(c) {
+    const el = $('cam'), sc = $('scene');
+    if (!el || !sc) return;
+    camNow = c;
+    el.style.transform = 'none';
+    const m = $('fx').getScreenCTM(), r = el.getBoundingClientRect();
+    const px = m.a * c.x + m.e - r.left, py = m.d * c.y + m.f - r.top; // 這一點在鏡頭層裡的像素位置
+    let tx = r.width / 2 - c.z * px, ty = r.height * 0.55 - c.z * py;
+    tx = clamp(tx, r.width * (1 - c.z), 0); ty = clamp(ty, r.height * (1 - c.z), 0); // 不露出場景外面
+    el.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${c.z.toFixed(3)})`;
+  }
+  async function camTo(c, ms) {
+    const id = ++camId, a = { ...camNow };
+    if (still.matches || !ms) return camSet(c);
+    await tween(ms, k => { if (id === camId) { const e = easeOut(k); camSet({ x: lerp(a.x, c.x, e), y: lerp(a.y, c.y, e), z: lerp(a.z, c.z, e) }); } });
+  }
+  // 不做停頓的動作（擒拿等）直接結算命中
+  const now = r => (r && r.go ? r.go() : r) || {};
+  // 打在護甲上：火花、刮痕；凹陷時多一道深痕；碎裂時鐵片飛散、整片從身上消失
+  function armorFx(who, a, at, dir, power) {
+    sparks(at, dir);
+    if (a.broke) {
+      SFX.clang(); SFX.crack(); sparks(at, dir); sparks(at, -dir);
+      popText(who, '護甲碎裂！', '#e8e2d4', a.part, true);
+      for (let i = 0; i < 9; i++) { // 鐵片
+        const sz = Math.round(rnd(3, 7)), r = mk('rect', { width: sz, height: Math.round(sz * rnd(0.5, 1.2)), fill: pick(['#6d7882', '#4b545c', '#97a2ab', '#30363c']) });
+        const vx = dir * rnd(1, 6) + rnd(-2, 2), vy = rnd(-8, -2), life = rnd(600, 1000), floor = rnd(298, 314);
+        tween(life, k => { const t = k * life / 16; setA(r, { x: Math.round(at.x + vx * t), y: Math.round(Math.min(at.y + vy * t + 0.4 * t * t, floor)), opacity: k < 0.85 ? 1 : (1 - k) / 0.15 }); }).then(() => r.remove());
+      }
+      setTimeout(renderScene, 60);
+      return;
+    }
+    if (a.dent) popText(who, '凹陷', '#c9d4dc', a.part);
+    addDent(who, a.part, at, power || a.dent);
+  }
+  function addDent(who, part, at, deep) {
+    const b = bodyOf(who), g = b && b.querySelector(`[data-part="${part}"] > .sw`);
+    if (!g || combat[who].parts[part]?.state === 'severed') return;
+    let q = $('fx').createSVGPoint(); q.x = at.x + rnd(-8, 8); q.y = at.y + rnd(-10, 10);
+    q = q.matrixTransform(g.getScreenCTM().inverse().multiply($('fx').getScreenCTM()));
+    const d = { x: Math.round(q.x), y: Math.round(q.y), r: Math.round(rnd(-60, 60)), s: Math.round(rnd(5, 9) * (deep ? 1.4 : 1)), metal: 1 };
+    const list = (wounds[who][part] ||= []);
+    list.push(d); if (list.length > 8) list.shift();
+    g.insertAdjacentHTML('beforeend', ART.wound(d));
+  }
+
+  // 命中的共同流程：打擊停頓（定格、閃白）→ 結算 → 震動
+  async function landHit(impact) {
+    let res = impact() || {};
+    if (res.stop && !still.matches) {
+      const tg = res.flash && bodyOf(res.flash.who)?.querySelector(`[data-part="${res.flash.part}"]`);
+      if (tg) tg.style.filter = res.flash.metal ? 'brightness(2.2) saturate(.3)' : 'brightness(2.6) sepia(1) saturate(4) hue-rotate(-30deg)';
+      await wait(res.stop);
+      if (tg) tg.style.filter = '';
+    }
+    if (res.go) res = res.go() || {};
+    const sc = $('scene'); sc.classList.remove('jolt', 'big'); void sc.offsetWidth; sc.classList.add('jolt'); if (res.big) sc.classList.add('big');
+    return res;
+  }
+  // 正面視角的出手
+  // 騎士：右手把武器往左後方拉，再整個人往前壓、斜劈到右前方的怪物身上，命中點留一道刀光
+  // 怪物：先縮一下蓄力，再撲向鏡頭（放大、往下壓），攻擊的那隻手掄過來
+  async function frontSwing(who, power, impact, target) {
+    const b = bodyOf(who);
+    if (!b) return now(impact());
+    const g = b.querySelector('[data-part="armR"]'), sw = g && g.querySelector(':scope > .sw');
+    const rot = a => sw && sw.setAttribute('transform', `rotate(${a.toFixed(1)} ${g.dataset.px} ${g.dataset.py})`);
+    let res;
+    if (who === 'p') {
+      const pose = (a, x, y) => { rot(a); b.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); };
+      const up = power ? -60 : -45, down = power ? 125 : 115;
+      await tween(power ? 320 : 210, k => { const e = easeOut(k); pose(lerp(0, up, e), lerp(0, -12, e), lerp(0, 6, e)); });
+      await wait(power ? 70 : 30);
+      SFX.swing(power);
+      await tween(power ? 120 : 95, k => { const e = k * k; pose(lerp(up, down, e), lerp(-12, 70, e), lerp(6, -16, e)); });
+      const at = target ? target() : spot('e', 'torso');
+      const L = power ? 120 : 95, arc = mk('path', { d: `M${at.x - L * .55} ${at.y - L}Q${at.x + 24} ${at.y - 18} ${at.x + L * .5} ${at.y + L * .75}`, fill: 'none', stroke: '#fff6e0', 'stroke-linecap': 'round' });
+      tween(260, k => setA(arc, { 'stroke-width': (1 - k) * (power ? 15 : 10), opacity: 1 - k })).then(() => arc.remove());
+      res = await landHit(impact);
+      if (res.yank) res.yank();
+      await wait(power ? 120 : 80);
+      if (res.after) res.after();
+      if (bodyOf(who) === b) await tween(320, k => { const e = easeOut(k); pose(lerp(down, 0, e), lerp(70, 0, e), lerp(-16, 0, e)); });
+    } else {
+      const front = !!b.closest('#mo') && FRONT.has(combat.monsterId);
+      const raise = front ? 100 : -60, strike = front ? -35 : 85;
+      const lunge = (z, y, x = 0) => b.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${z.toFixed(3)})`);
+      await tween(power ? 380 : 250, k => { const e = easeOut(k); lunge(lerp(1, .95, e), 0); rot(raise * e); });
+      await wait(power ? 90 : 30);
+      SFX.swing(power);
+      await tween(power ? 150 : 120, k => { const e = k * k; lunge(lerp(.95, front ? 1.3 : 1.15, e), lerp(0, front ? 36 : 10, e), front ? 0 : lerp(0, 90, e)); rot(lerp(raise, strike, e)); });
+      res = await landHit(impact);
+      if (res.yank) res.yank();
+      await wait(power ? 150 : 90);
+      if (res.after) res.after();
+      if (bodyOf(who) === b) await tween(360, k => { const e = easeOut(k); lunge(lerp(front ? 1.3 : 1.15, 1, e), lerp(front ? 36 : 10, 0, e), front ? 0 : lerp(90, 0, e)); rot(lerp(strike, 0, e)); });
+      b.removeAttribute('transform');
+    }
+  }
+
   // 一次揮砍：沉身蓄力（上身後仰扭轉、武器拉到身後）→ 踏步衝刺、上身前壓、武器劈下 → 命中頓格 → 收招
   async function swing(who, power, impact, target) {
+    if (VIEW === 'front') return frontSwing(who, power, impact, target);
     const b = bodyOf(who);
-    if (!b) return impact();
+    if (!b) return now(impact());
     const part = id => { const g = b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
     const arm = part('armR'), off = part('armL'), legF = part('legR'), legB = part('legL');
     const hipY = legF ? legF.py : -90;
@@ -468,10 +596,18 @@
       pose(mix(P1, P2, k ** 2.4));
       if (tipEl && hiltEl) { trail.push({ T: at(tipEl), H: at(hiltEl) }); if (trail.length > 14) trail.shift(); drawTrail(); }
     });
-    const res = impact() || {};
+    let res = impact() || {};
+    // 打擊停頓：命中那一瞬間雙方都定格，被砍的部位閃白，然後才噴血、震動
+    if (res.stop && !still.matches) {
+      const tg = res.flash && bodyOf(res.flash.who)?.querySelector(`[data-part="${res.flash.part}"]`);
+      if (tg) tg.style.filter = res.flash.metal ? 'brightness(2.2) saturate(.3)' : 'brightness(2.6) sepia(1) saturate(4) hue-rotate(-30deg)';
+      await wait(res.stop);
+      if (tg) tg.style.filter = '';
+    }
+    if (res.go) res = res.go() || {};
     tween(power ? 300 : 220, k => { [blade, edge, ...lines].forEach(e => e.setAttribute('opacity', (1 - k) * (e === blade ? .9 : .8))); })
       .then(() => [blade, edge, ...lines].forEach(e => e.remove()));
-    const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
+    const sc = $('scene'); sc.classList.remove('jolt', 'big'); void sc.offsetWidth; sc.classList.add('jolt'); if (res.big) sc.classList.add('big');
     let end = P2;
     if (res.stuck && bodyOf(who) === b) {
       // 砍進肉裡：刃再往裡吃一點，卡住、使力，再猛地拔出來（像劈柴）
@@ -531,7 +667,7 @@
       const s = agony
         ? f * Math.exp(-1.6 * t) * (Math.cos(9 * t) + 0.25 * Math.sin(47 * t)) * (k < 0.03 ? k / 0.03 : 1)
         : f * Math.exp(-5 * t) * Math.cos(15 * t) * (k < 0.06 ? k / 0.06 : 1);
-      b.setAttribute('transform', `translate(${(K.push * s).toFixed(1)} ${(K.dip * Math.max(0, s)).toFixed(1)})`);
+      b.setAttribute('transform', VIEW === 'front' && (who === 'p' || FRONT.has(combat.monsterId)) ? `translate(0 ${(K.dip * Math.max(0, s) - K.push * s * (who === 'p' ? -0.6 : 0.3)).toFixed(1)}) scale(${(1 + K.push * s * 0.004).toFixed(3)})` : `translate(${(K.push * s).toFixed(1)} ${(K.dip * Math.max(0, s)).toFixed(1)})`);
       const lean = L(K.lean * s);
       if (P.torso) P.torso.sw.setAttribute('transform', lean);
       if (P.head) P.head.sw.setAttribute('transform', `${lean} ${rot(K.head * s, P.head)}`);
@@ -574,7 +710,7 @@
       new MutationObserver(() => { if (!gL.dataset.own) sL.setAttribute('transform', sR.getAttribute('transform') || ''); }).observe(sR, { attributes: true, attributeFilter: ['transform'] });
     });
   }
-  const SC = 0.74; // 騎士在場景裡的縮放（見 art.js 的 scene）
+  const SC = ART.STAGE.ks; // 騎士在場景裡的縮放（見 art.js 的 STAGE）
   const sw = (b, id) => { const g = b && b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
   // 算出抓住的姿勢：怪物被往前拖一點，騎士往前靠、左臂伸直扣住那條肢體
   function holdPose(part) {
@@ -583,7 +719,7 @@
     mb.setAttribute('transform', 'translate(40 4)'); // 怪物的座標是左右翻過來的：+x 往騎士那邊
     const T = spot('e', part);
     mb.removeAttribute('transform');
-    const sx = 262 + SC * L.px, sy = 300 + SC * L.py;
+    const sx = ART.STAGE.kx + SC * L.px, sy = ART.STAGE.gy + SC * L.py;
     // 手原本的位置：單手時垂在身前；雙手武器時握在柄上（data-hand）
     const [hx, hy] = (L.sw.parentNode.dataset.hand || '44,-130').split(',').map(Number);
     const a0 = Math.atan2(hy - L.py, hx - L.px), reach = Math.hypot(hx - L.px, hy - L.py) * SC * 1.25;
@@ -615,7 +751,7 @@
   async function grabCut(part, impact) {
     const kb = bodyOf('p'), R = sw(kb, 'armR');
     const H = hold || holdPose(part);
-    if (!kb || !R || !H) return impact();
+    if (!kb || !R || !H) return now(impact());
     applyHold(H, 1);
     const tip = kb.querySelector('[data-part="armR"] .tip'), hilt = kb.querySelector('[data-part="armR"] .hilt');
     const fx = $('fx'), T = spot('e', part);
@@ -643,7 +779,7 @@
       addWound('e', part, spot('e', part), i === 2);
     }
     hold = null;
-    const res = impact() || {};
+    const res = now(impact());
     if (res.yank) res.yank();
     if (res.after) res.after();
     await wait(380);
@@ -656,7 +792,7 @@
   async function grabPommel(impact) {
     const kb = bodyOf('p'), R = sw(kb, 'armR');
     const H = hold || (combat.grab && holdPose(combat.grab.part));
-    if (!kb || !R || !H) return impact();
+    if (!kb || !R || !H) return now(impact());
     applyHold(H, 1);
     const hilt = kb.querySelector('[data-part="armR"] .hilt'), fx = $('fx'), T = spot('e', 'head');
     const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM())); };
@@ -670,7 +806,7 @@
     await wait(60);
     await tween(90, k => { setR(lerp(up, best.a, k * k), lerp(H.lean - 6, H.lean + 14, k)); kb.setAttribute('transform', `translate(${lerp(H.dx - 8, H.dx + 10, k).toFixed(1)} 0)`); });
     hold = null;
-    const res = impact() || {};
+    const res = now(impact());
     SFX.thunk();
     sparks(T, 1);
     popText('e', '暈眩', '#ffe28a');
@@ -684,7 +820,7 @@
   async function grabThrow(impact) {
     const kb = bodyOf('p'), mb = bodyOf('e'), L = sw(kb, 'armL');
     const H = hold || (combat.grab && holdPose(combat.grab.part));
-    if (!kb || !mb || !H) return impact();
+    if (!kb || !mb || !H) return now(impact());
     applyHold(H, 1);
     const hipY = sw(kb, 'legR')?.py ?? -90;
     const knight = (lean, dx) => { kb.setAttribute('transform', `translate(${dx.toFixed(1)} 0)`); ['torso', 'head'].forEach(id => sw(kb, id)?.sw.setAttribute('transform', `rotate(${lean.toFixed(2)} 0 ${hipY})`)); };
@@ -696,7 +832,7 @@
     hold = null;
     if (L) L.sw.setAttribute('transform', '');
     await tween(220, k => { const e = k * k; knight(lerp(-16, 20, e), H.dx - 10 + 22 * e); mon(lerp(H.pull + 34, -90, e), -6 - 40 * Math.sin(k * Math.PI), lerp(-8, 24, e)); });
-    const res = impact() || {};
+    const res = now(impact());
     SFX.slam();
     const sc = $('scene'); sc.classList.remove('jolt'); void sc.offsetWidth; sc.classList.add('jolt');
     const at = spot('e', 'torso');
@@ -714,14 +850,91 @@
   function momentPose(m) {
     const kb = bodyOf('p'), mb = bodyOf('e');
     if (!kb || !mb) return;
+    if (VIEW === 'front') { // 正面：相抵時騎士往前壓；倒地時怪物往下沉
+      if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(40 -6)'); mb.setAttribute('transform', 'scale(1.06)'); }
+      else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(0 60) scale(1 .7)');
+      return;
+    }
     if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(46 0)'); mb.setAttribute('transform', 'translate(40 0)'); }
+    else if (m && m.type === 'execute') {
+      // 雙腿都沒了：身體落到斷腿上，跪坐在地
+      const hip = sw(mb, 'legR')?.py ?? -80;
+      mb.setAttribute('transform', `translate(0 ${(-hip * 0.85).toFixed(1)})`);
+    }
     else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
   }
-  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'] };
-  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud' };
+  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'], execute: ['處決！', '#c02020'] };
+  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud', execute: 'thud' };
   const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => { SFX[CUES[x.kind]](); popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true); }, 200 + i * 250));
+  // ---------- 處決動畫 ----------
+  // 斬首：一刀下去，頭往上飛、劃一道弧線落地；脖子噴血
+  async function execBehead() {
+    const mb = bodyOf('e'), hg = mb && mb.querySelector('[data-part="head"]');
+    await swing('p', true, () => {
+      const at = spot('e', 'head');
+      SFX.sever(); spray(at, 1, 40, true);
+      [200, 450, 750, 1100, 1500].forEach((ms, i) => setTimeout(() => spray(at, 1, 22 - i * 3, i < 3, false), ms));
+      if (!hg) return;
+      const { pivot: [px, py], lay: [dx, rot] } = ART.monPart(combat.monsterId, 'head');
+      const off = (mb.getAttribute('transform') || '').match(/translate\(([-\d.]+) ([-\d.]+)\)/);
+      const ox = off ? +off[1] : 0, oy = off ? +off[2] : 0;
+      const fly = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      fly.innerHTML = hg.querySelector('.sw').innerHTML;
+      mb.parentNode.parentNode.parentNode.appendChild(fly); // 放到不會跟著身體倒下的那一層
+      hg.style.visibility = 'hidden';
+      const spin = rot + 360 * (rot > 0 ? 1 : -1);
+      pending.push(tween(900, k => {
+        const x = lerp(px + ox, px + dx, k), y = lerp(py + oy, -8, easeIn(k)) - 90 * Math.sin(Math.PI * Math.min(1, k * 1.1)) * (1 - k * 0.4);
+        fly.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(spin * easeOut(k)).toFixed(1)}) translate(${-px} ${-py})`);
+      }).then(() => { SFX.thud(); return wait(150); }));
+    }, () => spot('e', 'head'));
+    await Promise.all(pending); pending = [];
+  }
+  // 用劍柄（或錘頭）一下一下砸頭，砸到爛掉
+  async function execSmash(pommel) {
+    const kb = bodyOf('p'), mb = bodyOf('e'), R = sw(kb, 'armR'), hg = mb && mb.querySelector('[data-part="head"] > .sw');
+    const T = spot('e', 'head'), n = 5;
+    const crush = i => {
+      const at = spot('e', 'head');
+      (i > 1 ? SFX.crack : SFX.thunk)(); if (i > 2) SFX.flesh(true);
+      spray(at, 1, 8 + i * 5, i > 2, false); sparks(at, 1);
+      popText('e', ['砰！', '喀！', '喀啦！', '噗滋', '……'][i], '#e0b0a0', 'head', i > 2);
+      if (hg) { const k = (i + 1) / n; hg.style.filter = `brightness(${(1 - k * 0.5).toFixed(2)}) sepia(${k.toFixed(2)}) saturate(${(1 + k * 3).toFixed(1)}) hue-rotate(-30deg)`;
+        const g = hg.parentNode, px = +g.dataset.px, py = +g.dataset.py;
+        hg.setAttribute('transform', `translate(0 ${py}) scale(${(1 + k * 0.25).toFixed(2)} ${(1 - k * 0.45).toFixed(2)}) translate(0 ${-py})`); }
+      cracks();
+    };
+    if (!pommel || !kb || !R) { for (let i = 0; i < n; i++) { await swing('p', i === n - 1, () => crush(i), () => T); await wait(60); } return; }
+    // 劍柄：走近、倒轉劍，找柄頭最接近頭的角度，反覆往下砸
+    const hilt = kb.querySelector('[data-part="armR"] .hilt'), fx = $('fx');
+    const pt = el => { const q = fx.createSVGPoint(); q.x = +el.getAttribute('cx'); q.y = +el.getAttribute('cy'); return q.matrixTransform(fx.getScreenCTM().inverse().multiply(el.getScreenCTM())); };
+    const hipY = sw(kb, 'legR')?.py ?? -90;
+    const dx = clamp(T.x - 262 - 120, 0, 150) / SC;
+    const setR = (a, lean, x) => { kb.setAttribute('transform', `translate(${x.toFixed(1)} 0)`); R.sw.setAttribute('transform', `rotate(${lean.toFixed(2)} 0 ${hipY}) rotate(${a.toFixed(2)} ${R.px} ${R.py})`); };
+    await tween(300, k => setR(0, 6 * k, dx * easeOut(k)));
+    let best = { a: -60, d: 1e9 };
+    if (hilt) for (let a = -170; a <= 40; a += 4) { setR(a, 14, dx); const P = pt(hilt), d = Math.hypot(P.x - T.x, P.y - T.y); if (d < best.d) best = { a, d }; }
+    const up = best.a - 75;
+    for (let i = 0; i < n; i++) {
+      await tween(i ? 160 : 240, k => setR(lerp(i ? best.a : 0, up, easeOut(k)), lerp(14, 2, k), dx));
+      await tween(80, k => setR(lerp(up, best.a, k * k), lerp(2, 16, k), dx));
+      crush(i);
+      await wait(i === n - 1 ? 380 : 120);
+    }
+    await tween(320, k => setR(best.a * (1 - easeOut(k)), 16 * (1 - easeOut(k)), dx * (1 - easeOut(k))));
+  }
+  async function playExec(how) {
+    if (how === 'behead') await execBehead();
+    else if (how === 'pommel' || how === 'crush') await execSmash(how === 'pommel');
+    else await swing('p', true, () => { const at = spot('e', how === 'neck' ? 'head' : 'torso'); SFX.flesh(true); spray(at, 1, 24, true); hurt('e'); }, () => spot('e', how === 'neck' ? 'head' : 'torso'));
+    await wait(200);
+    renderScene();
+  }
+
   async function playRound(evs) {
     pending = [];
+    const ex = evs.find(x => x.kind === 'exec');
+    if (ex) return playExec(ex.how);
     const first = evs.findIndex(x => x.kind === 'swing');
     popEvents(first < 0 ? evs : evs.slice(0, first));
     // 依 swing 事件把本回合切成一次次出手
@@ -738,7 +951,17 @@
       const crit = rest.some(x => x.who === def && x.crit);
       const grab = rest.find(x => x.kind === 'grab');
       const part = (hits.find(x => x.part) || ev).part || 'torso';
-      await (ev.cut ? (fn => grabCut(part, fn)) : ev.anim === 'pommel' ? grabPommel : ev.anim === 'throw' ? grabThrow : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
+      const arm = rest.find(x => x.who === def && x.kind === 'armor');
+      await (VIEW === 'front' ? (fn => swing(ev.who, ev.power, fn, () => spot(def, part))) : ev.cut ? (fn => grabCut(part, fn)) : ev.anim === 'pommel' ? grabPommel : ev.anim === 'throw' ? grabThrow : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
+        const sevNow = hits.some(x => x.kind === 'severed');
+        const stop = hits.length ? (sevNow ? 170 : crit ? 130 : ev.power ? 100 : 70) : arm ? 55 : 0;
+        return { stop, flash: { who: def, part, metal: !!arm && !hits.length }, go: () => {
+        const r = land();
+        if (r) r.big = sevNow || crit || (arm && arm.broke);
+        return r || { big: arm && arm.broke };
+        } };
+        function land() {
+        if (arm) armorFx(def, arm, spot(def, arm.part), dir, ev.power);
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
         if (grab) setTimeout(() => SFX.grunt() || popText(ev.who, '擒住！', '#e0b858', grab.part), 250);
@@ -770,11 +993,12 @@
           };
         } else if (blocked) { SFX.clang(); sparks(at, dir); react(def, 'armL', false, true); popText(def, '格擋', '#c9d4dc'); }
         else if (dodged) { SFX.dodge(); popText(def, '閃避', '#b8d0e0'); react(def, 'torso', false, true); }
+        }
       });
       await wait(120);
       // 怪物這一擊被閃過、還被抓住：左手伸出去扣住那條肢體，停在這個姿勢等玩家選
       const gr = rest.find(x => x.kind === 'grab');
-      if (gr) { hold = holdPose(gr.part); await tween(200, k => applyHold(hold, easeOut(k))); }
+      if (gr && VIEW !== 'front') { hold = holdPose(gr.part); await tween(200, k => applyHold(hold, easeOut(k))); }
       await Promise.all(pending); pending = []; // 等慘叫抽搐演完，才換下一個出手
     }
   }
@@ -813,6 +1037,26 @@
     else if (b.id === 'onward') afterFight();
   });
 
+  // 戰報：平常收起來，按左下角的卷軸打開
+  $('logbtn').innerHTML = ICONS.img('scroll');
+  $('logbtn').addEventListener('click', e => {
+    e.stopPropagation();
+    const L = $('log'); L.hidden = !L.hidden; $('logbtn').classList.toggle('on', !L.hidden);
+    if (!L.hidden) L.scrollTop = L.scrollHeight;
+  });
+  // 滑過圖示時顯示說明（data-tip 可以有 <b>）
+  const tipEl = $('tip');
+  document.addEventListener('pointerover', e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t || e.pointerType === 'touch') { tipEl.hidden = true; return; }
+    tipEl.innerHTML = t.dataset.tip; tipEl.hidden = false;
+    const r = t.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    const x = clamp(r.left + r.width / 2 - w / 2, 6, innerWidth - w - 6);
+    const y = r.top - h - 8 > 4 ? r.top - h - 8 : r.bottom + 8;
+    tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+  });
+  document.addEventListener('pointerdown', () => { tipEl.hidden = true; });
+
   // 滑過清單或怪物身上的部位時互相標示
   $('fight').addEventListener('pointerover', e => {
     const t = e.target.closest('[data-tgt], #mo [data-part]');
@@ -848,24 +1092,30 @@
     window.scrollTo({ top: 0 });
   }
 
+  const ROOM_ICON = { fight: 'fight', elite: 'elite', event: 'event', camp: 'camp', shop: 'shop', trap: 'trap', chest: 'chest', shrine: 'candle', boss: 'boss' };
+  const TAB_ICON = { board: 'board', go: 'fight', smith: 'anvil', doctor: 'potion', church: 'church' };
+  // 錢幣、繃帶、藥水、骨折、等級：圖示＋數字
+  const stock = (h, fr) => `<span class="stock">
+      <span data-tip="錢幣">${ICONS.img('coin', 'm')}<b>${h.gold}</b></span>
+      <span data-tip="繃帶">${ICONS.img('bandage', 'm')}<b>${h.bandages}</b></span>
+      <span data-tip="藥水">${ICONS.img('potion', 'm')}<b>${h.potions}</b></span>
+      <span data-tip="<b>骨折</b>${fr.length ? fr.map(id => PNAME[id]).join('、') : '沒有'}" class="${fr.length ? 'bad' : ''}">${ICONS.img('bone', 'm')}<b>${fr.length || '—'}</b></span>
+      <span data-tip="等級${h.points ? `<br>${h.points} 點可分配` : ''}">${ICONS.img('xp', 'm')}<b>${h.lvl}</b>${h.points ? `<em>+${h.points}</em>` : ''}</span></span>`;
   function renderRun() {
     const { f, d } = runStats(run);
     const hp = run.hp ?? d.maxHP, san = run.san ?? f.maxSan;
     const fr = fractures(run);
     $('runbar').innerHTML = `${meter('hp', '生命', hp, d.maxHP)}${meter('sn', '理智', san, f.maxSan)}
-      <span class="it">錢幣 <b>${run.gold}</b></span><span class="it">繃帶 <b>${run.bandages}</b></span>
-      <span class="it">藥水 <b>${run.potions}</b></span>
-      <button class="chip" id="drink" ${run.potions && hp < d.maxHP && !run.over ? '' : 'disabled'}>喝藥水<small>回復 40% 生命</small></button>
-      <span class="it">骨折 <b>${fr.length ? fr.map(id => PNAME[id]).join('、') : '無'}</b></span>
-      <span class="it">等級 <b>${run.lvl}</b>${run.points ? ` <b style="color:#c9a45a">（${run.points} 點可分配）</b>` : ''}</span>
-      ${!run.over && (!room || room.done) ? '<button class="chip" id="retreat">撤退回城<small>保住撿到的東西，放棄首領</small></button>' : ''}
+      ${stock(run, fr)}
+      <button class="ib sm" id="drink" data-tip="<b>喝藥水</b>回復 40% 生命" aria-label="喝藥水" ${run.potions && hp < d.maxHP && !run.over ? '' : 'disabled'}>${ICONS.img('potion')}</button>
+      ${!run.over && (!room || room.done) ? `<button class="ib sm" id="retreat" data-tip="<b>撤退回城</b>保住撿到的東西，放棄首領" aria-label="撤退回城">${ICONS.img('retreat')}</button>` : ''}
       <span class="goalline">委託：${town.quests.filter(q => q.region === run.region).map(q => esc(questGoal(q)) + `（${Math.min(q.n, (q.prog || 0) + (q.kind === 'boss' ? (run.tally.boss ? 1 : 0) : run.tally[q.kind]))} / ${q.n}）`).join('　') || '這裡沒有接到委託'}</span>
       <div class="rel">${run.relics.map(k => `<span title="${esc(RELICS[k].note)}">${esc(RELICS[k].name)}：${esc(RELICS[k].note)}</span>`).join('')}</div>`;
 
     const canMove = !run.over && (!room || room.done);
     $('map').innerHTML = run.map.map((row, r) => `<div class="row"><span class="n">${r + 1}</span>${row.map((n, c) => {
       const cls = r < run.row ? 'done' : r === run.row ? (c === run.col ? 'here' : 'done') : r === run.row + 1 && canMove ? 'next' : '';
-      return `<button class="node ${cls} ${n.type}" data-r="${r}" data-c="${c}" ${cls === 'next' ? '' : 'disabled'}><b>${ROOMS[n.type].icon} ${ROOMS[n.type].name}</b>${cls === 'next' ? ROOMS[n.type].note : ''}</button>`;
+      return `<button class="node ${cls} ${n.type}" data-r="${r}" data-c="${c}" data-tip="<b>${ROOMS[n.type].name}</b>${ROOMS[n.type].note}${n.arena ? `<br>${esc(ARENAS[n.arena].name)}：${esc(ARENAS[n.arena].note)}` : ''}" ${cls === 'next' ? '' : 'disabled'}>${ICONS.img(ROOM_ICON[n.type], 'm')}<b>${ROOMS[n.type].name}</b>${n.arena ? `<em class="arena">${ARENAS[n.arena].name}</em>` : ''}</button>`;
     }).join('')}</div>`).join('');
 
     $('room').innerHTML = `<div class="room">${roomHtml()}</div>`;
@@ -883,26 +1133,109 @@
   // 背包物品跟身上那件比：護甲比防護總和，武器比傷害，盾比格擋
   function compare(it, run) {
     let a, b, unit = '';
-    if (it.slot === 'weapon') { const str = run.attrs.str; const dm = k => wpDmg(WEAPONS[k], run.attrs); a = dm(it.id); b = dm(run.eq.weapon); unit = ' 傷害'; }
+    if (it.slot === 'weapon') {
+      const W = WEAPONS[it.id], dm = k => wpDmg(WEAPONS[k], run.attrs);
+      a = dm(it.id); b = dm(run.eq.weapon);
+      const d = Math.round((a - b) * 10) / 10, warn = [];
+      if (W.req > run.attrs.str) warn.push(`力量不足 ${W.req - run.attrs.str}：命中 -${(W.req - run.attrs.str) * 5}`);
+      if (W.reqAgi > run.attrs.agi) warn.push(`敏捷不足 ${W.reqAgi - run.attrs.agi}`);
+      if (W.hands === 2 && run.eq.shield !== 'none' && WEAPONS[run.eq.weapon].hands !== 2) warn.push('雙手：要放下盾');
+      const acc = (W.acc || 0) - (WEAPONS[run.eq.weapon].acc || 0);
+      return `<span class="cmp ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}">傷害 ${b.toFixed(1)} → ${a.toFixed(1)}（${d > 0 ? '+' : ''}${d || '相同'}）</span>${acc ? `<span class="cmp ${acc > 0 ? 'up' : 'dn'}">命中 ${acc > 0 ? '+' : ''}${acc}</span>` : ''}${warn.map(w => `<span class="cmp dn">${w}</span>`).join('')}`;
+    }
     else if (it.slot === 'shield') { a = SHIELDS[it.id].block; b = SHIELDS[run.eq.shield].block; unit = '% 格擋'; }
     else { a = protSum(it.slot, it.id); b = protSum(it.slot, run.eq[it.slot]); unit = ' 防護'; }
     const d = Math.round((a - b) * 10) / 10;
     return d ? `<span class="cmp ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${d}${unit}</span>` : '<span class="cmp">相同</span>';
   }
 
+  // ---------- 暗黑風格的物品說明 ----------
+  // 稀有度：武器看等級；護甲看價格（越好的越貴）
+  const RNAME = ['', '粗製', '普通', '精良', '名匠'];
+  const gradeOf = it => it.kind === 'weapon' ? (WEAPONS[it.id].grade || 2) : it.kind === 'armor' ? (p => p < 35 ? 1 : p < 60 ? 2 : p < 85 ? 3 : 4)(armorPrice(it.slot, it.id)) : 2;
+  const tipKey = (it, price) => `${it.kind}|${it.slot || ''}|${it.id || ''}|${price ?? ''}`;
+  // 一件物品的完整說明：名字依稀有度上色、數值置中、沒達到的需求變紅
+  function itemTip(it, hero, opt = {}) {
+    if (it.kind === 'supply') { const t = describe(it); return `<div class="tip"><b class="r2">${esc(t.title)}</b><p>${esc(t.note)}</p>${opt.price != null ? `<p class="price">價格：${opt.price} 幣</p>` : ''}</div>`; }
+    const g = gradeOf(it), L = [], a = hero.attrs;
+    let head = '', hist = '', en = '';
+    if (it.kind === 'weapon') {
+      const W = WEAPONS[it.id];
+      head = W.name;
+      L.push(`<span class="dim">${W.blade ? '劍' : { axe: '斧', blunt: '錘', pole: '長柄' }[W.fam] || '武器'}・${W.hands === 2 ? '雙手' : '單手'}・${W.weight} kg${W.years ? '・' + W.years : ''}</span>`);
+      L.push(`${DMG[W.type]}擊傷害：<b>${wpDmg(W, a).toFixed(1)}</b>`);
+      if (W.acc) L.push(`命中 ${W.acc > 0 ? '+' : ''}${W.acc}`);
+      if (W.crit) L.push(`暴擊率 +${W.crit}%`);
+      const sp = W.sp || {}, SPN = { reach: v => `閃避 +${v}（長度）`, limb: v => `砍手腳傷害 ×${v}`, head: v => `打頭傷害 ×${v}`, holy: v => `對不死與邪物傷害 ×${v}`, stun: v => `暈眩機率 ${v}%`, unblock: () => '扯開盾牌（格擋減半）', bleed: v => `出血機率 ${v}%` };
+      for (const k in sp) if (SPN[k]) L.push(`<span class="magic">${SPN[k](sp[k])}</span>`);
+      L.push(`<span class="${a.str < W.req ? 'bad' : ''}">需要力量：${W.req}</span>`);
+      if (W.reqAgi) L.push(`<span class="${a.agi < W.reqAgi ? 'bad' : ''}">需要敏捷：${W.reqAgi}</span>`);
+      hist = W.note;
+    } else {
+      const sh = it.slot === 'shield', A = sh ? SHIELDS[it.id] : ARMOR[it.slot][it.id];
+      head = A.name; en = A.en || '';
+      L.push(`<span class="dim">${SLOTN[it.slot]}・${A.weight} kg${A.years ? '・' + A.years : ''}</span>`);
+      if (sh) L.push(`格擋：<b>${A.block}%</b>`);
+      else {
+        L.push(`防護　斬 <b>${A.prot.slash}</b>　刺 <b>${A.prot.pierce}</b>　鈍 <b>${A.prot.blunt}</b>`);
+        for (const k in A.covers || {}) { const c = A.covers[k]; L.push(`<span class="magic">連帶護住${{ arms: '手臂', legs: '腿' }[k]} ${c.slash}/${c.pierce}/${c.blunt}</span>`); }
+        if (A.eva) L.push(`<span class="magic">閃避 +${A.eva}</span>`);
+        if (A.san) L.push(`<span class="magic">戰鬥開始理智 +${A.san}</span>`);
+      }
+      const era = Object.values(ERAS).filter(E => Object.values(E.need).some(l => l.includes(it.id)));
+      if (era.length) L.push(`<span class="set">形制：${era.map(E => E.name).join('、')}</span>`);
+      hist = A.note || '';
+    }
+    return `<div class="tip"><b class="r${g}">${esc(head)}</b>${en ? `<em>${esc(en)}</em>` : ''}<small class="r${g}">${RNAME[g]}</small>
+      ${L.map(x => `<p>${x}</p>`).join('')}
+      ${opt.cmp ? `<div class="cmps">${compare({ ...it, slot: it.kind === 'weapon' ? 'weapon' : it.slot }, hero)}</div>` : ''}
+      ${hist ? `<p class="hist">${esc(hist)}</p>` : ''}
+      ${opt.price != null ? `<p class="price">價格：${opt.price} 幣</p>` : ''}${opt.sell != null ? `<p class="price">賣價：${opt.sell} 幣</p>` : ''}</div>`;
+  }
+  // 滑鼠移到有 data-item 的格子上：浮出說明框（手機沒有滑鼠，就看點選後的說明框）
+  const itemTipEl = document.createElement('div'); itemTipEl.id = 'tipbox'; itemTipEl.hidden = true; document.body.appendChild(itemTipEl);
+  const tipHero = () => (run && !$('run').hidden ? run : town && town.hero);
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('[data-item]');
+    if (!el || !matchMedia('(hover: hover)').matches) { itemTipEl.hidden = true; return; }
+    const [kind, slot, id, price] = el.dataset.item.split('|'), h = tipHero();
+    if (!h) return;
+    const it = kind === 'supply' ? [...SUPPLIES].find(o => o.id === id || describe(o).title === id) || { kind, id } : { kind, slot: slot || undefined, id };
+    itemTipEl.innerHTML = itemTip(it, h, { cmp: el.dataset.cmp === '1', price: price === '' ? null : +price });
+    itemTipEl.hidden = false;
+    const r = el.getBoundingClientRect(), w = itemTipEl.offsetWidth, hh = itemTipEl.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.top - hh - 8;
+    if (y < 8) y = r.bottom + 8;
+    itemTipEl.style.left = clamp(x, 8, innerWidth - w - 8) + 'px'; itemTipEl.style.top = clamp(y, 8, innerHeight - hh - 8) + 'px';
+  });
+  document.addEventListener('scroll', () => { itemTipEl.hidden = true; }, true);
+
   function charHtml(run, sell) {
     const { f, d } = runStats(run);
     const need = xpNeed(run.lvl);
     const ups = run.points && !run.over ? `<p>升級了！分配屬性點（剩 ${run.points} 點）：</p><div class="ups">${ATTRS.map(a => `<button data-up="${a.id}" ${run.attrs[a.id] >= ATTR_CAP ? 'disabled' : ''}>${a.name} ${run.attrs[a.id]} → ${run.attrs[a.id] + 1}<small>${a.note}</small></button>`).join('')}</div>` : '';
+    // 暗黑風格的裝備欄：每格一個圖示，點一下在下方看詳細
+    const itemOf = slot => { const id = run.eq[slot]; return slot === 'weapon' ? { kind: 'weapon', slot, id } : id === 'none' ? null : { kind: 'armor', slot, id }; };
+    if (sel && ((sel.bag != null && !run.bag[sel.bag]) || (sel.slot && !itemOf(sel.slot)))) sel = null;
     const slots = EQ_SLOTS.map(slot => {
-      const id = run.eq[slot];
-      const t = slot === 'weapon' ? describe({ kind: 'weapon', id }) : id === 'none' ? { title: '（空）', note: '' } : describe({ kind: 'armor', slot, id });
-      const off = slot !== 'weapon' && id !== 'none' && run.bag.length < BAG_MAX && !run.over;
-      return `<div class="eqs">${off ? `<button class="x" data-off="${slot}">卸下</button>` : ''}<small>${SLOTN[slot]}</small><b>${esc(t.title)}</b><small>${esc(slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>`;
+      const it = itemOf(slot), on = sel && sel.slot === slot;
+      return `<button class="d2s s-${slot}${on ? ' on' : ''}${it ? ' r' + gradeOf(it) : ''}" data-sels="${slot}" ${it ? `data-item="${tipKey(it)}"` : `title="${SLOTN[slot]}（空）"`}>${it ? ART.itemIcon(it) : `<i>${SLOTN[slot]}</i>`}</button>`;
     }).join('');
     const shop = sell;
-    const bag = run.bag.map((it, i) => { const t = describe(it); return `<div class="bi"><div><b>${esc(t.title)}</b> ${compare(it, run)}<small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.note)}</small></div>
-      ${run.over ? '' : `<button class="eq" data-eq="${i}">裝備</button>${shop ? `<button data-sell="${i}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${i}">丟掉</button>`}`}</div>`; }).join('');
+    const cells = Array.from({ length: BAG_MAX }, (_, i) => { const it = run.bag[i];
+      if (!it) return '<div class="d2c"></div>';
+      const dmg = compare(it, run), better = /cmp up/.test(dmg.split('</span>')[0]);
+      return `<button class="d2c full r${gradeOf(it)}${sel && sel.bag === i ? ' on' : ''}${better ? ' better' : ''}" data-selb="${i}" data-item="${tipKey(it)}" data-cmp="1">${ART.itemIcon(it)}</button>`; }).join('');
+    // 選中的物品：名稱、數值、跟身上那件比較、能做的事
+    let info = '<p class="it d2hint">點一下裝備欄或背包裡的物品看詳細。綠框是比身上那件好的。</p>';
+    if (sel) {
+      const it = sel.slot ? itemOf(sel.slot) : run.bag[sel.bag], t = describe(it);
+      const acts = run.over ? '' : sel.slot ? (sel.slot !== 'weapon' && run.bag.length < BAG_MAX ? `<button data-off="${sel.slot}">卸下</button>` : '')
+        : `<button class="eq" data-eq="${sel.bag}">裝備</button>${shop ? `<button data-sell="${sel.bag}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${sel.bag}">丟掉</button>`}`;
+      const dmg = it.slot === 'weapon' ? `<span class="cmp">傷害 ${wpDmg(WEAPONS[it.id], run.attrs).toFixed(1)}</span>` : '';
+      info = `<div class="d2info">${itemTip(it, run, { cmp: !sel.slot, sell: sel.slot ? null : sellPrice(it) })}<div class="d2act">${acts}</div></div>`;
+    }
+    const bag = `<div class="d2bag">${cells}</div>${info}`;
     const offer = !run.over && talentOffer(run);
     const tal = offer ? `<p>新的天賦！選一個：</p><div class="ups">${offer.map(k => `<button data-tal="${k}">${TALENTS[k].name}<small>${TALENTS[k].note}</small></button>`).join('')}</div>` : '';
     const owned = (run.talents || []).map(k => `<span class="tal" title="${esc(TALENTS[k].note)}"><b>${TALENTS[k].name}</b>${esc(TALENTS[k].note)}</span>`).join('');
@@ -910,11 +1243,14 @@
       <div class="lvl"><b>等級 ${run.lvl}</b><span class="xp"><i style="width:${run.xp / need * 100}%"></i></span><span class="it">經驗 ${run.xp} / ${need}</span></div>
       ${ups}${tal}
       <div class="tals">${owned || '<span class="it">還沒有天賦</span>'}</div>
-      <p class="it">${ATTRS.map(a => `${a.name} <b>${run.attrs[a.id]}</b>`).join('　')}　｜　命中 <b>${Math.round(d.acc)}</b>　閃避 <b>${Math.round(d.eva)}</b>　負重 <b>${d.tier.name}</b></p>
-      <div class="eqgrid">${slots}</div>
-      ${protRow(d)}${eraHtml(f)}
-      <h3 style="margin:14px 0 0">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
-      <div class="bag">${bag || '<p class="it">空的。在鐵匠買的裝備會放在這裡。</p>'}</div>`;
+      <div class="d2">
+        <div class="d2eq">${slots}</div>
+        <div class="d2stats">${ATTRS.map(a => `<span>${a.name}<b>${run.attrs[a.id]}</b></span>`).join('')}
+          <span>傷害<b>${d.dmg.toFixed(1)}</b></span><span>命中<b>${Math.round(d.acc)}</b></span><span>閃避<b>${Math.round(d.eva)}</b></span><span>負重<b>${d.tier.name}</b></span></div>
+        ${protRow(d)}${eraHtml(f)}
+        <h3 class="d2h">背包 <span class="it">${run.bag.length} / ${BAG_MAX}</span></h3>
+        ${bag}
+      </div>`;
   }
 
   const offerBtn = (o, i, extra = '', dis = false) => { const t = o.kind === 'setbone' ? { title: '接骨', sub: '服務', note: '治好所有骨折' } : describe(o); return `<button class="offer" data-o="${i}" ${dis ? 'disabled' : ''}>${extra}<b>${esc(t.title)}</b><small>${esc(t.sub)}</small><span>${esc(t.note)}</span></button>`; };
@@ -952,7 +1288,7 @@
     const node = run.map[r][c];
     room = null;
     if (['fight', 'elite', 'boss'].includes(node.type)) { saveRun(); return startFight(node); }
-    if (node.type === 'event') room = { type: 'event', idx: EVENTS.indexOf(pickEvent(run)) };
+    if (['event', 'trap', 'chest', 'shrine'].includes(node.type)) room = { type: 'event', idx: EVENTS.indexOf(pickEvent(run, node.type)) };
     if (node.type === 'camp') room = { type: 'camp' };
     if (node.type === 'shop') room = { type: 'shop', stock: shopStock(run), sold: [] };
     saveRun(); showRun();
@@ -962,11 +1298,12 @@
     const c = combat;
     if (c.over === 'lose') { run.over = 'dead'; saveRun(); return showRun(); }
     absorbFight(run, c); run.kills++; tallyFight(run, c);
-    const xp = XP_FOR[c.node.type], ups = gainXP(run, xp);
+    const ar = ARENAS[c.node.arena] || {};
+    const xp = Math.round(XP_FOR[c.node.type] * (ar.xp || 1)), ups = gainXP(run, xp);
     const lvMsg = ups ? `　你升到了第 ${run.lvl} 級！（屬性點 +${ups * 2}，生命回復）` : '';
     if (c.node.type === 'boss') { run.over = 'win'; saveRun(); return showRun(); }
     const elite = c.node.type === 'elite';
-    const gold = fightGold(run, elite);
+    const gold = Math.round(fightGold(run, elite) * (c.goldMult || 1) * (ar.gold || 1));
     run.gold += gold;
     room = { type: 'loot', gold, xp, lvMsg, done: true };
     saveRun(); showRun();
@@ -976,6 +1313,7 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.eq != null || d.sell != null || d.drop != null || d.off != null) sel = null;
     if (d.r) return enterNode(+d.r, +d.c);
     if (b.id === 'retreat') { run.over = 'retreat'; return goHome(); }
     if (b.id === 'home') return goHome();
@@ -1003,6 +1341,8 @@
       else room.result = `你買下了${describe(o).title}。`;
     }
     else if (b.id === 'leave') { room.done = true; room.result = '你點點頭，走了。'; }
+    else if (d.selb != null) sel = sel && sel.bag === +d.selb ? null : { bag: +d.selb };
+    else if (d.sels) sel = sel && sel.slot === d.sels ? null : { slot: d.sels };
     else return;
     saveRun(); renderRun();
   });
@@ -1038,17 +1378,17 @@
     window.scrollTo({ top: 0 });
   }
   let smithTab = 'era';
+  let sel = null;
+  let smithSel = null; // 鐵匠選中的商品（索引） // 角色面板選中的物品：{ bag: i } 或 { slot }
   const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
   function renderTown() {
     const h = town.hero, { f, d } = runStats(h);
     const fr = fractures(h), san = h.san ?? f.maxSan;
     const next = REGION_ORDER.find(id => !town.cleared[id]);
     $('townbar').innerHTML = `${meter('sn', '理智', san, f.maxSan)}
-      <span class="it">錢幣 <b>${h.gold}</b></span><span class="it">繃帶 <b>${h.bandages}</b></span><span class="it">藥水 <b>${h.potions}</b></span>
-      <span class="it">骨折 <b>${fr.length ? fr.map(id => PNAME[id]).join('、') : '無'}</b></span>
-      <span class="it">等級 <b>${h.lvl}</b>${h.points ? ` <b style="color:#c9a45a">（${h.points} 點可分配）</b>` : ''}</span>
+      ${stock(h, fr)}
       <span class="goalline">${next ? `目標：討伐${REGIONS[next].name}的${REGIONS[next].boss.name}${regionOpen(town, next) ? '' : '（尚未開放）'}` : '鐘聲停了。灰燼鎮安全了……暫時。'}</span>`;
-    const tabs = `<div class="tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>`;
+    const tabs = `<div class="tabs itabs">${TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${ICONS.img(TAB_ICON[k], 'm')}${n}</button>`).join('')}</div>`;
     $('places').innerHTML = tabs + `<div class="room">${placeHtml()}</div>`;
     $('tchar').innerHTML = charHtml(h, tab === 'smith');
   }
@@ -1071,15 +1411,19 @@
     if (tab === 'smith') {
       const all = [...SUPPLIES, ...smithStock()];
       const owned = o => o.kind !== 'supply' && (h.eq[o.slot] === o.id || h.bag.some(b => b.slot === o.slot && b.id === o.id));
+      // 暗黑風格的商人格子：圖示＋名字＋價格；滑鼠移上去看說明，點一下在上方看詳細再買
+      const cell = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), g = o.kind === 'supply' ? 2 : gradeOf(o), poor = h.gold < o.price;
+        return `<button class="vcell r${g}${smithSel === i ? ' on' : ''}${own ? ' own' : ''}" data-vpick="${i}" data-item="${o.kind === 'supply' ? `supply||${esc(t.title)}|${o.price}` : tipKey(o, o.price)}" data-cmp="1"><div class="vi">${ART.itemIcon(o) || `<span class="vsup">${o.potions ? '⚗' : '✚'}</span>`}</div><b class="r${g}">${esc(t.title)}</b><i class="${poor && !own ? 'bad' : ''}">${own ? '已有' : o.price + ' 幣'}</i></button>`; };
       const btn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX);
         const gr = o.kind === 'weapon' && WEAPONS[o.id].grade ? `<em class="grade g${WEAPONS[o.id].grade}">${['', '粗製', '普通', '精良', '名匠'][WEAPONS[o.id].grade]}</em>` : '';
-        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span></div></button>`; };
-      const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
+        const cmp = o.kind === 'supply' ? '' : `<div class="cmps">${compare({ ...o, slot: o.kind === 'weapon' ? 'weapon' : o.slot }, h)}</div>`;
+        return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small>${cmp}<span>${esc(t.note)}</span></div></button>`; };
+      const grid = list => `<div class="vgrid">${list.map(cell).join('')}</div>`;
       const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '劍'], ['axe', '斧'], ['blunt', '錘'], ['pole', '長柄'], ['supply', '補給']];
       // 護甲按鈕：多一行歷史說明
       const abtn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || h.bag.length >= BAG_MAX;
-        return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
-      const agrid = list => `<div class="offers">${list.map(abtn).join('')}</div>`;
+        return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><div class="cmps">${compare(o, h)}</div><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
+      const agrid = list => `<div class="vgrid">${list.map(cell).join('')}</div>`;
       const bySlot = slot => all.filter(o => o.kind === 'armor' && o.slot === slot);
       const SLOTH = { head: '頭盔', under: '內襯（最裡層）', torso: '身甲', coat: '外衣（最外層）', arms: '臂甲', legs: '腿甲' };
       const section = slot => `<h4 class="sub">${SLOTH[slot]}</h4>${agrid(bySlot(slot))}`;
@@ -1104,8 +1448,12 @@
       if (smithTab === 'blunt') body = `<p class="it">鈍擊不怕護甲：就算沒打穿，力道也會傳進去，還容易打暈對手。全部看力量。</p>${byGrade(w => w.fam === 'blunt')}`;
       if (smithTab === 'pole') { const rest = wlist(w => !w.blade && !w.fam); body = `<p class="it">長柄武器都要雙手握持，不能拿盾，長度本身就是防禦：對手難以近身，閃避加成。帶鉤或叉的能把盾牌扯開（格擋減半）。全部看力量。</p>${byGrade(w => w.fam === 'pole')}${rest.length ? `<h4 class="sub">其他</h4>${grid(rest)}` : ''}`; }
       if (smithTab === 'supply') body = grid(all.filter(o => o.kind === 'supply'));
-      return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」（買的東西放進背包，再從右邊背包裝備；背包裡的東西可以賣）</p>
-        <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}${body}`;
+      // 選中的商品：完整說明＋購買
+      const so = smithSel != null && all[smithSel];
+      const pickBox = so ? `<div class="vinfo">${itemTip(so.kind === 'supply' ? so : so, h, { cmp: so.kind !== 'supply', price: so.price })}
+        <div class="d2act"><button class="eq" data-o="${smithSel}" ${owned(so) || h.gold < so.price || (so.kind !== 'supply' && h.bag.length >= BAG_MAX) ? 'disabled' : ''}>${owned(so) ? '已經有了' : h.gold < so.price ? '錢不夠' : `買下（${so.price} 幣）`}</button></div></div>` : '<p class="it vhint">點一下物品看詳細和購買。滑鼠移上去也能看說明。</p>';
+      return `<h3 class="vtitle">鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」</p>
+        <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}<div class="vendor">${pickBox}${body}</div>`;
     }
     if (tab === 'doctor') { const fr = fractures(h); return `<h3>醫師</h3><p>「躺好。會痛，但比長歪了好。」每根骨頭 ${BONE_PRICE} 幣。</p>
       <div class="offers"><button class="offer" data-bone ${fr.length && h.gold >= BONE_PRICE * fr.length ? '' : 'disabled'}><b>接骨</b><span>${fr.length ? `${fr.map(id => PNAME[id]).join('、')}・共 ${BONE_PRICE * fr.length} 幣` : '你沒有骨折'}</span></button></div>${res}`; }
@@ -1117,9 +1465,13 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const d = b.dataset, h = town.hero;
+    if (d.eq != null || d.sell != null || d.drop != null || d.off != null) sel = null;
     town.result = '';
     if (d.tab) { tab = d.tab; town.log = []; }
-    else if (d.stab) smithTab = d.stab;
+    else if (d.stab) { smithTab = d.stab; smithSel = null; }
+    else if (d.vpick != null) smithSel = smithSel === +d.vpick ? null : +d.vpick;
+    else if (d.selb != null) sel = sel && sel.bag === +d.selb ? null : { bag: +d.selb };
+    else if (d.sels) sel = sel && sel.slot === d.sels ? null : { slot: d.sels };
     else if (d.take) { if (town.quests.length < QUEST_MAX) { const q = town.board.splice(+d.take, 1)[0]; q.prog = 0; town.quests.push(q); town.result = `你接下了委託：${questGoal(q)}。`; } }
     else if (d.dropQ) { town.quests.splice(+d.dropQ, 1); }
     else if (d.go) { run = newRun(h, d.go, !!town.cleared[d.go]); room = null; saveRun(); saveTown(); return showRun(); }
