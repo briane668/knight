@@ -286,6 +286,8 @@ const ART = (() => {
       };
     },
     fallen: () => knight({ head: 'helm', torso: 'plate', arms: 'plate', legs: 'mail', shield: 'none' }, 'greatsword', true),
+    // 鎧甲獸人：沿用騎士的分層穿甲，皮膚換成灰綠色。eq 是這一隻身上的護甲與武器
+    warorc: (eq = { weapon: 'woodaxe', head: 'cervelliere', under: 'gambeson', arms: 'leather' }) => knightPx({ shield: 'none', torso: 'none', coat: 'none', legs: 'none', head: 'none', under: 'none', arms: 'none', ...eq, _skin: 'orc' }, eq.weapon),
     orc: () => {
       const ax = `<g transform="translate(80 -172) rotate(18) scale(1.3)">${PIX.weapon('axe')}${marks(0, 0, TIP.axe[0], -TIP.axe[1])}</g>`;
       const P = id => ({ svg: PIX.part('orc', id), px: d => PIX.part('orc', id, d) });
@@ -510,7 +512,13 @@ const ART = (() => {
 
   // 把角色依部位狀態畫出來。states[id] = 'ok' | 'broken' | 'severed'
   // 傷口：深色裂口、鮮紅邊緣、往下流的血
-  function wound({ x, y, r, s, d, px }) {
+  function wound({ x, y, r, s, d, px, metal }) {
+    if (metal) { // 護甲上的刮痕：亮銀色的一道，底下一條暗線（凹痕）
+      const P = PIX.PX, n = Math.max(2, Math.round(s / P)), out = [];
+      const dx = Math.cos(r * Math.PI / 180) * P, dy = Math.sin(r * Math.PI / 180) * P;
+      for (let i = 0; i < n; i++) { const X = x + (i - n / 2) * dx, Y = y + (i - n / 2) * dy; out.push([X, Y, i % 2 ? '#dfe6ea' : '#aab4bb'], [X, Y + P, '#0d0f11']); }
+      return `<g pointer-events="none">${PIX.blocks(out)}</g>`;
+    }
     if (px) { // 像素版：斜斜的一道方塊裂口，紅色的肉、往下滴的血
       const n = Math.max(3, Math.round(s / px * 1.4)), out = [];
       const dx = Math.cos(r * Math.PI / 180) * px, dy = Math.sin(r * Math.PI / 180) * px;
@@ -680,11 +688,11 @@ const ART = (() => {
   };
 
   // 戰鬥場景
-  function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '') {
+  function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '', mEq) {
     const bg = (BG[region] || BG.dungeon)();
     const k = body(knightDef(eq), pStates, false, wounds.p);
-    const md = MON[monsterId](), m = body(md, eStates, true, wounds.e);
-    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92, rat: 1.4, hound: 1.05, doctor: 1.0, ringer: 0.9, gargoyle: 1.0, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9 }[monsterId] || 1.0;
+    const md = MON[monsterId](mEq), m = body(md, eStates, true, wounds.e);
+    const ms = { butcher: 0.86, ghoul: 1.25, orc: 0.92, warorc: 1.12, goblin: 1.05, zombie: 1.0, cultist: 1.0, bishop: 0.92, rat: 1.4, hound: 1.05, doctor: 1.0, ringer: 0.9, gargoyle: 1.0, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9 }[monsterId] || 1.0;
     // 四腳動物（def.flip = 身高）：翻肚倒地；其他：往後倒
     const fall = (d, dir, def) => !d ? '' : def && def.flip ? ` transform="translate(0 ${-def.flip}) scale(1 -1)"` : ` transform="translate(${-30 * dir} -14) rotate(${84 * dir})"`;
     return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
@@ -748,7 +756,7 @@ const ART = (() => {
 
   const isPixel = m => !!(MON[m] && MON[m]().pixel);
   // 像素部位換成破損版本（含原本的武器定位點）
-  const partSvg = (m, id, damaged) => MON[m]().parts[id].px(damaged);
+  const partSvg = (m, id, damaged, mEq) => MON[m](mEq).parts[id].px(damaged);
   const knightPartSvg = (eq, id, damaged) => knightDef(eq).parts[id].px(damaged);
 
   // 鐵匠店的商品圖：只穿那一件，畫出對應的部位

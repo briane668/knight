@@ -40,6 +40,23 @@ function bodyProt(armor, slot) {
   return p;
 }
 
+// 護甲磨損：完整度越低擋得越少；整片脫落後只剩底下的襯墊
+const wearMult = (f, slot) => { const w = f.wear ? f.wear[slot] ?? 1 : 1; return w <= 0 ? 0.15 : 0.4 + 0.6 * w; };
+const WEAR_NAME = { head: '頭盔', torso: '身甲', arms: '臂甲', legs: '腿甲' };
+// 這一擊被護甲吃掉多少，就磨掉多少：鈍器震得最兇，刺擊找縫隙、磨得最少
+function wearArmor(c, d, partId, type, raw, crit) {
+  const slot = partDef(partId).slot, ap = bodyProt(d.armor, slot)[type];
+  if (!d.wear || ap < 2 || d.wear[slot] <= 0) return;
+  const absorbed = Math.min(raw, ap * wearMult(d, slot));
+  const loss = absorbed * 0.028 * ({ blunt: 1.5, slash: 1, pierce: 0.6 }[type] || 1) * (crit ? 1.6 : 1);
+  const before = d.wear[slot];
+  d.wear[slot] = Math.max(0, before - loss);
+  const broke = d.wear[slot] <= 0;
+  c.fx(d, 'armor', { part: partId, slot, wear: d.wear[slot], broke, dent: before > 0.5 && d.wear[slot] <= 0.5 });
+  if (broke) c.say(`${nm(d)}的${WEAR_NAME[slot]}被打爛了，鐵片和皮帶一起掉在地上！`, d.isPlayer ? 'bad' : 'good');
+  else if (before > 0.5 && d.wear[slot] <= 0.5) c.say(`${nm(d)}的${WEAR_NAME[slot]}凹了一大塊，鉚釘崩開了。`, d.isPlayer ? 'bad' : 'good');
+}
+
 // 穿齊了哪些年代的形制（可以同時符合好幾個）
 function erasOf(ids) {
   const out = new Set();
@@ -59,6 +76,7 @@ function makeFighter(src, isPlayer, carry = null) {
     ai: src.ai || 'steady', armed: isPlayer || !!src.armed,
     attacks: isPlayer ? null : src.attacks.map(a => ({ ...a, weapon: resolveWeapon(a.weapon), part: asList(a.part) })),
     bleed: 0, stunned: false, stance: null, hooked: false, bandages: isPlayer ? 3 : 0,
+    wear: { head: 1, torso: 1, arms: 1, legs: 1 }, // 各處護甲的完整度：1 完好，0 碎裂脫落
     parts: {},
   };
   f.talents = new Set(isPlayer && ((carry && carry.talents) || src.talents) || []);
@@ -106,8 +124,8 @@ function derive(f, wp = f.weapon) {
   const big = f.traits.big, era = id => hasEra(f, id);
   const prot = id => {
     const slot = partDef(id) ? partDef(id).slot : id;
-    const h = f.hide || {}, p = bodyProt(f.armor, slot);
-    return { slash: p.slash + (h.slash || 0), pierce: p.pierce + (h.pierce || 0), blunt: p.blunt + (h.blunt || 0) };
+    const h = f.hide || {}, p = bodyProt(f.armor, slot), k = wearMult(f, slot);
+    return { slash: p.slash * k + (h.slash || 0), pierce: p.pierce * k + (h.pierce || 0), blunt: p.blunt * k + (h.blunt || 0) };
   };
   return {
     weight, carry, load, tier, deficit,
@@ -559,6 +577,7 @@ class Combat {
     let dmg = raw - prot;
     if (type === 'blunt') dmg = Math.max(dmg, raw * 0.25);
     dmg = Math.round(Math.max(0, dmg) * ((d.resist && d.resist[type]) || 1) * D.taken);
+    wearArmor(this, d, partId, type, raw, crit);
 
     if (dmg <= 0) {
       this.say(fill(pick(d.armor[partDef(partId).slot] ? T.glance : ['{A}的{W}沒能破開{D}的厚皮。']), a, d, partId, wp), 'dim');

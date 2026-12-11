@@ -298,6 +298,21 @@ const MONSTERS = {
       { name: '頭槌', part: 'head', w: 0.6, say: '{A}低頭撞了過來', hit: '{A}的額頭撞在{D}的{L}上', target: ['head', 'torso'], weapon: { name: '額頭', weight: 1.5, base: 4, type: 'blunt', acc: 0, crit: 10, critPen: 0.5 }, fx: { sanity: -2, why: '眼前一陣發白。' } },
     ],
   },
+  // 鎧甲獸人：從死掉的騎士身上扒下來的護甲，每一隻穿得都不一樣。越深處的穿得越好（run.js 的 ORC_KITS）
+  warorc: {
+    name: '鎧甲獸人', level: '中', terror: 9,
+    desc: '一隻獸人，身上套著從死人身上扒下來的護甲。尺寸不合，皮帶用麻繩接長，鐵片底下露出灰綠色的皮。',
+    hint: '護甲擋得住刀，但會被打壞。先把同一個地方的鐵片打爛，再往那裡砍；錘子打護甲最有效。',
+    attrs: { str: 14, con: 13, agi: 7, skl: 10, wil: 10 },
+    weapon: 'woodaxe', armed: true,
+    armor: { head: 'cervelliere', under: 'gambeson', arms: 'leather' }, hide: { slash: 0, pierce: 0, blunt: 0 }, traits: {}, ai: 'steady',
+    parts: { armR: { name: '持武器的手' }, armL: { name: '左臂' } },
+    attacks: [
+      { name: '揮擊', part: 'armR', w: 4, main: true, say: '{A}掄起{W}往你的{L}招呼', weapon: 'woodaxe' },
+      { name: '肩撞', part: 'torso', w: 1.5, say: '{A}壓低身子用肩甲撞過來', hit: '{A}的肩膀撞在{D}的{L}上', target: ['torso', 'head'], weapon: { name: '肩甲', weight: 2, base: 5, type: 'blunt', acc: 0, crit: 5, critPen: 0.5 }, fx: { sta: -8 } },
+      { name: '拳頭', part: 'armL', w: 1.5, say: '{A}一拳砸過來', hit: '{A}的拳頭砸在{D}的{L}上', target: ['head', 'torso'], weapon: { name: '鐵手套', weight: 1.2, base: 5, type: 'blunt', acc: 5, crit: 5, critPen: 0.5 } },
+    ],
+  },
   cultist: {
     name: '修道士', level: '中', terror: 11,
     desc: '兜帽底下的臉被針線縫住了嘴，只剩一雙發黃的眼睛。牠一手拿著收割用的鐮刀，一手拖著自己抽打自己用的鐵鏈。',
