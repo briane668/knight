@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A grim horror turn-based RPG duel: an armored knight fights dungeon abominations one-on-one, targeting individual body parts to sever arms, legs and heads. Allocate attributes, choose weapons and armor by weight, then click a monster's limbs to cut them off while managing stamina, bleeding and a sanity meter. Torch-lit dungeon tunnel with blood that pools on the floor, in the spirit of dark survival-horror dungeon crawlers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE  occasion: survival horror; heavy, quiet, cruel; very few colours
    IDEA   a torn page from a dungeon chronicle: the muster sheet, then a stone tunnel where limbs come off and blood stays on the floor
@@ -145,7 +145,12 @@ th{color:var(--mute);font-weight:600}
   #run .rungrid>div{display:flex;flex-direction:column;gap:8px}
   #run .rungrid #char{margin-top:0}
   #run h2{margin-bottom:6px}
-  #fight{height:calc(100vh - 72px);grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);align-items:stretch}
+  body:has(#fight:not([hidden])) .wrap{max-width:min(1800px,98vw)}
+  #fight{height:calc(100vh - 72px);grid-template-columns:minmax(0,1fr) clamp(300px,24vw,380px);gap:10px;align-items:stretch}
+  #fight .side{font-size:14px}
+  #fight .side h3,#fight .plate b{font-size:16px}
+  #fight .tgt .pnote{font-size:12px}
+  #fight .acts button{min-height:52px}
   #fight>div:first-child{display:flex;flex-direction:column;min-height:0}
   #fight .scene{flex:1;height:auto;min-height:0}
   #fight .side{position:static;display:flex;flex-direction:column;gap:8px;min-height:0}
@@ -156,8 +161,8 @@ th{color:var(--mute);font-weight:600}
   #fight .limbs{margin-top:4px;gap:2px 10px}
   #fight .tags{min-height:0;margin-top:4px}
   #fight .pick{margin:4px 0 3px}
-  #fight .tgts{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #fight .tgt{min-height:40px;padding:3px 7px;grid-template-columns:1.2em minmax(0,1fr) 2.8em 0 2.2em}
+  #fight .tgts{grid-template-columns:minmax(0,1fr)}
+  #fight .tgt{min-height:34px;padding:2px 7px;grid-template-columns:1.2em minmax(0,1fr) 2.8em 0 2.2em}
   #fight .tgt .pb{display:none}
   #fight .tgt .pn{font-size:15px}
   #fight .log{flex:1;height:auto;min-height:80px;font-size:15px}
@@ -239,6 +244,83 @@ th{color:var(--mute);font-weight:600}
 .bag .bi button{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:2px;background:var(--panel);color:var(--ink)}
 .bag .bi button.eq{border-color:var(--bone);color:var(--bone)}
 .cmp{font-size:12px}.cmp.up{color:#8fc28a}.cmp.dn{color:#e07a6c}
+/* 暗黑風格的角色面板：石框裝備欄、方格背包 */
+.d2{background:linear-gradient(#17130f,#0e0c0a);border:2px solid #3a3128;box-shadow:inset 0 0 0 1px #000,inset 0 0 40px #000;padding:12px;border-radius:2px}
+.d2eq{display:grid;grid-template-columns:1fr 1.15fr 1fr;grid-template-rows:84px 64px 64px 84px;gap:8px;max-width:420px;margin:0 auto;grid-template-areas:"under head coat" "weapon torso shield" "weapon torso shield" "arms legs ."}
+.d2s{position:relative;display:flex;align-items:center;justify-content:center;padding:2px;min-height:0;background:radial-gradient(circle at 50% 45%,#2a241e,#0b0908 75%);border:2px solid #4a3f33;outline:1px solid #000;box-shadow:inset 0 0 0 1px #6a5a48,inset 0 0 18px #000;border-radius:0;cursor:pointer;overflow:hidden}
+.d2s svg{width:100%;height:100%}
+.d2s i{color:#5a4f43;font-size:12px;font-style:normal}
+.d2s:hover,.d2c.full:hover{border-color:#b89a5e}
+.d2s.on,.d2c.on{border-color:#e0b858;box-shadow:inset 0 0 0 1px #e0b858,inset 0 0 18px #000}
+.s-under{grid-area:under}.s-head{grid-area:head}.s-coat{grid-area:coat}.s-weapon{grid-area:weapon}.s-torso{grid-area:torso}.s-shield{grid-area:shield}.s-arms{grid-area:arms}.s-legs{grid-area:legs}
+.d2stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:4px;margin:12px 0 4px}
+.d2stats span{display:flex;justify-content:space-between;background:#0b0908;border:1px solid #2e2720;padding:3px 8px;font-size:13px;color:var(--mute)}
+.d2stats b{color:var(--ink)}
+.d2h{margin:12px 0 6px}
+.d2bag{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;background:#050404;border:2px solid #3a3128;padding:3px}
+.d2c{aspect-ratio:1;background:#14110e;border:1px solid #241e18;box-shadow:inset 0 0 10px #000;padding:2px;min-height:0;border-radius:0;display:flex;align-items:center;justify-content:center}
+.d2c.full{background:radial-gradient(circle,#2a2016,#0e0b09 80%);border-color:#3e342a;cursor:pointer}
+.d2c.better{border-color:#4f7a48}
+.d2c svg{width:100%;height:100%}
+.d2info{margin-top:8px;background:#0b0908;border:1px solid #3a3128;padding:10px 12px;text-align:center;font-size:14px}
+.d2info b{display:block;font-size:16px;color:#e8e0d0}.d2info b.g3{color:#7fa8e0}.d2info b.g4{color:#e0b858}.d2info b.g1{color:#9a9080}
+.d2info em{display:block;color:var(--mute);font-size:12px}
+.d2info small{display:block;color:#a8a090;font-size:12px;margin-top:2px}
+.cmps{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0}
+.d2info .cmps{justify-content:center}
+.d2act{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.d2act button{min-height:34px;padding:0 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:2px}
+.d2act button.eq{border-color:var(--bone);color:var(--bone)}
+.d2hint{text-align:center;margin:8px 0 0}
+/* ---------- 暗黑風格：稀有度顏色、鐵框、浮動說明、商人格子 ---------- */
+:root{--r1:#8d8a84;--r2:#ece6da;--r3:#7a82ff;--r4:#d6b46a;--stone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .13 0 0 0 0 .1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23s)'/%3E%3C/svg%3E")}
+.r1{color:var(--r1)!important}.r2{color:var(--r2)!important}.r3{color:var(--r3)!important}.r4{color:var(--r4)!important}
+.d2,.vendor .vinfo{background:var(--stone),linear-gradient(#141110,#0a0807);border:3px solid #2b241c;outline:1px solid #000;box-shadow:inset 0 0 0 1px #5b4b34,inset 0 0 0 3px #120e0a,inset 0 0 0 4px #3e3324,inset 0 0 60px #000}
+.d2s.r3,.d2c.r3{box-shadow:inset 0 0 0 1px #3a3f8a,inset 0 0 18px #000}
+.d2s.r4,.d2c.r4{box-shadow:inset 0 0 0 1px #8a6f34,inset 0 0 22px #000,inset 0 0 30px rgba(214,180,106,.12)}
+.d2c.full{background:radial-gradient(circle,#1c2a1a 0,#0b0d09 80%)}
+.d2c.full.r1{background:radial-gradient(circle,#221d18,#0b0908 80%)}
+.d2c.full.r3{background:radial-gradient(circle,#1a1c38,#08080f 80%)}
+.d2c.full.r4{background:radial-gradient(circle,#2e2512,#0d0a05 80%)}
+.d2info{background:rgba(0,0,0,.82);border:1px solid #3e3324}
+/* 說明框（浮動與固定共用） */
+.tip{text-align:center;font-size:14px;line-height:1.5}
+.tip>b{display:block;font-size:17px;font-weight:700;letter-spacing:.04em}
+.tip>em{display:block;font:italic 13px "Cinzel","Times New Roman",serif;color:#8a8070;letter-spacing:.08em}
+.tip>small{display:block;font-size:11px;letter-spacing:.3em;margin-bottom:4px;opacity:.85}
+.tip p{margin:1px 0;color:#d8d0c0}
+.tip p b{color:#fff}
+.tip .dim{color:#8f8574}.tip .bad{color:#e04a3a}.tip .magic{color:var(--r3)}.tip .set{color:#5fc25a}
+.tip .hist{color:#8f8574;font-size:12px;margin-top:6px;max-width:34em;margin-inline:auto}
+.tip .price{color:#c9a45a;margin-top:4px}
+.tip .cmps{justify-content:center;margin:4px 0}
+#tipbox{position:fixed;z-index:50;pointer-events:none;max-width:360px;padding:10px 14px;background:rgba(4,3,3,.94);border:1px solid #4a3d2a;box-shadow:0 6px 24px #000}
+/* 商人：格子 */
+.vendor{display:block}
+.vendor .vinfo{padding:12px 14px;margin:10px 0 12px}
+.vhint{margin:10px 0}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px;background:#050404;border:2px solid #2b241c;padding:4px;margin:6px 0 12px}
+.vcell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 3px 5px;min-height:0;background:radial-gradient(circle at 50% 38%,#221d18,#0a0807 75%);border:1px solid #241e18;border-radius:0;text-align:center;box-shadow:inset 0 0 14px #000}
+.vcell:hover{border-color:#8a7450}.vcell.on{border-color:#e0b858;box-shadow:inset 0 0 0 1px #e0b858,inset 0 0 14px #000}
+.vcell.r3{background:radial-gradient(circle at 50% 38%,#1b1d3a,#07070e 75%)}.vcell.r4{background:radial-gradient(circle at 50% 38%,#30260f,#0c0904 75%)}
+.vcell.own{opacity:.45}
+.vcell .vi{width:84px;height:84px;display:flex;align-items:center;justify-content:center}
+.vcell .vi svg{width:84px;height:84px}
+.vcell .vsup{font-size:36px;color:#c9a45a}
+.vcell b{font-size:12px;line-height:1.25;font-weight:600}
+.vcell i{font-style:normal;font-size:12px;color:#c9a45a}.vcell i.bad{color:#a05a50}
+h2,.vtitle,.d2h{font-family:"Cinzel","Noto Serif TC",serif;letter-spacing:.06em}
+.node em.arena{display:block;font-style:normal;font-size:11px;color:#d08a5a;letter-spacing:.05em}.node span.arena{color:#d08a5a;font-size:12px}
+/* 戰場地形的畫面氣氛 */
+#scene::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2}
+#scene[data-arena="dark"]::after{background:radial-gradient(ellipse 60% 70% at 50% 62%,transparent 30%,rgba(0,0,0,.92) 85%)}
+#scene[data-arena="blood"]::after{background:linear-gradient(transparent 78%,rgba(110,8,4,.65) 86%,rgba(70,4,2,.85))}
+#scene[data-arena="moon"]::after{background:radial-gradient(circle at 50% -10%,rgba(200,30,20,.35),transparent 60%),rgba(90,0,0,.18);mix-blend-mode:screen}
+#scene[data-arena="miasma"]::after{background:linear-gradient(rgba(70,90,20,.12),rgba(90,110,30,.32));animation:fog 6s ease-in-out infinite alternate}
+#scene[data-arena="chapel"]::after{background:linear-gradient(100deg,transparent 30%,rgba(220,220,200,.12) 42%,transparent 55%)}
+#scene[data-arena="narrow"]::after{box-shadow:inset 120px 0 60px -40px #000,inset -120px 0 60px -40px #000}
+@keyframes fog{to{opacity:.6}}
+.node.trap b{color:#d9a04a}.node.chest b{color:#e0c070}.node.shrine b{color:#a8c0e0}
 .lvl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
 .lvl .xp{flex:1;min-width:160px;height:8px;background:#000;border:1px solid var(--line);border-radius:2px;overflow:hidden}.lvl .xp i{display:block;height:100%;background:#c9a45a}
 .ups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:10px}
