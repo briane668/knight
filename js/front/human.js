@@ -1,0 +1,89 @@
+// 正面人形怪物的共用骨架：FRONT.human(cfg) 回傳跟 FRONT_MON 一樣格式的角色。
+// 每隻怪物只要描述自己的頭、身體（衣服）、手腳的材質、武器，骨架的比例與關節由這裡算。
+//
+// 基本比例（H = 1、W = 1，大約跟騎士一樣高）：
+//   頭頂 -232、頭中心 -210、脖子 -190、肩膀 y -180（x ±34）、手肘 -134、手腕 -92、
+//   髖 -110（x ±14）、膝蓋 -58、腳踝 -12。H 把所有 y 拉長，W 把所有 x 撐寬。
+// 畫面左邊是牠的右手（armR，s = -1），拿主武器。
+FRONT.human = (() => {
+  const { render, capsule: C, ellipse: E } = PIX;
+  const geo = (H = 1, W = 1, o = {}) => {
+    const y = v => v * H, x = v => v * W;
+    return {
+      H, W, x, y,
+      head: [0, y(o.headY ?? -210)], headR: [15 * (o.headK ?? 1), 18 * (o.headK ?? 1)], neck: y(-190), top: y(-232),
+      sh: s => [x(34) * s, y(-180)], el: s => [x(o.elX ?? 44) * s, y(-134)], wr: s => [x(o.wrX ?? 46) * s, y(-92)], hand: s => [x(o.wrX ?? 46) * s, y(-82)],
+      hip: s => [x(14) * s, y(-110)], knee: s => [x(18) * s, y(-58)], ankle: s => [x(18) * s, y(-12)],
+      chestY: y(-152), waistY: y(-122), hemY: y(o.hemY ?? -96),
+    };
+  };
+  // 一隻手：上臂、前臂、手。mat = { upper, fore, hand }（每個是 { ramp, pattern, bias }），r 是粗細倍率
+  function armSpec(G, s, mat, r = 1, extra = {}) {
+    const sh = G.sh(s), el = G.el(s), wr = G.wr(s), hd = G.hand(s);
+    const L = [
+      { shape: C(sh[0], sh[1], el[0], el[1], 9.5 * r, 7.5 * r), ...mat.upper },
+      { shape: C(el[0], el[1], wr[0], wr[1], 7.5 * r, 6 * r), ...(mat.fore || mat.upper) },
+      { shape: E(hd[0], hd[1], 8 * r, 8.5 * r), ...(mat.hand || mat.fore || mat.upper) },
+      ...(extra.layers ? extra.layers(G, s) : []),
+    ];
+    const xs = [sh[0], el[0], hd[0]], pad = 20 * r + (extra.pad || 0);
+    return {
+      px: 2, pivot: sh, hurt: [(sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2 + 6, 7 * r],
+      box: [Math.min(...xs) - pad, sh[1] - 16 * r - (extra.padTop || 0), Math.max(...xs) + pad, hd[1] + 16 * r + (extra.padBot || 0)],
+      layers: L, detail: d => extra.detail && extra.detail(d, G, s),
+    };
+  }
+  function legSpec(G, s, mat, r = 1, extra = {}) {
+    const hp = G.hip(s), kn = G.knee(s), an = G.ankle(s);
+    const L = [
+      { shape: C(hp[0], hp[1], kn[0], kn[1], 11 * r, 8.5 * r), ...mat.thigh },
+      { shape: C(kn[0], kn[1], an[0], an[1], 8 * r, 6.5 * r), ...(mat.shin || mat.thigh) },
+      { shape: E(an[0] + 3 * s, -6, 11 * r, 6 * r), ...(mat.foot || mat.shin || mat.thigh) },
+      ...(extra.layers ? extra.layers(G, s) : []),
+    ];
+    return {
+      px: 2, pivot: hp, hurt: [kn[0], kn[1] - 4, 7 * r],
+      box: [Math.min(hp[0], kn[0], an[0]) - 22 * r, hp[1] - 16 * r, Math.max(hp[0], kn[0], an[0]) + 22 * r, 6],
+      layers: L, detail: d => extra.detail && extra.detail(d, G, s),
+    };
+  }
+  // 武器：握把在手上。rot 是角度（0 = 刃朝上），s 決定往外傾
+  const weaponSvg = (G, s, w) => {
+    const hd = G.hand(s);
+    return `<g transform="translate(${hd[0] + (w.dx || 0) * s} ${hd[1] + (w.dy || 0)}) rotate(${(w.rot ?? 20) * s}) scale(${w.sc || 1.1})">${PIX.weapon(w.key)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-70" r=".1" fill="none"/></g>`;
+  };
+
+  // cfg：H、W、geo（比例微調）、scale（場景縮放）、
+  //      head(G) / torso(G) → spec（layers、detail、box、hurt）、
+  //      arm = { mat, r, extra } 或 armR／armL 分開、leg = { mat, r, extra }、
+  //      weaponR／weaponL = { key, rot, sc, dx, dy } 或 svgR／svgL(G) 自己畫的東西、
+  //      order（繪製順序，預設 腿 → 身 → 手 → 頭）、lay（斷肢落地）
+  return function human(cfg) {
+    const G = geo(cfg.H, cfg.W, cfg.geo || {});
+    const specs = {
+      head: { px: 2, ...cfg.head(G) },
+      torso: { px: 2, ...cfg.torso(G) },
+      armR: armSpec(G, -1, (cfg.armR || cfg.arm).mat, (cfg.armR || cfg.arm).r, (cfg.armR || cfg.arm).extra),
+      armL: armSpec(G, 1, (cfg.armL || cfg.arm).mat, (cfg.armL || cfg.arm).r, (cfg.armL || cfg.arm).extra),
+      legR: legSpec(G, -1, cfg.leg.mat, cfg.leg.r, cfg.leg.extra),
+      legL: legSpec(G, 1, cfg.leg.mat, cfg.leg.r, cfg.leg.extra),
+    };
+    specs.head.pivot = specs.head.pivot || [0, G.neck];
+    const cache = {};
+    const px = (id, dmg) => cache[id + dmg] ||= render(specs[id], dmg && specs[id].hurt ? { hole: specs[id].hurt } : {});
+    const wR = cfg.weaponR ? weaponSvg(G, -1, cfg.weaponR) : '', wL = cfg.weaponL ? weaponSvg(G, 1, cfg.weaponL) : '';
+    const xR = cfg.svgR ? cfg.svgR(G) : '', xL = cfg.svgL ? cfg.svgL(G) : '';
+    const lay = { armR: [-60, -95], armL: [60, 95], legR: [-60, -85], legL: [60, 85], head: [50, 160], ...(cfg.lay || {}) };
+    const part = (id, pre = '', post = '') => ({ svg: pre + px(id, false) + post, px: d => pre + px(id, !!d) + post, pivot: specs[id].pivot, droop: id.startsWith('arm') ? (id === 'armR' ? 30 : -30) : 0, lay: lay[id] });
+    const def = {
+      pixel: true, front: true, scale: cfg.scale || 1,
+      order: cfg.order || ['legR', 'legL', 'torso', 'armR', 'armL', 'head'],
+      parts: {
+        legR: part('legR'), legL: part('legL'), torso: { svg: px('torso', false), px: d => px('torso', !!d) },
+        armR: part('armR', cfg.weaponBehind ? wR + xR : '', cfg.weaponBehind ? '' : wR + xR),
+        armL: part('armL', '', wL + xL), head: part('head'),
+      },
+    };
+    return () => def;
+  };
+})();

@@ -6,7 +6,7 @@
   const KEY = 'knight.build.v1';
 
   // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
-  const OPEN_FOES = ['ghoul', 'goblin', 'zombie', 'orc', 'cultist', 'butcher', 'bishop', 'rat', 'skeleton', 'hound', 'doctor', 'ringer', 'gargoyle', 'warorc'];
+  const OPEN_FOES = ['ghoul', 'goblin', 'zombie', 'orc', 'cultist', 'butcher', 'bishop', 'skeleton', 'hound', 'doctor', 'ringer', 'gargoyle', 'warorc'];
   let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
 
   function loadBuild(saved) {
