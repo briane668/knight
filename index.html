@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A grim horror turn-based RPG duel: an armored knight fights dungeon abominations one-on-one, targeting individual body parts to sever arms, legs and heads. Allocate attributes, choose weapons and armor by weight, then click a monster's limbs to cut them off while managing stamina, bleeding and a sanity meter. Torch-lit dungeon tunnel with blood that pools on the floor, in the spirit of dark survival-horror dungeon crawlers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE  occasion: survival horror; heavy, quiet, cruel; very few colours
    IDEA   a torn page from a dungeon chronicle: the muster sheet, then a stone tunnel where limbs come off and blood stays on the floor
@@ -272,6 +272,44 @@ th{color:var(--mute);font-weight:600}
 .d2act button{min-height:34px;padding:0 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:2px}
 .d2act button.eq{border-color:var(--bone);color:var(--bone)}
 .d2hint{text-align:center;margin:8px 0 0}
+/* ---------- 暗黑風格：稀有度顏色、鐵框、浮動說明、商人格子 ---------- */
+:root{--r1:#8d8a84;--r2:#ece6da;--r3:#7a82ff;--r4:#d6b46a;--stone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .13 0 0 0 0 .1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23s)'/%3E%3C/svg%3E")}
+.r1{color:var(--r1)!important}.r2{color:var(--r2)!important}.r3{color:var(--r3)!important}.r4{color:var(--r4)!important}
+.d2,.vendor .vinfo{background:var(--stone),linear-gradient(#141110,#0a0807);border:3px solid #2b241c;outline:1px solid #000;box-shadow:inset 0 0 0 1px #5b4b34,inset 0 0 0 3px #120e0a,inset 0 0 0 4px #3e3324,inset 0 0 60px #000}
+.d2s.r3,.d2c.r3{box-shadow:inset 0 0 0 1px #3a3f8a,inset 0 0 18px #000}
+.d2s.r4,.d2c.r4{box-shadow:inset 0 0 0 1px #8a6f34,inset 0 0 22px #000,inset 0 0 30px rgba(214,180,106,.12)}
+.d2c.full{background:radial-gradient(circle,#1c2a1a 0,#0b0d09 80%)}
+.d2c.full.r1{background:radial-gradient(circle,#221d18,#0b0908 80%)}
+.d2c.full.r3{background:radial-gradient(circle,#1a1c38,#08080f 80%)}
+.d2c.full.r4{background:radial-gradient(circle,#2e2512,#0d0a05 80%)}
+.d2info{background:rgba(0,0,0,.82);border:1px solid #3e3324}
+/* 說明框（浮動與固定共用） */
+.tip{text-align:center;font-size:14px;line-height:1.5}
+.tip>b{display:block;font-size:17px;font-weight:700;letter-spacing:.04em}
+.tip>em{display:block;font:italic 13px "Cinzel","Times New Roman",serif;color:#8a8070;letter-spacing:.08em}
+.tip>small{display:block;font-size:11px;letter-spacing:.3em;margin-bottom:4px;opacity:.85}
+.tip p{margin:1px 0;color:#d8d0c0}
+.tip p b{color:#fff}
+.tip .dim{color:#8f8574}.tip .bad{color:#e04a3a}.tip .magic{color:var(--r3)}.tip .set{color:#5fc25a}
+.tip .hist{color:#8f8574;font-size:12px;margin-top:6px;max-width:34em;margin-inline:auto}
+.tip .price{color:#c9a45a;margin-top:4px}
+.tip .cmps{justify-content:center;margin:4px 0}
+#tipbox{position:fixed;z-index:50;pointer-events:none;max-width:360px;padding:10px 14px;background:rgba(4,3,3,.94);border:1px solid #4a3d2a;box-shadow:0 6px 24px #000}
+/* 商人：格子 */
+.vendor{display:block}
+.vendor .vinfo{padding:12px 14px;margin:10px 0 12px}
+.vhint{margin:10px 0}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px;background:#050404;border:2px solid #2b241c;padding:4px;margin:6px 0 12px}
+.vcell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 3px 5px;min-height:0;background:radial-gradient(circle at 50% 38%,#221d18,#0a0807 75%);border:1px solid #241e18;border-radius:0;text-align:center;box-shadow:inset 0 0 14px #000}
+.vcell:hover{border-color:#8a7450}.vcell.on{border-color:#e0b858;box-shadow:inset 0 0 0 1px #e0b858,inset 0 0 14px #000}
+.vcell.r3{background:radial-gradient(circle at 50% 38%,#1b1d3a,#07070e 75%)}.vcell.r4{background:radial-gradient(circle at 50% 38%,#30260f,#0c0904 75%)}
+.vcell.own{opacity:.45}
+.vcell .vi{width:84px;height:84px;display:flex;align-items:center;justify-content:center}
+.vcell .vi svg{width:84px;height:84px}
+.vcell .vsup{font-size:36px;color:#c9a45a}
+.vcell b{font-size:12px;line-height:1.25;font-weight:600}
+.vcell i{font-style:normal;font-size:12px;color:#c9a45a}.vcell i.bad{color:#a05a50}
+h2,.vtitle,.d2h{font-family:"Cinzel","Noto Serif TC",serif;letter-spacing:.06em}
 .node em.arena{display:block;font-style:normal;font-size:11px;color:#d08a5a;letter-spacing:.05em}.node span.arena{color:#d08a5a;font-size:12px}
 /* 戰場地形的畫面氣氛 */
 #scene::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2}

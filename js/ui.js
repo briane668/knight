@@ -972,6 +972,67 @@
     return d ? `<span class="cmp ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : ''}${d}${unit}</span>` : '<span class="cmp">相同</span>';
   }
 
+  // ---------- 暗黑風格的物品說明 ----------
+  // 稀有度：武器看等級；護甲看價格（越好的越貴）
+  const RNAME = ['', '粗製', '普通', '精良', '名匠'];
+  const gradeOf = it => it.kind === 'weapon' ? (WEAPONS[it.id].grade || 2) : it.kind === 'armor' ? (p => p < 35 ? 1 : p < 60 ? 2 : p < 85 ? 3 : 4)(armorPrice(it.slot, it.id)) : 2;
+  const tipKey = (it, price) => `${it.kind}|${it.slot || ''}|${it.id || ''}|${price ?? ''}`;
+  // 一件物品的完整說明：名字依稀有度上色、數值置中、沒達到的需求變紅
+  function itemTip(it, hero, opt = {}) {
+    if (it.kind === 'supply') { const t = describe(it); return `<div class="tip"><b class="r2">${esc(t.title)}</b><p>${esc(t.note)}</p>${opt.price != null ? `<p class="price">價格：${opt.price} 幣</p>` : ''}</div>`; }
+    const g = gradeOf(it), L = [], a = hero.attrs;
+    let head = '', hist = '', en = '';
+    if (it.kind === 'weapon') {
+      const W = WEAPONS[it.id];
+      head = W.name;
+      L.push(`<span class="dim">${W.blade ? '劍' : { axe: '斧', blunt: '錘', pole: '長柄' }[W.fam] || '武器'}・${W.hands === 2 ? '雙手' : '單手'}・${W.weight} kg${W.years ? '・' + W.years : ''}</span>`);
+      L.push(`${DMG[W.type]}擊傷害：<b>${wpDmg(W, a).toFixed(1)}</b>`);
+      if (W.acc) L.push(`命中 ${W.acc > 0 ? '+' : ''}${W.acc}`);
+      if (W.crit) L.push(`暴擊率 +${W.crit}%`);
+      const sp = W.sp || {}, SPN = { reach: v => `閃避 +${v}（長度）`, limb: v => `砍手腳傷害 ×${v}`, head: v => `打頭傷害 ×${v}`, holy: v => `對不死與邪物傷害 ×${v}`, stun: v => `暈眩機率 ${v}%`, unblock: () => '扯開盾牌（格擋減半）', bleed: v => `出血機率 ${v}%` };
+      for (const k in sp) if (SPN[k]) L.push(`<span class="magic">${SPN[k](sp[k])}</span>`);
+      L.push(`<span class="${a.str < W.req ? 'bad' : ''}">需要力量：${W.req}</span>`);
+      if (W.reqAgi) L.push(`<span class="${a.agi < W.reqAgi ? 'bad' : ''}">需要敏捷：${W.reqAgi}</span>`);
+      hist = W.note;
+    } else {
+      const sh = it.slot === 'shield', A = sh ? SHIELDS[it.id] : ARMOR[it.slot][it.id];
+      head = A.name; en = A.en || '';
+      L.push(`<span class="dim">${SLOTN[it.slot]}・${A.weight} kg${A.years ? '・' + A.years : ''}</span>`);
+      if (sh) L.push(`格擋：<b>${A.block}%</b>`);
+      else {
+        L.push(`防護　斬 <b>${A.prot.slash}</b>　刺 <b>${A.prot.pierce}</b>　鈍 <b>${A.prot.blunt}</b>`);
+        for (const k in A.covers || {}) { const c = A.covers[k]; L.push(`<span class="magic">連帶護住${{ arms: '手臂', legs: '腿' }[k]} ${c.slash}/${c.pierce}/${c.blunt}</span>`); }
+        if (A.eva) L.push(`<span class="magic">閃避 +${A.eva}</span>`);
+        if (A.san) L.push(`<span class="magic">戰鬥開始理智 +${A.san}</span>`);
+      }
+      const era = Object.values(ERAS).filter(E => Object.values(E.need).some(l => l.includes(it.id)));
+      if (era.length) L.push(`<span class="set">形制：${era.map(E => E.name).join('、')}</span>`);
+      hist = A.note || '';
+    }
+    return `<div class="tip"><b class="r${g}">${esc(head)}</b>${en ? `<em>${esc(en)}</em>` : ''}<small class="r${g}">${RNAME[g]}</small>
+      ${L.map(x => `<p>${x}</p>`).join('')}
+      ${opt.cmp ? `<div class="cmps">${compare({ ...it, slot: it.kind === 'weapon' ? 'weapon' : it.slot }, hero)}</div>` : ''}
+      ${hist ? `<p class="hist">${esc(hist)}</p>` : ''}
+      ${opt.price != null ? `<p class="price">價格：${opt.price} 幣</p>` : ''}${opt.sell != null ? `<p class="price">賣價：${opt.sell} 幣</p>` : ''}</div>`;
+  }
+  // 滑鼠移到有 data-tip 的格子上：浮出說明框（手機沒有滑鼠，就看點選後的說明框）
+  const tipEl = document.createElement('div'); tipEl.id = 'tipbox'; tipEl.hidden = true; document.body.appendChild(tipEl);
+  const tipHero = () => (run && !$('run').hidden ? run : town && town.hero);
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (!el || !matchMedia('(hover: hover)').matches) { tipEl.hidden = true; return; }
+    const [kind, slot, id, price] = el.dataset.tip.split('|'), h = tipHero();
+    if (!h) return;
+    const it = kind === 'supply' ? [...SUPPLIES].find(o => o.id === id || describe(o).title === id) || { kind, id } : { kind, slot: slot || undefined, id };
+    tipEl.innerHTML = itemTip(it, h, { cmp: el.dataset.cmp === '1', price: price === '' ? null : +price });
+    tipEl.hidden = false;
+    const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, hh = tipEl.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.top - hh - 8;
+    if (y < 8) y = r.bottom + 8;
+    tipEl.style.left = clamp(x, 8, innerWidth - w - 8) + 'px'; tipEl.style.top = clamp(y, 8, innerHeight - hh - 8) + 'px';
+  });
+  document.addEventListener('scroll', () => { tipEl.hidden = true; }, true);
+
   function charHtml(run, sell) {
     const { f, d } = runStats(run);
     const need = xpNeed(run.lvl);
@@ -981,13 +1042,13 @@
     if (sel && ((sel.bag != null && !run.bag[sel.bag]) || (sel.slot && !itemOf(sel.slot)))) sel = null;
     const slots = EQ_SLOTS.map(slot => {
       const it = itemOf(slot), on = sel && sel.slot === slot;
-      return `<button class="d2s s-${slot}${on ? ' on' : ''}" data-sels="${slot}" title="${esc(it ? describe(it).title : SLOTN[slot] + '（空）')}">${it ? ART.itemIcon(it) : `<i>${SLOTN[slot]}</i>`}</button>`;
+      return `<button class="d2s s-${slot}${on ? ' on' : ''}${it ? ' r' + gradeOf(it) : ''}" data-sels="${slot}" ${it ? `data-tip="${tipKey(it)}"` : `title="${SLOTN[slot]}（空）"`}>${it ? ART.itemIcon(it) : `<i>${SLOTN[slot]}</i>`}</button>`;
     }).join('');
     const shop = sell;
     const cells = Array.from({ length: BAG_MAX }, (_, i) => { const it = run.bag[i];
       if (!it) return '<div class="d2c"></div>';
       const dmg = compare(it, run), better = /cmp up/.test(dmg.split('</span>')[0]);
-      return `<button class="d2c full${sel && sel.bag === i ? ' on' : ''}${better ? ' better' : ''}" data-selb="${i}" title="${esc(describe(it).title)}">${ART.itemIcon(it)}</button>`; }).join('');
+      return `<button class="d2c full r${gradeOf(it)}${sel && sel.bag === i ? ' on' : ''}${better ? ' better' : ''}" data-selb="${i}" data-tip="${tipKey(it)}" data-cmp="1">${ART.itemIcon(it)}</button>`; }).join('');
     // 選中的物品：名稱、數值、跟身上那件比較、能做的事
     let info = '<p class="it d2hint">點一下裝備欄或背包裡的物品看詳細。綠框是比身上那件好的。</p>';
     if (sel) {
@@ -995,10 +1056,7 @@
       const acts = run.over ? '' : sel.slot ? (sel.slot !== 'weapon' && run.bag.length < BAG_MAX ? `<button data-off="${sel.slot}">卸下</button>` : '')
         : `<button class="eq" data-eq="${sel.bag}">裝備</button>${shop ? `<button data-sell="${sel.bag}">賣 ${sellPrice(it)} 幣</button>` : `<button data-drop="${sel.bag}">丟掉</button>`}`;
       const dmg = it.slot === 'weapon' ? `<span class="cmp">傷害 ${wpDmg(WEAPONS[it.id], run.attrs).toFixed(1)}</span>` : '';
-      info = `<div class="d2info"><b class="${it.kind === 'weapon' && WEAPONS[it.id].grade ? 'g' + WEAPONS[it.id].grade : ''}">${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}
-        <small>${esc(SLOTN[it.slot])}・${esc(it.slot === 'weapon' ? t.sub.replace(/^武器・/, '') : t.sub.replace(/^[^・]*・/, ''))}</small>
-        <small>${esc(it.slot === 'weapon' ? t.note.replace('（替換現在的武器）', '') : t.note)}</small>
-        <div class="cmps">${sel.slot ? dmg : compare(it, run)}</div><div class="d2act">${acts}</div></div>`;
+      info = `<div class="d2info">${itemTip(it, run, { cmp: !sel.slot, sell: sel.slot ? null : sellPrice(it) })}<div class="d2act">${acts}</div></div>`;
     }
     const bag = `<div class="d2bag">${cells}</div>${info}`;
     const offer = !run.over && talentOffer(run);
@@ -1143,7 +1201,8 @@
     window.scrollTo({ top: 0 });
   }
   let smithTab = 'era';
-  let sel = null; // 角色面板選中的物品：{ bag: i } 或 { slot }
+  let sel = null;
+  let smithSel = null; // 鐵匠選中的商品（索引） // 角色面板選中的物品：{ bag: i } 或 { slot }
   const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
   function renderTown() {
     const h = town.hero, { f, d } = runStats(h);
@@ -1177,16 +1236,19 @@
     if (tab === 'smith') {
       const all = [...SUPPLIES, ...smithStock()];
       const owned = o => o.kind !== 'supply' && (h.eq[o.slot] === o.id || h.bag.some(b => b.slot === o.slot && b.id === o.id));
+      // 暗黑風格的商人格子：圖示＋名字＋價格；滑鼠移上去看說明，點一下在上方看詳細再買
+      const cell = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), g = o.kind === 'supply' ? 2 : gradeOf(o), poor = h.gold < o.price;
+        return `<button class="vcell r${g}${smithSel === i ? ' on' : ''}${own ? ' own' : ''}" data-vpick="${i}" data-tip="${o.kind === 'supply' ? `supply||${esc(t.title)}|${o.price}` : tipKey(o, o.price)}" data-cmp="1"><div class="vi">${ART.itemIcon(o) || `<span class="vsup">${o.potions ? '⚗' : '✚'}</span>`}</div><b class="r${g}">${esc(t.title)}</b><i class="${poor && !own ? 'bad' : ''}">${own ? '已有' : o.price + ' 幣'}</i></button>`; };
       const btn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || (o.kind !== 'supply' && h.bag.length >= BAG_MAX);
         const gr = o.kind === 'weapon' && WEAPONS[o.id].grade ? `<em class="grade g${WEAPONS[o.id].grade}">${['', '粗製', '普通', '精良', '名匠'][WEAPONS[o.id].grade]}</em>` : '';
         const cmp = o.kind === 'supply' ? '' : `<div class="cmps">${compare({ ...o, slot: o.kind === 'weapon' ? 'weapon' : o.slot }, h)}</div>`;
         return `<button class="offer withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${gr}<small>${esc(t.sub)}</small>${cmp}<span>${esc(t.note)}</span></div></button>`; };
-      const grid = list => `<div class="offers">${list.map(btn).join('')}</div>`;
+      const grid = list => `<div class="vgrid">${list.map(cell).join('')}</div>`;
       const STABS = [['era', '年代形制'], ['head', '頭盔'], ['body', '身甲'], ['limbs', '臂腿'], ['shield', '盾牌'], ['weapon', '劍'], ['axe', '斧'], ['blunt', '錘'], ['pole', '長柄'], ['supply', '補給']];
       // 護甲按鈕：多一行歷史說明
       const abtn = o => { const i = all.indexOf(o), own = owned(o), t = describe(o), dis = own || h.gold < o.price || h.bag.length >= BAG_MAX;
         return `<button class="offer arm withico" data-o="${i}" ${dis ? 'disabled' : ''}><div class="ico">${ART.itemIcon(o)}</div><div class="txt"><i class="pr">${own ? '已有' : o.price + ' 幣'}</i><b>${esc(t.title)}</b>${t.en ? `<em>${esc(t.en)}</em>` : ''}<small>${esc(t.sub)}</small><div class="cmps">${compare(o, h)}</div><span>${esc(t.note)}</span>${t.hist ? `<span class="hist">${esc(t.hist)}</span>` : ''}</div></button>`; };
-      const agrid = list => `<div class="offers">${list.map(abtn).join('')}</div>`;
+      const agrid = list => `<div class="vgrid">${list.map(cell).join('')}</div>`;
       const bySlot = slot => all.filter(o => o.kind === 'armor' && o.slot === slot);
       const SLOTH = { head: '頭盔', under: '內襯（最裡層）', torso: '身甲', coat: '外衣（最外層）', arms: '臂甲', legs: '腿甲' };
       const section = slot => `<h4 class="sub">${SLOTH[slot]}</h4>${agrid(bySlot(slot))}`;
@@ -1211,8 +1273,12 @@
       if (smithTab === 'blunt') body = `<p class="it">鈍擊不怕護甲：就算沒打穿，力道也會傳進去，還容易打暈對手。全部看力量。</p>${byGrade(w => w.fam === 'blunt')}`;
       if (smithTab === 'pole') { const rest = wlist(w => !w.blade && !w.fam); body = `<p class="it">長柄武器都要雙手握持，不能拿盾，長度本身就是防禦：對手難以近身，閃避加成。帶鉤或叉的能把盾牌扯開（格擋減半）。全部看力量。</p>${byGrade(w => w.fam === 'pole')}${rest.length ? `<h4 class="sub">其他</h4>${grid(rest)}` : ''}`; }
       if (smithTab === 'supply') body = grid(all.filter(o => o.kind === 'supply'));
-      return `<h3>鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」（買的東西放進背包，再從右邊背包裝備；背包裡的東西可以賣）</p>
-        <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}${body}`;
+      // 選中的商品：完整說明＋購買
+      const so = smithSel != null && all[smithSel];
+      const pickBox = so ? `<div class="vinfo">${itemTip(so.kind === 'supply' ? so : so, h, { cmp: so.kind !== 'supply', price: so.price })}
+        <div class="d2act"><button class="eq" data-o="${smithSel}" ${owned(so) || h.gold < so.price || (so.kind !== 'supply' && h.bag.length >= BAG_MAX) ? 'disabled' : ''}>${owned(so) ? '已經有了' : h.gold < so.price ? '錢不夠' : `買下（${so.price} 幣）`}</button></div></div>` : '<p class="it vhint">點一下物品看詳細和購買。滑鼠移上去也能看說明。</p>';
+      return `<h3 class="vtitle">鐵匠</h3><p>獨眼的老鐵匠沒抬頭。「地牢裡撿不到好東西，要好東西就跟我買。要賣就把東西放桌上。」</p>
+        <div class="tabs stabs">${STABS.map(([k, n]) => `<button data-stab="${k}" aria-pressed="${smithTab === k}">${n}</button>`).join('')}</div>${res}<div class="vendor">${pickBox}${body}</div>`;
     }
     if (tab === 'doctor') { const fr = fractures(h); return `<h3>醫師</h3><p>「躺好。會痛，但比長歪了好。」每根骨頭 ${BONE_PRICE} 幣。</p>
       <div class="offers"><button class="offer" data-bone ${fr.length && h.gold >= BONE_PRICE * fr.length ? '' : 'disabled'}><b>接骨</b><span>${fr.length ? `${fr.map(id => PNAME[id]).join('、')}・共 ${BONE_PRICE * fr.length} 幣` : '你沒有骨折'}</span></button></div>${res}`; }
@@ -1227,7 +1293,8 @@
     if (d.eq != null || d.sell != null || d.drop != null || d.off != null) sel = null;
     town.result = '';
     if (d.tab) { tab = d.tab; town.log = []; }
-    else if (d.stab) smithTab = d.stab;
+    else if (d.stab) { smithTab = d.stab; smithSel = null; }
+    else if (d.vpick != null) smithSel = smithSel === +d.vpick ? null : +d.vpick;
     else if (d.selb != null) sel = sel && sel.bag === +d.selb ? null : { bag: +d.selb };
     else if (d.sels) sel = sel && sel.slot === d.sels ? null : { slot: d.sels };
     else if (d.take) { if (town.quests.length < QUEST_MAX) { const q = town.board.splice(+d.take, 1)[0]; q.prog = 0; town.quests.push(q); town.result = `你接下了委託：${questGoal(q)}。`; } }
