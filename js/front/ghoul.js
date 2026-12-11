@@ -2,7 +2,7 @@
 // 駝背、肩膀聳起、頭往前垂；深陷的眼窩裡一點黃光，嘴裂到耳根。
 // 皮包骨：鎖骨、肋骨、髂骨一根根頂出來，肚子凹進去，身上有爛瘡。
 FRONT_MON.ghoul = (() => {
-  const { render, capsule: C, ellipse: E, poly: P } = PIX;
+  const { capsule: C, ellipse: E, poly: P } = PIX, render = (s, o = {}) => PIX.render(s, { ...o, grade: true });
   const SKIN = ['#0b090c', '#15131a', '#211f22', '#2f3330', '#3f4639', '#525c49', '#68755a', '#83906e', '#a8b28c', '#cdd2b0'];
   const DARK = ['#08070a', '#121014', '#1c1b1d', '#282b27', '#363d31', '#475040', '#5b664d', '#73805f'];
   const MOUTH = ['#060101', '#140303', '#260605', '#3a0a08', '#521210'];

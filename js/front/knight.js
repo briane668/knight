@@ -3,7 +3,7 @@
 // 拿盾時看到的是盾的內側（木板、握帶），左手穿過握帶擋在盾前面。
 // 腿被畫面下緣切掉，只畫到臀部（腿甲只有腿裙看得到）。
 FRONT.knight = (() => {
-  const { render, capsule: C, ellipse: E, poly: P } = PIX;
+  const { capsule: C, ellipse: E, poly: P } = PIX, render = (s, o = {}) => PIX.render(s, { ...o, grade: true });
   const { R, pat, vol, cut, union } = FRONT;
   const INK = '#0b0806', SHINE = '#eef2f4', BRASS = '#d8b860';
   const MAIL = { ramp: R.mail, pattern: pat.mail };
@@ -192,7 +192,7 @@ FRONT.knight = (() => {
   const key = eq => [eq.head, eq.under, eq.torso, eq.coat, eq.arms, eq.legs, eq.shield, eq._skin].join();
   return function knight(eq) {
     const k = key(eq), wk = eq.weapon || 'longsword', twoH = WEAPONS[wk] && WEAPONS[wk].hands === 2;
-    const w = `<g transform="translate(58 -98) rotate(${twoH ? 30 : 22}) scale(1.15)">${PIX.weapon(wk)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-80" r=".1" fill="none"/></g>`;
+    const w = `<g transform="translate(58 -98) rotate(${twoH ? 30 : 22}) scale(1.15)">${PIX.weapon(wk, true)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-80" r=".1" fill="none"/></g>`;
     const part = (id, spec) => { const s = img(id + k, spec); return { svg: s, px: () => s }; };
     const aR = img('armR' + k, armSpec(eq, 1)), aL = img('armL' + k, armSpec(eq, -1));
     return {

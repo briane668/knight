@@ -701,7 +701,7 @@ const ART = (() => {
 
   // 戰鬥場景：畫面比背景高（上方是天花板陰影、下方是地板），人物縮小站在中間
   const STAGE = { vb: '0 -90 800 470', kx: 290, ex: 515, gy: 300, ks: 0.46, es: 0.63,
-    front: { kx: 0.24, mx: 0.13, ky: 470, ks: 1.1, ms: 0.78 } }; // 正面視角：騎士背影在左下、怪物在中間偏右
+    front: { kx: 0.19, mx: 0.04, ky: 405, ks: 1.32, ms: 1.22 } }; // 正面視角：騎士背影在左下、怪物站在地道中間，大到快頂到天花板
   const tall = str => str.replace(/<rect width="800" height="340"/g, '<rect y="-200" width="800" height="620"').replace(/V340H0Z/g, 'V420H0Z');
   function scene(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '', mEq) {
     const bg = (BG[region] || BG.dungeon)();
@@ -782,12 +782,17 @@ const ART = (() => {
   const knightPartSvg = (eq, id, damaged) => (VIEW === 'front' ? FRONT.knight(eq) : knightDef(eq)).parts[id].px(damaged);
 
   // 正面戰鬥場景：騎士的背影在左下（被畫面下緣切掉），怪物站在中間偏右迎面而來
+  // 血跡：addBlood 記的是側面座標（騎士 STAGE.kx、怪物 STAGE.ex），換到正面：怪物的血在牠腳邊、騎士的血在左下
+  const frontBlood = (b, mx, gy, kx) => {
+    const mine = Math.abs(b.x - STAGE.kx) < Math.abs(b.x - STAGE.ex), dx = b.x - (mine ? STAGE.kx : STAGE.ex), dy = (b.y - 313) / 17;
+    return mine ? [Math.round(kx + 40 + dx * 1.6), Math.round(372 + dy * 8), b.r * 1.6] : [Math.round(mx + dx * 1.3), Math.round(gy + 6 + dy * 10), b.r * 1.15];
+  };
   function sceneFront(eq, monsterId, pStates, eStates, blood, dead = {}, wounds = { p: {}, e: {} }, region = '', mEq, vw = 800) {
     // vw：畫面實際看得到的寬度（窄螢幕兩邊會被裁掉），騎士和怪物照這個寬度擺
     vw = Math.max(280, Math.min(800, vw));
     // 人物縮小：騎士背影只露出上半身但不再佔滿畫面，怪物也跟著縮
     const F = STAGE.front, kx = Math.round(400 - vw / 2 + vw * F.kx), mx = Math.round(400 + vw * F.mx), ks = F.ks * Math.max(0.8, vw / 800);
-    const bg = (BG[region] || BG.dungeon)();
+    const hall = FRONT.hall(region), gy = Math.round(hall.gy);
     const k = body(FRONT.knight(eq), pStates, false, wounds.p);
     const md = monDef(monsterId, mEq), m = body(md, eStates, true, wounds.e);
     const side = !md.front, ms = F.ms * (side ? 1.15 * ({ butcher: 0.86, ghoul: 1.25, orc: 0.92, warorc: 1.12, goblin: 1.05, rat: 1.4, hound: 1.05, ringer: 0.9, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9, bishop: 0.92 }[monsterId] || 1) : md.scale || 1);
@@ -795,13 +800,13 @@ const ART = (() => {
     const mFall = !dead.e ? '' : side ? (md.flip ? ` transform="translate(0 ${-md.flip}) scale(1 -1)"` : ' transform="translate(-30 -14) rotate(84)"') : ' transform="translate(0 -6) scale(1.08 .28)"';
     return `<svg viewBox="${STAGE.vb}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
       <linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".55" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
-      ${tall(bg.back)}
-      <rect y="-200" width="800" height="250" fill="url(#ceil)" pointer-events="none"/>
-      <g>${blood.map(b => `<ellipse cx="${b.x}" cy="${b.y}" rx="${b.r}" ry="${b.r * 0.28}" fill="#4a0a08" opacity="${b.o}"/>`).join('')}</g>
-      <ellipse cx="${mx}" cy="300" rx="${80 * ms}" ry="12" fill="url(#shadow)"/>
-      <g transform="translate(${mx} 300) scale(${side ? -ms : ms} ${ms})"><g id="mo" class="mon">${m.floor}<g${mFall}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
+      ${hall.back}
+      <rect y="-200" width="800" height="210" fill="url(#ceil)" pointer-events="none"/>
+      <g>${blood.map(b => { const [x, y, r] = frontBlood(b, mx, gy, kx); return `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${(r * 0.26).toFixed(1)}" fill="#5a0a06" opacity="${b.o}"/>`; }).join('')}</g>
+      <ellipse cx="${mx}" cy="${gy}" rx="${80 * ms}" ry="${10 * ms}" fill="url(#shadow)"/>
+      <g transform="translate(${mx} ${gy}) scale(${side ? -ms : ms} ${ms})"${side ? ' style="filter:saturate(.18) brightness(.9)"' : ''}><g id="mo" class="mon">${m.floor}<g${mFall}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
       <g transform="translate(${kx} ${dead.p ? F.ky + 90 : F.ky}) scale(${ks.toFixed(3)})"><g id="kn"><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g>
-      ${tall(bg.light)}
+      ${hall.light}
       <g id="pops"></g>
     </svg>`;
   }

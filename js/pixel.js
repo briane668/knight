@@ -37,6 +37,17 @@ const PIX = (() => {
     return inside ? tilt : null;
   };
 
+  // ---------- 戰鬥畫面的調色：幾乎褪成灰黑，只留下血、眼睛這類很紅的顏色 ----------
+  // 灰階帶一點舊紙的暖色；紅色程度 = 紅色比其他兩色高出多少
+  function grade(c) {
+    const [r, g, b] = c, l = 0.3 * r + 0.59 * g + 0.11 * b;
+    const red = Math.max(0, Math.min(1, (r - 1.6 * Math.max(g, b)) / 55));
+    let ll = Math.pow(l / 255, 1.12) * 235; const s = 0.14; // 稍微壓暗
+    if (ll > 160) ll = 160 + (ll - 160) * 0.5; // 亮部壓縮：鋼鐵的反光不要變成白紙
+    const gr = [ll * 1.05 + (r - l) * s, ll * 1.0 + (g - l) * s, ll * 0.9 + (b - l) * s];
+    return [0, 1, 2].map(i => Math.max(0, Math.min(255, Math.round(gr[i] + (c[i] - gr[i]) * red)))).concat(255);
+  }
+
   // ---------- 繪製 ----------
   // spec = { box:[x0,y0,x1,y1], layers:[{ shape, ramp:[hex...], line? }], detail(d) , hole? }
   function render(spec, opt = {}) {
@@ -108,7 +119,7 @@ const PIX = (() => {
 
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const cx = cv.getContext('2d'), img = cx.createImageData(W, H);
-    out.forEach((c, k) => { if (!c) return; img.data.set([c[0], c[1], c[2], 255], k * 4); });
+    out.forEach((c, k) => { if (!c) return; img.data.set(opt.grade ? grade(c) : [c[0], c[1], c[2], 255], k * 4); });
     cx.putImageData(img, 0, 0);
     return `<image href="${cv.toDataURL()}" x="${x0}" y="${y0}" width="${W * PX}" height="${H * PX}" preserveAspectRatio="none" style="image-rendering:pixelated"/>`;
   }
@@ -763,7 +774,7 @@ const PIX = (() => {
   // 雙手武器第二隻手（左手）握在柄上的位置：從握把原點往柄尾的距離
   const grip2 = k => WSPEC[k] ? (SWORDS[k] ? SWORDS[k].grip[0] * 0.7 + 4 : k === 'greatsword' ? 20 : k === 'headsman' ? 23 : 34) : 20;
 
-  const weapon = k => WSPEC[k] ? (cache['w' + k] ||= render(WSPEC[k])) : '';
+  const weapon = (k, g) => WSPEC[k] ? (cache['w' + k + (g ? 'g' : '')] ||= render(WSPEC[k], g ? { grade: true } : {})) : ''; // g：戰鬥畫面調色
 
   // ---------- 屠宰者 ----------
   const BUTCHER = {
@@ -1383,5 +1394,5 @@ const PIX = (() => {
   const snap = v => Math.round(v / PX) * PX;
   const blocks = list => list.map(([x, y, c, w = 1, h = 1]) => `<rect x="${snap(x)}" y="${snap(y)}" width="${PX * w}" height="${PX * h}" fill="${c}"/>`).join('');
 
-  return { PX, render, capsule, ellipse, poly, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, grip2, blocks, snap, has: m => !!SPRITES[m] };
+  return { PX, render, grade, capsule, ellipse, poly, part, knightPart, weapon, wbox: k => WSPEC[k] && WSPEC[k].box, wtip: k => WSPEC[k] && WSPEC[k].tip, grip2, blocks, snap, has: m => !!SPRITES[m] };
 })();

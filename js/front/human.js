@@ -6,7 +6,7 @@
 //   髖 -110（x ±14）、膝蓋 -58、腳踝 -12。H 把所有 y 拉長，W 把所有 x 撐寬。
 // 畫面左邊是牠的右手（armR，s = -1），拿主武器。
 FRONT.human = (() => {
-  const { render, capsule: C, ellipse: E } = PIX;
+  const { capsule: C, ellipse: E } = PIX, render = (s, o = {}) => PIX.render(s, { ...o, grade: true });
   // 預設是戰鬥姿態：屈膝、兩腳張開、上身壓低往前，持武器的右手舉到胸前、左手護在身前。
   // o.stance = 'stand' 改回直立；o.crouch 調整蹲低的程度（像素，預設 12）
   const geo = (H = 1, W = 1, o = {}) => {
@@ -59,7 +59,7 @@ FRONT.human = (() => {
   // 武器：握把在手上。rot 是角度（0 = 刃朝上），s 決定往外傾
   const weaponSvg = (G, s, w) => {
     const hd = G.hand(s);
-    return `<g transform="translate(${hd[0] + (w.dx || 0) * s} ${hd[1] + (w.dy || 0)}) rotate(${(w.rot ?? 20) * s}) scale(${w.sc || 1.1})">${PIX.weapon(w.key)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-70" r=".1" fill="none"/></g>`;
+    return `<g transform="translate(${hd[0] + (w.dx || 0) * s} ${hd[1] + (w.dy || 0)}) rotate(${(w.rot ?? 20) * s}) scale(${w.sc || 1.1})">${PIX.weapon(w.key, true)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-70" r=".1" fill="none"/></g>`;
   };
 
   // cfg：H、W、geo（比例微調）、scale（場景縮放）、

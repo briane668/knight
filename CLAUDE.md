@@ -22,6 +22,7 @@
 | `js/art.js` | 把部位組成角色（`MON`、`knightPx`），以及場景背景、傷口、斷肢、圖示（`itemIcon`） |
 | `js/ui.js` | 畫面與操作：城鎮、鐵匠、地圖、戰鬥動畫（`swing`、擒拿 `holdPose`、雙手持握 `linkHands`） |
 | `js/front/base.js` | 正面視角：`VIEW` 開關、怪物登記表 `FRONT_MON`、共用色階 `FRONT.R`、花紋 `FRONT.pat`、`vol`／`cut`／`union` |
+| `js/front/hall.js` | 正面背景 `FRONT.hall(region)`：往深處收的透視地道（拱肋、石縫、排線），各區域的佈置（墓園壁龕頭骨、屠宰場吊鉤血跡、修道院尖窗燭台、地牢火把）；回傳怪物站的地面高度 `gy` |
 | `js/front/knight.js` | 騎士背影 `FRONT.knight(eq)`：每件頭盔（`HEAD`）、身甲（`TORSO`）、外衣（`COAT`）、臂甲、盾牌內側、腿裙都有背面畫法 |
 | `js/front/human.js` | 人形骨架 `FRONT.human(cfg)`：給頭、身體、手腳材質就組出正面怪物。預設是戰鬥姿態（屈膝、張腳、壓低、舉武器），`geo: { stance: 'stand' }` 改回直立、`crouch` 調蹲低程度 |
 | `js/front/<怪物>.js` | 每隻正面怪物一個檔：所有人形怪物都已有正面圖（鎧甲獸人 `warorc.js` 用 `FRONT.orcBody` 依護甲類別換材質） |
@@ -33,7 +34,7 @@
 | `tools/knight-gallery.js` | 騎士背影圖鑑：一個欄位的每件護甲排在一起 |
 | `ref/armor/` | 使用者提供的盔甲參考圖。**有版權：留在 repo，但不可以發布到 artifact** |
 
-- 腳本載入順序：`sfx → data → engine → run → pixel → icons → front/base → front/knight → front/human → front/<怪物> → art → ui`，全部是全域變數。
+- 腳本載入順序：`sfx → data → engine → run → pixel → icons → front/base → front/hall → front/knight → front/human → front/<怪物> → art → ui`，全部是全域變數。
 
 ## 正面視角改版（進行中）
 - 第一階段已完成：正面場景 `ART.sceneFront`、正面出手 `ui.js` 的 `frontSwing`、命中流程 `landHit`。擒拿的專屬動作在正面視角先用一般揮砍代替。
@@ -79,6 +80,8 @@
   - 第一次去該區一定是主線首領 `boss`；討伐後再去才從池裡隨機。
 
 ## 介面慣例
+- 戰鬥畫面的美術方向：灰黑單色、只留血紅。正面圖（`js/front/` 的 `render`）與牠們手上的武器（`PIX.weapon(k, true)`）輸出時會經過 `PIX.grade` 調色；還沒有正面圖、用側面圖頂著的怪物用 CSS `saturate` 壓色。新增正面怪物時不用自己調灰，照原本的顏色畫即可。
+- 下方選單框 `.dock`（`.frame` 是帶角飾的金屬框）：左邊行動（圖示＋文字）、中間戰況、右邊騎士狀態；怪物部位面板在右上。
 - 戰鬥畫面鋪滿整個視窗：場景在 `.stage`（固定 800×470 比例，`ART.STAGE` 定義人物位置與縮放），狀態、部位、行動列都是疊在場景上的小面板。
 - 選項一律用圖示按鈕 `.ib`；說明放在 `data-tip`（可以有 `<b>`），滑過時顯示。新選項要在 `icons.js` 畫圖示。
 - 物品格子的說明框是另一套：`data-item="種類|欄位|id|價格"`（`tipKey()` 產生），顯示完整數值與比較。不要和 `data-tip` 混用。

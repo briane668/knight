@@ -447,6 +447,48 @@ body:has(#fight:not([hidden])) header{display:none}
 .itabs button[aria-pressed=true]{color:var(--ink)}
 .node{display:flex;align-items:center;justify-content:center;gap:6px}
 .node b{display:inline;font-size:14px}
+/* ---------- 戰鬥：下方的選單框（左：行動、中：戰況、右：騎士），金屬框加角飾 ---------- */
+.frame{position:relative;background:rgba(9,9,9,.9);border:12px solid transparent;border-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect x='3' y='3' width='42' height='42' fill='none' stroke='%23050505' stroke-width='5'/%3E%3Crect x='3' y='3' width='42' height='42' fill='none' stroke='%23736b63' stroke-width='2'/%3E%3Crect x='8' y='8' width='32' height='32' fill='none' stroke='%23332f2c' stroke-width='1.5'/%3E%3Cg fill='%239a9086' stroke='%23050505' stroke-width='1'%3E%3Cpath d='M6 0.5L11.5 6L6 11.5L0.5 6Z'/%3E%3Cpath d='M42 0.5L47.5 6L42 11.5L36.5 6Z'/%3E%3Cpath d='M6 36.5L11.5 42L6 47.5L0.5 42Z'/%3E%3Cpath d='M42 36.5L47.5 42L42 47.5L36.5 42Z'/%3E%3C/g%3E%3C/svg%3E") 12 stretch;background-clip:padding-box;box-shadow:0 4px 18px #000c}
+#fight .dock{position:absolute;left:12px;right:12px;bottom:10px;z-index:2;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(250px,330px);gap:8px;align-items:stretch;font-family:"Noto Serif TC",serif}
+.dock .frame{padding:4px 8px;min-height:124px}
+.dock .acts{display:flex;align-items:center;justify-content:center}
+#fight #controls{position:static;transform:none;display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.dock .bar{background:none;border:0;padding:0;display:grid;grid-template-columns:repeat(3,auto);gap:4px;align-items:stretch}
+.dock .bar .sep{display:none}
+.dock .ib{width:auto;min-width:96px;height:34px;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:0 8px 0 18px;background:rgba(24,22,20,.92);border-color:#2f2a26;font-size:15px;color:var(--ink)}
+.dock .ib .ico{width:24px;height:24px}
+.dock .ib .k{top:50%;transform:translateY(-50%);left:4px}
+.dock .ib .c{position:static;margin-left:auto;font-size:12px}
+.dock .ib .lb{font-weight:700;white-space:nowrap}
+.dock .ib.on{background:#3a1713;border-color:#a3342a}
+.dock .ib:hover:not(:disabled){background:#2e2924}
+.dock .ib.wide{height:34px;min-width:120px;flex-direction:row;padding:0 10px 0 18px}
+.dock .ib.wide small{font-size:14px;max-width:none;white-space:nowrap;font-weight:700}
+.dock .banner{font-size:15px;text-align:center}
+.dock .endmsg{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font-size:44px;letter-spacing:.2em;pointer-events:none}
+.dock .msg{display:flex;align-items:center}
+.dock .cap{position:static;transform:none;width:auto;text-align:left;padding:2px 6px}
+.dock .cap p{font-size:15px;line-height:1.6;text-shadow:none}
+.dock .plate{padding:6px 12px}
+.dock .plate .top{display:flex;justify-content:space-between;align-items:center;font-size:18px}
+.dock .plate .top b{font-weight:900;letter-spacing:.1em}
+.dock .plate .top span{display:flex;align-items:center;gap:3px;font-size:13px}
+.dock .meter{height:24px;margin-top:2px;background:none;overflow:visible;border-radius:0}
+.dock .meter::before{content:"";position:absolute;left:0;right:0;bottom:2px;height:3px;background:#1c1a18}
+.dock .meter i{top:auto;bottom:2px;height:3px}
+.dock .meter .ico{position:absolute;left:0;top:2px;width:16px;height:16px}
+.dock .meter em{padding:0 0 0 22px;font-size:15px;line-height:22px;color:#cfc6b4}
+.dock .meter em span:last-child{font-size:16px;font-weight:700;color:#efe6d2}
+.dock .meter.hp em span:first-child{color:#c9695f}.dock .meter.st em span:first-child{color:#8aa4b0}.dock .meter.sn em span:first-child{color:#a790c0}
+.dock .meter em small{font-size:11px;font-weight:400;color:var(--mute)}
+.dock .tags{margin-top:4px;min-height:0;gap:3px}.dock .tags:empty{display:none}.dock .tag{font-size:12px;padding:0 4px}
+.hud .meter em span:first-child{display:none}
+.hud .plate.frame{width:280px;border-width:10px;padding:2px 6px;background-color:rgba(9,9,9,.88)}
+.hud .logbtn{position:static;flex:none}
+body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
+#fight .log{top:62px;bottom:auto}
+@media(max-width:900px){#fight .dock{grid-template-columns:minmax(0,1fr) minmax(200px,1fr)}.dock .msg{display:none}.dock .bar{grid-template-columns:repeat(2,auto)}}
+@media(max-width:700px){#fight .dock{left:4px;right:4px;bottom:4px;grid-template-columns:1fr;gap:4px}.dock .frame{min-height:0}.dock .plate{order:-1}.dock .bar{grid-template-columns:repeat(3,minmax(0,1fr))}.dock .ib{min-width:0}.dock .meter{display:inline-block;width:32%;margin-right:1%}#fight .stage{bottom:150px}body:has(#fight:not([hidden])) #mute{top:62px;left:10px}#fight .log{top:112px}}
 </style>
 </head>
 <body>
@@ -516,14 +558,16 @@ body:has(#fight:not([hidden])) header{display:none}
       <div class="stage" id="stage"><div class="cam" id="cam"><div id="scenesvg"></div><svg id="fx" viewBox="0 -90 800 470" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg></div></div>
       <div class="flash" id="flash"></div>
       <div class="hud">
-        <div class="plate" id="pp"></div>
+        <button class="ib logbtn" id="logbtn" data-tip="戰報" aria-label="戰報"></button>
         <div class="mid"><div class="where" id="where"></div><div id="intent"></div></div>
-        <div class="plate" id="pe"></div>
+        <div class="plate frame" id="pe"></div>
       </div>
       <div class="log" id="log" hidden></div>
-      <div class="cap" id="cap" aria-live="polite"></div>
-      <div id="controls"></div>
-      <button class="ib logbtn" id="logbtn" data-tip="戰報" aria-label="戰報"></button>
+      <div class="dock">
+        <div class="frame acts"><div id="controls"></div></div>
+        <div class="frame msg"><div class="cap" id="cap" aria-live="polite"></div></div>
+        <div class="frame plate" id="pp"></div>
+      </div>
     </div>
   </main>
 </div>
@@ -536,6 +580,7 @@ body:has(#fight:not([hidden])) header{display:none}
 <script src="js/pixel.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/front/base.js"></script>
+<script src="js/front/hall.js"></script>
 <script src="js/front/knight.js"></script>
 <script src="js/front/human.js"></script>
 <script src="js/front/ghoul.js"></script>

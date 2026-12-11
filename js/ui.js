@@ -164,7 +164,7 @@
   // 戰鬥畫面上的小狀態條：圖示代替文字
   const MICO = { hp: 'heart', st: 'sta', sn: 'san' }, MNAME = { hp: '生命', st: '耐力', sn: '理智' };
   const hudMeter = (cls, v, max) =>
-    `<div class="meter ${cls}" data-tip="${MNAME[cls]}">${ICONS.img(MICO[cls])}<i style="width:${clamp(v / max, 0, 1) * 100}%"></i><em><span></span><span>${Math.max(0, Math.round(v))}/${max}</span></em></div>`;
+    `<div class="meter ${cls}" data-tip="${MNAME[cls]}">${ICONS.img(MICO[cls])}<i style="width:${clamp(v / max, 0, 1) * 100}%"></i><em><span>${MNAME[cls]}</span><span>${Math.max(0, Math.round(v))}<small>/${max}</small></span></em></div>`;
   const PART_ICON = { head: 'head', torso: 'torso', armR: 'arm', armL: 'arm', legR: 'leg', legL: 'leg' };
 
   function playerPlate(p) {
@@ -297,7 +297,7 @@
     $('pe').innerHTML = enemyPlate(e, p);
     renderLog();
     const ib = (icon, attrs, tip, k, c = '', label = '') =>
-      `<button class="ib${label ? ' wide' : ''}" ${attrs} data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/<[^>]+>/g, ' '))}">${k ? `<span class="k">${k}</span>` : ''}${ICONS.img(icon)}${label ? `<small>${esc(label)}</small>` : ''}${c !== '' ? `<span class="c">${c}</span>` : ''}</button>`;
+      `<button class="ib${label ? ' wide' : ''}" ${attrs} data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/<[^>]+>/g, ' '))}">${k ? `<span class="k">${k}</span>` : ''}${ICONS.img(icon)}${label ? `<small>${esc(label)}</small>` : (m => m ? `<span class="lb">${m[1]}</span>` : '')(tip.match(/<b>(.*?)<\/b>/))}${c !== '' ? `<span class="c">${c}</span>` : ''}</button>`;
     const tipOf = o => `<b>${esc(o.label)}</b>${esc(o.note)}`;
     $('intent').innerHTML = ''; $('intent').className = '';
     if (combat.over) {
@@ -333,8 +333,8 @@
     $('intent').innerHTML = `${ICONS.img(ITI[it.kind] || 'claw', 'm')}<span>${esc(it.title.replace(e.name, '牠'))}</span>`;
     const block = mods(p).canBlock;
     $('controls').innerHTML = `<div class="bar">
-      <button class="ib${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}" data-tip="<b>攻擊</b>耗耐力 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}。點怪物身上的部位出手（1–6）" aria-label="攻擊">${ICONS.img('attack')}<span class="c">${Math.round(c1)}</span></button>
-      <button class="ib${power ? ' on' : ''}" data-mode="1" aria-pressed="${power}" data-tip="<b>重擊</b>傷害 ×1.5・耗耐力 ${Math.round(c2)}（空白鍵切換）" aria-label="重擊">${ICONS.img('power')}<span class="c">${Math.round(c2)}</span></button>
+      <button class="ib${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}" data-tip="<b>攻擊</b>耗耐力 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}。點怪物身上的部位出手（1–6）" aria-label="攻擊">${ICONS.img('attack')}<span class="lb">攻擊</span><span class="c">${Math.round(c1)}</span></button>
+      <button class="ib${power ? ' on' : ''}" data-mode="1" aria-pressed="${power}" data-tip="<b>重擊</b>傷害 ×1.5・耗耐力 ${Math.round(c2)}（空白鍵切換）" aria-label="重擊">${ICONS.img('power')}<span class="lb">重擊</span><span class="c">${Math.round(c2)}</span></button>
       <span class="sep"></span>
       ${ib('guard', 'data-act="guard"', `<b>防禦</b>${block ? '閃避＋格擋 +20' : '閃避 +20'}`, 'G')}
       ${ib('evade', 'data-act="evade"', '<b>閃身</b>閃避 +35，讓牠的蓄力整個落空', 'E')}
