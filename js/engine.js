@@ -557,13 +557,15 @@ class Combat {
   execOptions() {
     const p = this.p, e = this.e, wp = mods(p).weapon, head = e.parts.head.state !== 'severed';
     const evil = e.traits.undead || e.traits.unholy;
+    const cut = wp.type === 'slash' || wp.blade;
+    const limb = ['armR', 'armL', 'legR', 'legL'].find(id => e.parts[id] && e.parts[id].state === 'severed');
+    const left = ['armR', 'armL', 'legR', 'legL'].filter(id => e.parts[id] && e.parts[id].state !== 'severed');
     const o = [];
-    if (head && wp.type === 'slash') o.push({ id: 'behead', label: '斬首', note: '一刀砍下牠的頭・理智 +10' });
-    if (head && wp.blade) o.push({ id: 'pommel', label: '用劍柄砸爛', note: '倒轉劍身，一下一下砸到牠的頭爛掉・生命回復 15%、理智 -4' });
+    if (head && cut) o.push({ id: 'behead', label: '斬首', note: '一刀砍下牠的頭・理智 +10' });
     if (head && wp.type === 'blunt') o.push({ id: 'crush', label: '碎顱', note: '一錘砸爛牠的頭・耐力全滿、理智 +6' });
-    if (wp.type === 'pierce' || wp.thrust) o.push({ id: 'impale', label: '釘在地上', note: '從背後貫穿心臟・生命回復 10%、理智 +6' });
-    if (head && wp === UNARMED) o.push({ id: 'neck', label: '扭斷脖子', note: '用雙手・理智 +4' });
-    o.push({ id: 'bleed', label: '慢慢放血', note: '看著牠流乾・生命回復 25%、理智 -12' });
+    if (head) o.push({ id: 'fists', label: '用拳頭打死', note: '丟下武器，一拳一拳打到牠不動・耐力全滿、生命回復 10%、理智 -4' });
+    if (head && limb) o.push({ id: 'limb', label: `用牠的${bare(e.parts[limb].name)}砸頭`, note: '撿起地上牠被砍下的肢體，往牠頭上砸・生命回復 20%、理智 -8', limb });
+    if (cut && left.length) o.push({ id: 'dismember', label: '砍斷四肢，讓牠流血到死', note: '一口氣把剩下的手腳全砍掉・生命回復 25%、理智 -12' });
     if (!e.traits.undead) o.push({ id: 'loot', label: '逼問藏寶處再殺', note: '這場的錢幣 ×2・理智 -6' });
     o.push({ id: 'pray', label: '祈禱，然後送牠走', note: `理智 +${evil ? 20 : 12}・${evil ? '不潔之物更是如此' : '給牠一點尊嚴'}` });
     return o;
@@ -586,6 +588,20 @@ class Combat {
     } else if (choice === 'impale') {
       this.say(`你把${wp.name}從${e.name}的背後刺進去，一直刺到石板上。牠抽搐了一陣才不動。`, 'gore');
       heal(0.1); this.sanity(p, 6, '');
+    } else if (choice === 'fists') {
+      this.say(`你把${wp.name}丟在地上，揪住${e.name}的頭，一拳，又一拳。指節裂了你也沒停，直到手底下只剩一團軟爛的東西。`, 'gore');
+      p.sta = D.maxSTA; heal(0.1); this.sanity(p, -4, '你的拳頭在抖，不知道是痛還是興奮。'); crushed = true;
+    } else if (choice === 'limb') {
+      const L = (this.execOptions().find(o => o.id === 'limb') || {}).limb || 'armR';
+      this.say(`你撿起${e.name}自己被砍下來的${bare(e.parts[L].name)}，握著斷口那一端，往牠頭上砸。牠還認得那是自己的。`, 'gore');
+      heal(0.2); this.sanity(p, -8, '牠最後的表情，是不敢相信。'); crushed = true;
+      this.execLimb = L;
+    } else if (choice === 'dismember') {
+      const left = ['armR', 'armL', 'legR', 'legL'].filter(id => e.parts[id] && e.parts[id].state !== 'severed');
+      this.say(`你一刀一刀，把${e.name}剩下的手腳全卸了下來。牠在地上扭動，血從四個斷口一起湧出來，你站在旁邊等牠流乾。`, 'gore');
+      left.forEach(id => { e.parts[id].state = 'severed'; e.parts[id].hp = 0; });
+      this.execCut = left;
+      heal(0.25); this.sanity(p, -12, '你發現自己在笑。');
     } else if (choice === 'neck') {
       this.say(`你跪下來，兩手扣住${e.name}的頭，用力一扭。喀。`, 'gore');
       this.sanity(p, 4, '');
@@ -846,6 +862,14 @@ class Combat {
 
   finish(dead, beheaded) {
     dead.hp = Math.min(dead.hp, 0);
+    // 怪物生命歸零：先不死，半跪在地上等你處決（頭被砍掉、或已經在處決中就直接死）
+    if (!dead.isPlayer && !beheaded && !this.executed) {
+      if (this.moment && this.moment.type === 'execute') return;
+      this.moment = { type: 'execute', kneel: true };
+      this.say(`${dead.name}撐不住了，雙膝一軟跪倒在你面前，喘著血沫抬頭看你。`, 'good');
+      this.fx(dead, 'kneel');
+      return;
+    }
     this.fx(dead, 'dead');
     if (dead.isPlayer) {
       this.over = 'lose';

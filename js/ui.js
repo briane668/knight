@@ -310,9 +310,9 @@
       return;
     }
     const MICON = { push: 'push', knee: 'knee', slip: 'slip', butt: 'butt', finish: 'finish', stomp: 'stomp', breathe: 'breathe', cut: 'cut', pommel: 'pommel', throw: 'throw',
-      behead: 'behead', crush: 'crush', impale: 'finish', neck: 'neck', bleed: 'drop', loot: 'coin', pray: 'church' };
+      behead: 'behead', crush: 'crush', impale: 'finish', neck: 'neck', bleed: 'drop', loot: 'coin', pray: 'church', fists: 'butt', limb: 'bone', dismember: 'cut' };
     if (combat.moment) {
-      const M = { bind: '刀劍相抵！', down: '牠倒下了！', execute: '處決：牠的雙腿都沒了，你要怎麼結束牠？' }[combat.moment.type];
+      const M = { bind: '刀劍相抵！', down: '牠倒下了！', execute: combat.moment.kneel ? '處決：牠跪在你面前，你要怎麼結束牠？' : '處決：牠的雙腿都沒了，你要怎麼結束牠？' }[combat.moment.type];
       $('controls').innerHTML = `<div class="banner">${M}</div>
         <div class="bar">${combat.momentOptions().map((o, i) => ib(MICON[o.id] || 'attack', `data-moment="${o.id}"`, tipOf(o), i + 1, '', o.label)).join('')}</div>`;
       playEvents();
@@ -911,6 +911,7 @@
     if (VIEW === 'front') { // 正面：相抵時騎士往前壓；倒地時怪物往下沉
       if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(40 -6)'); mb.setAttribute('transform', 'scale(1.06)'); }
       else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(0 60) scale(1 .7)');
+      else if (m && m.type === 'execute') kneel(mb);
       return;
     }
     if (m && m.type === 'bind') { kb.setAttribute('transform', 'translate(46 0)'); mb.setAttribute('transform', 'translate(40 0)'); }
@@ -921,8 +922,20 @@
     }
     else if (m && m.type === 'down') mb.setAttribute('transform', 'translate(-90 0) rotate(66 0 0)');
   }
-  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'], execute: ['處決！', '#c02020'] };
-  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud', execute: 'thud' };
+  // 正面：半跪在地——腿往上收（小腿折到大腿後面）、身體沉下去、上身前傾、頭垂下、手垂著
+  function kneel(mb, k = 1) {
+    const P = n => sw(mb, n), hip = P('legR')?.py ?? P('legL')?.py ?? -100;
+    const legs = ['legR', 'legL'].map(P).filter(Boolean);
+    mb.setAttribute('transform', `translate(0 ${(-hip * 0.5 * k).toFixed(1)})`);
+    legs.forEach(L => L.sw.setAttribute('transform', `translate(0 ${hip}) scale(1 ${(1 - 0.5 * k).toFixed(3)}) translate(0 ${-hip})`));
+    const lean = `rotate(${(6 * k).toFixed(1)} 0 ${hip}) translate(0 ${hip}) scale(1 ${(1 - 0.06 * k).toFixed(3)}) translate(0 ${-hip})`;
+    const T = P('torso'), H = P('head');
+    if (T) T.sw.setAttribute('transform', lean);
+    if (H) H.sw.setAttribute('transform', `${lean} rotate(${(10 * k).toFixed(1)} ${H.px} ${H.py}) translate(0 ${(8 * k).toFixed(1)})`);
+    for (const [n, a] of [['armR', 18], ['armL', -18]]) { const A = P(n); if (A) A.sw.setAttribute('transform', `${lean} rotate(${(a * k).toFixed(1)} ${A.px} ${A.py})`); }
+  }
+  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'], execute: ['處決！', '#c02020'], kneel: ['跪倒！', '#c02020'] };
+  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud', execute: 'thud', kneel: 'thud' };
   const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => { SFX[CUES[x.kind]](); popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true); }, 200 + i * 250));
   // ---------- 處決動畫 ----------
   // 斬首：一刀下去，頭往上飛、劃一道弧線落地；脖子噴血
@@ -981,8 +994,40 @@
     }
     await tween(320, k => setR(best.a * (1 - easeOut(k)), 16 * (1 - easeOut(k)), dx * (1 - easeOut(k))));
   }
+  // 拳頭：一拳一拳往頭上招呼；斷肢：撿起來掄著砸
+  async function execBeat(n, heavy) {
+    const hg = bodyOf('e')?.querySelector('[data-part="head"] > .sw');
+    for (let i = 0; i < n; i++) {
+      await frontSwing('p', heavy && i === n - 1, () => {
+        const at = spot('e', 'head'); (i > 2 ? SFX.crack : SFX.thunk)(); if (i > 1) SFX.flesh(true);
+        spray(at, 1, 10 + i * 5, i > 2, false); if (i > 3) lensBlood(2, false);
+        popText('e', (heavy ? ['砰！', '喀！', '喀啦！', '噗滋', '……'] : ['啪！', '砰！', '喀！', '砰！', '噗滋', '……'])[i] || '……', '#e0b0a0', 'head', i > 2);
+        if (hg) { const k = (i + 1) / n, py = +hg.parentNode.dataset.py; hg.setAttribute('transform', `translate(0 ${py}) scale(${(1 + k * 0.2).toFixed(2)} ${(1 - k * 0.4).toFixed(2)}) translate(0 ${-py})`); }
+        cracks();
+      }, () => spot('e', 'head'));
+      await wait(heavy ? 90 : 40);
+    }
+  }
+  // 一口氣砍斷剩下的四肢：一刀一條，斷口噴血，最後牠倒在血泊裡抽搐
+  async function execDismember(list) {
+    const mb = bodyOf('e');
+    for (const id of list) {
+      const g = mb && mb.querySelector(`[data-part="${id}"]`);
+      await frontSwing('p', true, () => {
+        const at = spot('e', id); SFX.sever(); spray(at, 1, 30, true); lensBlood(2, true);
+        [250, 600, 1000].forEach((ms, i) => setTimeout(() => spray(at, 1, 16 - i * 4, i < 1, false), ms));
+        if (g) g.style.visibility = 'hidden';
+      }, () => spot('e', id));
+      await wait(80);
+    }
+    scream('e');
+    await wait(900);
+  }
   async function playExec(how) {
     if (how === 'behead') await execBehead();
+    else if (how === 'fists') await execBeat(6, false);
+    else if (how === 'limb') await execBeat(5, true);
+    else if (how === 'dismember') await execDismember(combat.execCut || []);
     else if (how === 'pommel' || how === 'crush') await execSmash(how === 'pommel');
     else await swing('p', true, () => { const at = spot('e', how === 'neck' ? 'head' : 'torso'); SFX.flesh(true); spray(at, 1, 24, true); hurt('e'); }, () => spot('e', how === 'neck' ? 'head' : 'torso'));
     await wait(200);

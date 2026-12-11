@@ -805,7 +805,9 @@ const ART = (() => {
     const md = monDef(monsterId, mEq), m = body(md, eStates, true, wounds.e);
     const side = !md.front, ms = F.ms * (side ? 1.15 * ({ butcher: 0.86, ghoul: 1.25, orc: 0.92, warorc: 1.12, goblin: 1.05, rat: 1.4, hound: 1.05, ringer: 0.9, skeleton: 1.15, ossuary: 0.92, stitched: 0.86, abbess: 0.9, bishop: 0.92 }[monsterId] || 1) : md.scale || 1);
     // 怪物死掉：側面圖往後倒；正面圖往後仰、壓扁在地上
-    const mFall = !dead.e ? '' : side ? (md.flip ? ` transform="translate(0 ${-md.flip}) scale(1 -1)"` : ' transform="translate(-30 -14) rotate(84)"') : ' transform="translate(0 -6) scale(1.08 .28)"';
+    // 正面圖倒地：以腳底為軸往旁邊倒下、躺平在地上（不再壓扁）；往哪邊倒依怪物固定
+    const side_ = (monsterId.length % 2 ? 1 : -1);
+    const mFall = !dead.e ? '' : side ? (md.flip ? ` transform="translate(0 ${-md.flip}) scale(1 -1)"` : ' transform="translate(-30 -14) rotate(84)"') : ` transform="translate(${-side_ * 70} -14) rotate(${side_ * 82} 0 0) scale(.8)"`;
     return `<svg viewBox="${STAGE.vb}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${defs}
       <linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".55" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
       ${hall.back}
