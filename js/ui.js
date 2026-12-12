@@ -206,11 +206,11 @@
       const armor = e.armor[pd.slot] ? e.armor[pd.slot].name : e.hide ? '厚皮' : '無甲';
       const hp = pd.id === 'torso' ? woundWord(e.hp, d.maxHP) : gone ? '已斷' : pt.state === 'broken' ? '已廢' : PART_WORD(pt.hp / pt.max);
       const w = pd.id === 'torso' ? e.hp / d.maxHP : pt.state === 'ok' ? pt.hp / pt.max : 0;
-      const uses = e.attacks.filter(a => a.part.includes(pd.id)).map(a => a.name);
-      const tip = `<b>${esc(bare(pt.name))}　${gone ? '已斷' : '命中 ' + hitChance(p, e, kind, pd.id) + '%'}</b>${hp}・${esc([armor, ...new Set(uses)].join('・'))}${pt.vital && pd.id === 'head' ? '・致命' : ''}`;
+      const uses = e.attacks.filter(a => a.part.includes(pd.id)).map(a => a.name), rip = (e.rip || {})[pd.id];
+      const tip = `<b>${esc(bare(pt.name))}　${gone ? '已斷' : '命中 ' + hitChance(p, e, kind, pd.id) + '%'}</b>${hp}・${esc([armor, ...new Set(uses)].join('・'))}${pt.vital && pd.id === 'head' ? '・致命' : ''}${rip ? `<br>拆法：${esc(rip.note)}` : ''}`;
       const moves = [...new Set(uses)].map(n => `<span class="mv${gone || pt.state === 'broken' ? ' lost' : ''}">${esc(n)}</span>`).join('');
       return `<button class="tgt ${pt.state}${hover === pd.id ? ' hov' : ''}${threat.includes(pd.id) ? ' threat' : ''}" data-tgt="${pd.id}" data-tip="${esc(tip)}" ${gone || combat.over ? 'disabled' : ''}>
-        <span class="k">${i + 1}</span>${ICONS.img(PART_ICON[pd.id], 's')}<span class="pn">${esc(bare(pt.name))}${moves}</span>
+        <span class="k">${i + 1}</span>${ICONS.img(PART_ICON[pd.id], 's')}<span class="pn">${esc(bare(pt.name))}${moves}${rip && pt.state === 'ok' ? `<span class="rip ${rip.fx}">${{ rage: '激怒', stun: '摔倒', weak: '弱化', fatal: '致命', bleed: '噴血', spill: '污穢', smoke: '毒煙', none: '無用' }[rip.fx]}</span>` : ''}</span>
         <span class="hc">${gone ? '' : hitChance(p, e, kind, pd.id) + '%'}</span>
         <span class="pb"><i style="width:${Math.ceil(clamp(w, 0, 1) * 4) * 25}%"></i></span></button>`;
     }).join('');
@@ -945,8 +945,39 @@
     if (H) H.sw.setAttribute('transform', `${lean} rotate(${(10 * k).toFixed(1)} ${H.px} ${H.py}) translate(0 ${(8 * k).toFixed(1)})`);
     for (const [n, a] of [['armR', 18], ['armL', -18]]) { const A = P(n); if (A) A.sw.setAttribute('transform', `${lean} rotate(${(a * k).toFixed(1)} ${A.px} ${A.py})`); }
   }
-  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'], execute: ['處決！', '#c02020'], kneel: ['跪倒！', '#c02020'], weak: ['招式削弱！', '#ffcf4a'] };
-  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud', execute: 'thud', kneel: 'thud', weak: 'interrupt' };
+  const POPS = { bind: ['刀劍相抵！', '#e0b858'], down: ['倒地！', '#e0b858'], interrupt: ['打斷！', '#ffcf4a'], whiff: ['落空！', '#b8d0e0'], rage: ['第二階段！', '#ff5a3a'], execute: ['處決！', '#c02020'], kneel: ['跪倒！', '#c02020'], weak: ['招式削弱！', '#ffcf4a'], riprage: ['牠發狂了！', '#ff5a3a'], ripstun: ['摔倒！', '#ffcf4a'], ripweak: ['攻勢垮了！', '#ffcf4a'] };
+  const CUES = { bind: 'grind', down: 'thud', interrupt: 'interrupt', whiff: 'whiff', rage: 'thud', execute: 'thud', kneel: 'thud', weak: 'interrupt', riprage: 'thud', ripstun: 'thud', ripweak: 'interrupt' };
+  // ---------- 斷肢落地 ----------
+  // 砍斷前先記下那條肢體現在的樣子（含揮動中的姿勢），重畫場景後地上那截先藏起來，
+  // 用一份複製從斷口飛出去：先被刀勢帶開、往上一彈、翻轉著掉下來，落地彈一下才換成地上那截。
+  function grabLimb(who, part) {
+    const b = bodyOf(who), g = b && b.querySelector(`[data-part="${part}"]`);
+    if (!g) return null;
+    const sw = g.querySelector(':scope > .sw');
+    return { part, html: sw.innerHTML, pose: (g.getAttribute('transform') || '') + ' ' + (sw.getAttribute('transform') || ''), px: +g.dataset.px, py: +g.dataset.py };
+  }
+  function dropLimb(who, c) {
+    const host = $(who === 'p' ? 'kn' : 'mo'), dst = host && host.querySelector(`.limb[data-limb="${c.part}"]`);
+    if (!dst) return Promise.resolve();
+    const lb = dst.querySelector('.lb'), lx = +dst.dataset.lx, lr = +dst.dataset.lr, { px, py, part } = c;
+    dst.style.visibility = 'hidden';
+    const fly = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    fly.innerHTML = `<g transform="${c.pose}">${c.html}</g>`;
+    host.appendChild(fly);
+    // 頭飛得高、轉得多；手被刀勢甩開；腿幾乎是直接倒下
+    const head = part === 'head', leg = part.startsWith('leg');
+    const lift = head ? 70 : leg ? 6 : 34, spin = lr + (head ? (lr > 0 ? 360 : -360) : leg ? 0 : (lr > 0 ? 180 : -180)) * (Math.random() < 0.5 ? 1 : 0.6);
+    const T = head ? 950 : leg ? 520 : 760;
+    const at = k => {
+      const x = lerp(px, lx, easeOut(k)), y = lerp(py, -8, k * k) - lift * Math.sin(Math.PI * Math.min(1, k)) * (1 - k);
+      return `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(spin * easeOut(k) + (lr - spin) * k * k).toFixed(1)}) translate(${-px} ${-py})`;
+    };
+    return tween(T, k => fly.setAttribute('transform', at(k))).then(() => {
+      SFX.thud();
+      const bounce = tween(220, k => fly.setAttribute('transform', `translate(${lx} ${(-8 - 7 * Math.sin(Math.PI * k)).toFixed(1)}) rotate(${(lr + 8 * Math.sin(Math.PI * k)).toFixed(1)}) translate(${-px} ${-py})`));
+      return bounce;
+    }).then(() => { fly.remove(); dst.style.visibility = ''; });
+  }
   const popEvents = list => list.forEach((x, i) => POPS[x.kind] && setTimeout(() => { SFX[CUES[x.kind]](); popText(x.who, POPS[x.kind][0], POPS[x.kind][1], 'torso', true); }, 200 + i * 250));
   // ---------- 處決動畫 ----------
   // 斬首：一刀下去，頭往上飛、劃一道弧線落地；脖子噴血
@@ -1076,7 +1107,9 @@
         } };
         function land() {
         if (arm) armorFx(def, arm, spot(def, arm.part), dir, ev.power);
+        const cut = sevNow && grabLimb(def, (hits.find(x => x.kind === 'severed') || {}).part || part);
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
+        if (cut) pending.push(dropLimb(def, cut));
         const at = spot(def, part);
         if (grab) setTimeout(() => SFX.grunt() || popText(ev.who, '擒住！', '#e0b858', grab.part), 250);
         popEvents(rest);

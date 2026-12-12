@@ -218,6 +218,7 @@ const ARMOR_SLOTS = ['head', 'under', 'torso', 'coat', 'arms', 'legs'];
 // terror = 照面時扣的理智；traits: undead 不耗耐力不流血、bones 骨頭（鈍擊直接打碎）、big 巨大
 const MONSTERS = {
   ghoul: {
+    rip: { armR: { fx: 'rage', note: '少了一隻爪，牠會更瘋：傷害 +30%' }, armL: { fx: 'rage', note: '少了一隻爪，牠會更瘋：傷害 +30%' }, legR: { fx: 'stun', note: '斷腿會讓牠摔得爬不起來一回合' }, legL: { fx: 'stun', note: '斷腿會讓牠摔得爬不起來一回合' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '食屍鬼', level: '易', terror: 8,
     desc: '佝僂的屍食者，皮膚灰白發皺，嘴裂到耳根。牠沒有護甲，卻快得驚人。',
     hint: '兩隻爪子各是一次攻擊。砍掉牠的手，牠就只剩牙齒。',
@@ -231,6 +232,7 @@ const MONSTERS = {
     ],
   },
   skeleton: {
+    rip: { head: { fx: 'fatal', note: '打碎頭骨，整副骨架就散了' }, armL: { fx: 'weak', note: '盾一掉，牠只會亂揮：傷害 −40%' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '骷髏衛兵', level: '中', terror: 10,
     desc: '仍在守著早已陷落的墓門。打碎頭骨也不會讓它停下，只會讓它看不見。',
     hint: '刀刃從骨縫穿過，刺擊幾乎無效。鈍器能直接把骨頭打成碎片。',
@@ -260,6 +262,7 @@ const MONSTERS = {
     ],
   },
   goblin: {
+    rip: { armR: { fx: 'weak', note: '刀掉了，牠就慌了：傷害 −40%' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '哥布林', level: '易', terror: 4,
     desc: '只到你腰那麼高，綠皮、尖耳朵、一嘴爛牙。單打獨鬥很弱，但牠快，而且專挑你看不到的地方捅。',
     hint: '牠的刀很容易暴擊，但身體很脆。砍掉持刀的手，牠就只能用咬的。',
@@ -273,6 +276,7 @@ const MONSTERS = {
     ],
   },
   zombie: {
+    rip: { head: { fx: 'fatal', note: '打爛頭，牠才會真的倒下' }, armR: { fx: 'none', note: '砍手沒什麼用，牠還是會咬' }, armL: { fx: 'none', note: '砍手沒什麼用，牠還是會咬' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '殭屍', level: '中', terror: 10,
     desc: '從墓園裡爬出來的死人，皮膚發青發灰，壽衣爛成一條一條。牠走得很慢，但不會累、不會流血，也不知道痛。',
     hint: '砍手砍腳只會讓牠爬得更慢。打爛牠的頭才會真的倒下。',
@@ -286,6 +290,7 @@ const MONSTERS = {
     ],
   },
   orc: {
+    rip: { armR: { fx: 'rage', note: '斧頭掉了，牠會氣得發狂：傷害 +30%' }, legR: { fx: 'stun', note: '那麼重的身體，斷一條腿就摔得爬不起來' }, legL: { fx: 'stun', note: '那麼重的身體，斷一條腿就摔得爬不起來' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '獸人', level: '中', terror: 9,
     desc: '比你高一個頭，肩膀寬得像門板。灰綠色的皮膚上全是刀疤，下巴伸出兩根獠牙，手裡是一把缺口的戰斧。',
     hint: '皮厚、力氣大，一斧下來很痛，但動作慢。廢掉持斧的手臂，牠就只剩拳頭。',
@@ -314,6 +319,7 @@ const MONSTERS = {
     ],
   },
   cultist: {
+    rip: { head: { fx: 'spill', note: '砍開頭會噴出黑色的東西：理智 −6，但禱文就停了' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '修道士', level: '中', terror: 11,
     desc: '兜帽底下的臉被針線縫住了嘴，只剩一雙發黃的眼睛。牠一手拿著收割用的鐮刀，一手拖著自己抽打自己用的鐵鏈。',
     hint: '動作快、刀很利，但身體跟你一樣是血肉。牠的禱文會啃你的理智，速戰速決。',
@@ -327,6 +333,7 @@ const MONSTERS = {
     ],
   },
   bishop: {
+    rip: { head: { fx: 'stun', note: '老人挨不住頭上那一下：暈一回合' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '主教', level: '極難', terror: 20, boss: true,
     desc: '他還穿著主持彌撒的白袍和金冠，只是眼睛被自己縫上了。他一開口，整張臉就從中間裂開。',
     hint: '權杖很重，但他是老人。廢掉持杖的手，他就只剩那隻枯手和那張嘴；他的話比他的手更危險。',
@@ -354,6 +361,7 @@ const MONSTERS = {
     ],
   },
   hound: {
+    rip: { legR: { fx: 'weak', note: '斷了後腿就撲不起來：傷害 −40%' }, legL: { fx: 'weak', note: '斷了後腿就撲不起來：傷害 −40%' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '剝皮獵犬', level: '中', terror: 9,
     desc: '屠宰場以前養來看門的狗。有人把牠的皮剝了一半，牠還活著，而且一直都很餓。',
     hint: '跑得比你快，撲上來會把你撞得喘不過氣。牠沒有皮，砍哪裡都會流血：砍斷前腿，牠就撲不起來。',
@@ -367,6 +375,7 @@ const MONSTERS = {
     ],
   },
   doctor: {
+    rip: { armL: { fx: 'smoke', note: '打碎香爐，毒煙會整個噴到你臉上：耐力 −15' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '瘟疫醫生', level: '中', terror: 10,
     desc: '鳥嘴面具裡塞滿了發臭的香草，蠟布長袍拖在地上。他說他是來治病的，只是他治病的方法，是把壞掉的部位切下來。',
     hint: '手術刀專挑手腳，切口很深。香爐的煙會讓你頭昏腦脹、喘不過氣。先廢掉拿刀的手。',
@@ -380,6 +389,7 @@ const MONSTERS = {
     ],
   },
   ringer: {
+    rip: { legR: { fx: 'stun', note: '他轉不過身，腿一斷就整個倒下：暈一回合' }, legL: { fx: 'stun', note: '他轉不過身，腿一斷就整個倒下：暈一回合' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '敲鐘人', level: '難', terror: 13,
     desc: '修道院的鐘每晚都在響，就是他在敲。三十年的鐘聲把他震聾了，背上的駝峰比頭還大，手裡拖著從大鐘裡拆下來的鐵鐘舌。',
     hint: '鐘舌砸中很容易被打暈，但他慢得要命。他聽不見也轉不過身：砍他的腿，或廢掉拿鐘舌的手。',
@@ -393,6 +403,7 @@ const MONSTERS = {
     ],
   },
   gargoyle: {
+    rip: { armR: { fx: 'weak', note: '石爪一碎，整個身體跟著裂：傷害 −40%' }, armL: { fx: 'weak', note: '石爪一碎，整個身體跟著裂：傷害 −40%' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '石像鬼', level: '難', terror: 12,
     desc: '本來蹲在修道院屋簷上排雨水的石頭怪物。鐘聲停了以後，牠們就一隻一隻爬了下來。',
     hint: '刀砍在石頭上只會崩口，刺更是沒用。拿錘子把牠敲碎。牠不會累，也不會流血。',
@@ -423,6 +434,7 @@ const MONSTERS = {
     ],
   },
   stitched: {
+    rip: { armR: { fx: 'bleed', note: '肉槌那隻手是縫上去的，一斷就噴血：出血 +3' }, armL: { fx: 'bleed', note: '縫線一斷就噴血：出血 +3' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '縫合巨人', level: '首領', terror: 17, boss: true,
     desc: '屠宰場的人把賣不掉的部位縫在一起，縫成了這個東西。牠身上有好幾種顏色的皮，三隻眼睛不是同一個人的。右手是十幾隻手縫成的一團肉槌。',
     hint: '肉槌砸中很容易昏過去。牠很耐打，但縫線是牠的弱點：打到一半，縫線會崩開，牠會更狂暴，也更容易流血。',
@@ -453,6 +465,7 @@ const MONSTERS = {
     ],
   },
   butcher: {
+    rip: { armL: { fx: 'rage', note: '鉤子一掉，它就只剩下剁：傷害 +30%，但再也鉤不住你' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '屠宰者', level: '極難', terror: 18, boss: true,
     desc: '頭上套著浸透血的麻袋，一手是剁骨刀，一手是穿過手腕的肉鉤。它不想殺你，它想把你分成好幾塊。',
     hint: '它專砍手腳。先廢掉持刀的手臂，或者被它鉤住之前先倒下的是它。',

@@ -565,14 +565,14 @@ const ART = (() => {
         const [dx, rot] = p.lay, P = PIX.PX, X = PIX.snap(px), Y = PIX.snap(py);
         const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - 2 * P, '#2a0402', 2, 5], [X - P, Y - P, '#8e170c', 2, 3], [X - 2 * P, Y, '#5a0a06', 1, 1], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1],
           [X, Y + 2 * P, '#7d0f0a', 1, 4], [X - P, Y + 2 * P, '#5a0a06', 1, 2], [X, Y + 7 * P, '#7d0f0a', 1, 1]]);
-        floor += `${PIX.blocks([[px + dx - 30, -6, '#3a0806', 20, 2], [px + dx - 18, -9, '#5a0a06', 10, 1]])}
-          <g transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${stump}</g>`;
+        floor += `<g class="limb" data-limb="${id}" data-lx="${px + dx}" data-lr="${rot}">${PIX.blocks([[px + dx - 30, -6, '#3a0806', 20, 2], [px + dx - 18, -9, '#5a0a06', 10, 1]])}
+          <g class="lb" transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${stump}</g></g>`;
         const gush = [0, 1, 2, 3].map(i => `<rect class="gush" x="${X + (i - 1.5) * P}" y="${Y}" width="${P}" height="${P}" fill="${i % 2 ? '#b0160c' : '#8a0e08'}" style="animation-delay:-${i * 230}ms;--gx:${((i - 1.5) * 9).toFixed(0)}px"/>`).join('');
         out += `<g${attrs}><g class="sw">${stump}${gush}</g></g>`;
       } else if (st === 'severed') {
         const [dx, rot] = p.lay;
-        floor += `<ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/><ellipse cx="${px + dx - 6}" cy="-4" rx="14" ry="3" fill="#7a120c" opacity=".7"/>
-          <g transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})" opacity=".9">${p.svg}<circle cx="${px}" cy="${py}" r="8" fill="url(#wound)"/><circle cx="${px}" cy="${py}" r="3.5" fill="#d9ccb2"/></g>`;
+        floor += `<g class="limb" data-limb="${id}" data-lx="${px + dx}" data-lr="${rot}"><ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/><ellipse cx="${px + dx - 6}" cy="-4" rx="14" ry="3" fill="#7a120c" opacity=".7"/>
+          <g class="lb" transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})" opacity=".9">${p.svg}<circle cx="${px}" cy="${py}" r="8" fill="url(#wound)"/><circle cx="${px}" cy="${py}" r="3.5" fill="#d9ccb2"/></g></g>`;
         out += `<g${attrs}><g class="sw"><circle cx="${px}" cy="${py}" r="10" fill="url(#wound)" stroke="${INK}" stroke-width="1.5"/><circle cx="${px + 1}" cy="${py}" r="4.5" fill="#d9ccb2" stroke="#8a7a60"/>
           <path d="M${px} ${py + 7}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40M${px - 5} ${py + 6}q-2 8-1 14" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/>
           <circle cx="${px + 7}" cy="${py + 47}" r="2.4" fill="#7d0f0a"/></g></g>`;

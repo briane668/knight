@@ -86,7 +86,7 @@ function speed(f, atk) { return Math.max(4, 12 + derive(f, weaponFor(f, atk)).in
 function makeFighter(src, isPlayer, carry = null) {
   const f = {
     name: isPlayer ? '你' : src.name, isPlayer, attrs: { ...src.attrs }, ...resolveGear(src),
-    hide: src.hide ? { ...src.hide } : null, resist: src.resist || null, traits: src.traits || {}, rage: src.rage || null, intro: src.intro || null,
+    hide: src.hide ? { ...src.hide } : null, resist: src.resist || null, traits: src.traits || {}, rage: src.rage || null, rip: src.rip || null, intro: src.intro || null,
     ai: src.ai || 'steady', armed: isPlayer || !!src.armed,
     attacks: isPlayer ? null : src.attacks.map(a => ({ ...a, weapon: resolveWeapon(a.weapon), part: asList(a.part) })),
     bleed: 0, stunned: false, stance: null, hooked: false, bandages: isPlayer ? 3 : 0,
@@ -724,7 +724,7 @@ class Combat {
       * (a.talents.has('martyrdom') && a.hp < derive(a).maxHP * 0.3 ? 1.3 : 1) * (evilD && a.talents.has('cls_inq') ? 1.15 : 1) * (rev ? 1.5 : 1);
     const ar = ARENAS[a.arena] || {};
     const arMult = (!a.isPlayer && ar.dmg || 1) * (!a.isPlayer && ar.holy && (a.traits.undead || a.traits.unholy) ? ar.holy : 1);
-    const raw = arMult * spMult * (a.relics && a.relics.has('holywater') && d.traits.undead ? 1 + 3 / Math.max(4, A.dmg) : 1) * (a.talents.has('limbs') && limbHit ? 1.2 : 1) * A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
+    const raw = (a.ripRage ? 1.3 : 1) * (a.ripWeak ? 0.6 : 1) * arMult * spMult * (a.relics && a.relics.has('holywater') && d.traits.undead ? 1 + 3 / Math.max(4, A.dmg) : 1) * (a.talents.has('limbs') && limbHit ? 1.2 : 1) * A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
     if (block > 0 && roll(block)) {
       this.say(fill(pick(T.block), a, d, partId, wp), 'dim');
       if (!d.traits.undead) d.sta = Math.max(0, d.sta - raw * 0.4);
@@ -819,6 +819,16 @@ class Combat {
     this.fx(d, P.state, { part: id });
 
     if (kind === 'head' && P.vital) return this.finish(d, true);
+    const rip = !d.isPlayer && !wasBroken && (d.rip || {})[id];
+    if (rip) {
+      if (rip.fx === 'fatal') { this.say(`${d.name}的頭碎了。牠整個垮了下來。`, 'gore'); return this.finish(d, true); }
+      if (rip.fx === 'stun') { d.stunned = true; this.say(`${d.name}重重摔倒，一時爬不起來！`, 'good'); this.fx(d, 'ripstun'); }
+      if (rip.fx === 'rage') { d.ripRage = true; this.say(`${d.name}發出刺耳的嚎叫，變得更瘋狂了！（傷害 +30%）`, 'bad'); this.fx(d, 'riprage'); }
+      if (rip.fx === 'weak') { d.ripWeak = true; this.say(`${d.name}的攻勢垮了。（傷害 −40%）`, 'good'); this.fx(d, 'ripweak'); }
+      if (rip.fx === 'bleed' && !d.traits.undead) d.bleed = Math.min(6, d.bleed + 3);
+      if (rip.fx === 'spill') this.sanity(this.p, -6, '黑色的東西噴了你一臉。牠的禱文停了。');
+      if (rip.fx === 'smoke') { this.p.sta = Math.max(0, this.p.sta - 15); this.say('香爐碎了，毒煙整個噴到你臉上。（耐力 −15）', 'bad'); }
+    }
     if (!d.traits.undead) {
       d.bleed = Math.min(6, d.bleed + (sever ? 3 : 1) + ((ARENAS[this.arena] || {}).bleed || 0));
       this.say(`${nm(d)}的傷口血流如注。（出血 ${d.bleed}）`, d.isPlayer ? 'bad' : '');
