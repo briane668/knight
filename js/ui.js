@@ -1198,7 +1198,7 @@
   }
 
   const ROOM_ICON = { fight: 'fight', elite: 'elite', event: 'event', camp: 'camp', shop: 'shop', trap: 'trap', chest: 'chest', shrine: 'candle', boss: 'boss' };
-  const TAB_ICON = { board: 'board', go: 'fight', smith: 'anvil', doctor: 'potion', church: 'church' };
+  const TAB_ICON = { wall: 'guard', board: 'board', go: 'fight', smith: 'anvil', doctor: 'potion', church: 'church' };
   // 錢幣、繃帶、藥水、骨折、等級：圖示＋數字
   const stock = (h, fr) => `<span class="stock">
       <span data-tip="錢幣">${ICONS.img('coin', 'm')}<b>${h.gold}</b></span>
@@ -1460,7 +1460,9 @@
 
   // ---------- 城鎮 ----------
   function goHome() {
-    town.log = returnHome(town, run, run.over === 'dead' ? 'dead' : run.over === 'win' ? 'win' : 'retreat');
+    const how = run.over === 'dead' ? 'dead' : run.over === 'win' ? 'win' : 'retreat', q0 = town.quests.length;
+    town.log = returnHome(town, run, how);
+    town.log.push(...SIEGE.afterTrip(town, run, how, how === 'dead' ? 0 : Math.max(0, q0 - town.quests.length)));
     if (run.over === 'retreat') town.log.unshift('你沿著來路退回地面。撿到的東西都還在。');
     run = null; room = null; saveRun(); saveTown(); tab = 'board'; showTown();
   }
@@ -1480,6 +1482,31 @@
       <button class="go" id="e-stay">留在鎮上（繼續玩）</button>
       <button class="go alt" id="e-new">新的騎士</button></div>`;
   }
+  // ---------- 城防戰 ----------
+  let siegeGame = null;
+  function showSiege() {
+    combat = null;
+    only('siege');
+    $('sub').textContent = `灰燼鎮　·　第 ${town.day} 天的夜裡`;
+    $('siegeend').innerHTML = '';
+    $('siegespd').textContent = '速度 ×1';
+    SFX.bell();
+    SIEGE.play.onHud = s => { $('siegebar').innerHTML = `<span>騎士 <b>${s.k} / ${s.kmax}</b></span><span>城牆 <b>${s.wall} / ${s.maxWall}</b></span><span>殺死 <b>${s.kills}</b></span><span>村民死傷 <b>${s.lost}</b></span><span>剩下 <b>${s.left}</b> 隻</span><span>天亮還有 <b>${s.time}</b> 秒</span>`; };
+    siegeGame = SIEGE.play($('siegecv'), town, res => {
+      saveTown();
+      const t = res.how === 'win' ? '最後一隻倒下了。城牆上的人開始歡呼。' : res.how === 'dawn' ? '天亮了。剩下的怪物退回黑暗裡。' : '鎮上已經沒有活人了。';
+      $('siegeend').innerHTML = `<div class="panel"><h3>${t}</h3><p>殺死 ${res.kills} 隻・村民死了 ${res.lost} 人・城牆剩 ${res.wall}</p>
+        <p>錢幣 +${res.gold}・經驗 +${res.xp}${res.ups ? `・升了 ${res.ups} 級！` : ''}${res.down ? '・你被抬回了教堂' : ''}${res.archerLost ? '・一名弓箭手戰死' : ''}</p>
+        <button class="go" id="siegedone">回到鎮上</button></div>`;
+      town.log = [`守住了第 ${town.def.nights} 夜。` + t];
+    });
+  }
+  $('siege').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'siegedone') { siegeGame = null; tab = 'board'; return showTown(); }
+    if (b.id === 'siegespd' && siegeGame) { siegeGame.speed.v = siegeGame.speed.v === 1 ? 2 : siegeGame.speed.v === 2 ? 3 : 1; b.textContent = `速度 ×${siegeGame.speed.v}`; }
+  });
   function showTown() {
     combat = null;
     if (town.ending === 'pending') { endAt = 0; SFX.bell(); return showEnding(); }
@@ -1491,7 +1518,7 @@
   let smithTab = 'era';
   let sel = null;
   let smithSel = null; // 鐵匠選中的商品（索引） // 角色面板選中的物品：{ bag: i } 或 { slot }
-  const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
+  const TABS = [['board', '告示板'], ['go', '出征'], ['wall', '城防'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
   function renderTown() {
     const h = town.hero, { f, d } = runStats(h);
     const fr = fractures(h), san = h.san ?? f.maxSan;
@@ -1510,6 +1537,11 @@
     const h = town.hero;
     const news = town.log && town.log.length ? `<div class="news">${town.log.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : '';
     const res = town.result ? `<p class="result">${esc(town.result)}</p>` : '';
+    const D = SIEGE.init(town);
+    const night = D.siege ? `<div class="siegewarn"><b>今晚怪物攻城！</b>約 ${D.siege.n} 隻，從${REGIONS[D.siege.region].name}的方向過來。<button class="go" id="siegego">上城牆迎戰</button></div>` : '';
+    if (tab === 'wall') return night + SIEGE.panelHtml(town, esc) + res;
+    if (tab === 'go' && D.siege) return night + '<p>城外有怪物在聚集，現在不能出城。先把今晚撐過去。</p>';
+    if (tab === 'board' && night) return night + `<h3>告示板</h3>` + news + res;
     if (tab === 'board') return `${news}<h3>告示板</h3><p>教堂門口的木板上釘滿了紙條，有些是用血寫的。（最多同時接 ${QUEST_MAX} 個）</p>
       ${town.quests.length ? `<h4>進行中</h4>${town.quests.map((q, i) => questHtml(q, i, true)).join('')}` : ''}
       <h4>可以接的</h4>${town.board.map((q, i) => questHtml(q, i, false)).join('') || '<p class="it">今天沒有新的委託。</p>'}${res}<p style="margin-top:24px"><button class="chip" id="newhero">放棄這個騎士，從頭開始</button></p>`;
@@ -1585,6 +1617,8 @@
     else if (d.sels) sel = sel && sel.slot === d.sels ? null : { slot: d.sels };
     else if (d.take) { if (town.quests.length < QUEST_MAX) { const q = town.board.splice(+d.take, 1)[0]; q.prog = 0; town.quests.push(q); town.result = `你接下了委託：${questGoal(q)}。`; } }
     else if (d.dropQ) { town.quests.splice(+d.dropQ, 1); }
+    else if (d.def) town.result = SIEGE.act(town, d.def);
+    else if (b.id === 'siegego') return showSiege();
     else if (d.go) { run = newRun(h, d.go, !!town.cleared[d.go]); room = null; saveRun(); saveTown(); return showRun(); }
     else if (d.o) {
       const o = [...SUPPLIES, ...smithStock()][+d.o];
@@ -1606,7 +1640,7 @@
   });
 
   // ---------- 標題、開場、建立騎士 ----------
-  const SCREENS = ['intro', 'create', 'prep', 'town', 'run', 'fight'];
+  const SCREENS = ['intro', 'create', 'prep', 'town', 'run', 'fight', 'siege'];
   const only = id => { SCREENS.forEach(k => { $(k).hidden = k !== id; }); if (id !== 'create') $('cdoll').innerHTML = ''; $('doll').innerHTML = ''; window.scrollTo({ top: 0 }); };
   function showTitle() {
     only('intro');

@@ -17,6 +17,7 @@
 | `js/data.js` | 數值：屬性、`WEAPONS`、`ARMOR`／`SHIELDS`／`ERAS`（考究護甲）、`MONSTERS`、`TALENTS`、`ORIGINS`、開場與結局文字 |
 | `js/engine.js` | 戰鬥引擎 `Combat`：部位傷害、斷肢、出血、暈眩、理智、擒拿、刀劍相抵、首領第二階段（`enrage`）。不碰畫面，可在 node 裡跑 |
 | `js/run.js` | 一趟出征與城鎮：`REGIONS`（雜兵表、首領、首領池 `alts`）、地圖、詞綴、遺物、事件、商人、鐵匠庫存、委託、存檔遷移 |
+| `js/siege.js` | 城鎮防守 `SIEGE`：`town.def`（村民、弓箭手、城牆、物資、威脅）、出征回來的 `afterTrip`、城防分頁 `panelHtml`／`act`、即時城防戰 `play`（480×170 畫布：騎士自動砍怪、點畫面下令移動，弓箭手放箭，牆破怪物進城殺村民）與結算 `settle` |
 | `js/pixel.js` | 像素繪製器 `PIX`：用形狀描述部位，逐格打光、抖色、描邊後輸出 PNG。騎士分層穿裝、所有武器（`WSPEC`）、所有怪物（`SPRITES`） |
 | `js/icons.js` | 介面圖示 `ICONS`：16×16 字元像素圖，自動描邊；`ICONS.img(名稱, 'm')` 輸出 `<img>`。戰鬥行動、擒拿與時刻選項、意圖、部位、城鎮分頁、地圖房間、資源都用它 |
 | `js/art.js` | 把部位組成角色（`MON`、`knightPx`），以及場景背景、傷口、斷肢、圖示（`itemIcon`） |
@@ -34,7 +35,7 @@
 | `tools/knight-gallery.js` | 騎士背影圖鑑：一個欄位的每件護甲排在一起 |
 | `ref/armor/` | 使用者提供的盔甲參考圖。**有版權：留在 repo，但不可以發布到 artifact** |
 
-- 腳本載入順序：`sfx → data → engine → run → pixel → icons → front/base → front/hall → front/knight → front/human → front/<怪物> → art → ui`，全部是全域變數。
+- 腳本載入順序：`sfx → data → engine → run → siege → pixel → icons → front/base → front/hall → front/knight → front/human → front/<怪物> → art → ui`，全部是全域變數。
 
 ## 正面視角改版（進行中）
 - 第一階段已完成：正面場景 `ART.sceneFront`、正面出手 `ui.js` 的 `frontSwing`、命中流程 `landHit`。擒拿的專屬動作在正面視角先用一般揮砍代替。
@@ -158,6 +159,8 @@ node --check js/*.js
   - 首領池：每區 3 隻，各有第二階段。
 
 - **天賦樹**（取代隨機天賦）：`data.js` 的 `TALENT_TREE`／`talentTiers()`。初階 2–5 級各二選一，6 級選職業（`cls_exe` 處刑人／`cls_guard` 鐵衛／`cls_inq` 獵魔審判官），8／10／12 級職業天賦二選一。`run.js` 的 `talentOffer`／`learn` 依等級給下一層；效果全在 `engine.js` 用 `talents.has`。出身的起始天賦是初階其中一格。角色面板畫整棵樹（`.ttree`）。
+
+- **城鎮防守**（`js/siege.js`）：出征殺敵、完成委託、討伐首領會降低威脅並帶回物資；威脅 ≥ 8 時回城當晚攻城（`town.def.siege`），攻城前不能出征。城防分頁可招募弓箭手（花錢、用掉村民）、修牆、加固城牆（最多 4 層）。城防戰結束給錢幣與經驗，村民死傷、城牆損傷會留著。
 
 ## 可以接著做的
 - 更多事件與遺物；鐵匠修理或強化。
