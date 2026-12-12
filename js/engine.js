@@ -435,7 +435,7 @@ class Combat {
     if (!KIND[act.type] || f.stunned) return;
     this.tempo[fast] -= 1;
     if (f.isPlayer) {
-      if (act.part && e.parts[act.part].state === 'severed') return;
+      if (act.part && e.parts[act.part] && e.parts[act.part].state === 'severed') return;
       this.say('你比牠快，趁牠還沒回神又砍了一下！', 'good');
       this.attack(p, e, act.type === 'power' ? 'attack' : act.type, act.part, null, true, {});
     } else {
@@ -455,6 +455,28 @@ class Combat {
   }
   // 給畫面用：牠下一步要做什麼、你可以怎麼應對
   // 牠下一招要用的肢體（畫面高亮用）
+  // 自動挑部位：斧劍偏手腳、鈍器偏頭、刺擊偏軀幹；快斷的部位、牠正要出招的肢體更容易被砍中
+  autoPart(a, d, wp) {
+    const pool = PARTS.filter(pt => d.parts[pt.id] && d.parts[pt.id].state !== 'severed');
+    if (!pool.length) return 'torso';
+    const threat = a.isPlayer ? this.threatParts() : [];
+    const limb = id => id !== 'head' && id !== 'torso';
+    const w = pt => {
+      let x = pt.w;
+      if (!a.isPlayer) return x;
+      const t = wp && wp.type, fam = wp && wp.fam;
+      if (t === 'blunt' && pt.id === 'head') x *= 2;
+      if (t === 'pierce' && pt.id === 'torso') x *= 1.5;
+      if (t === 'slash' && limb(pt.id)) x *= fam === 'axe' ? 1.8 : 1.3;
+      const P = d.parts[pt.id];
+      if (P.max && P.hp / P.max < 0.4) x *= 2.2;
+      else if (P.state && P.state !== 'ok') x *= 1.4;
+      if (threat.includes(pt.id)) x *= 1.6;
+      return x;
+    };
+    let r = Math.random() * pool.reduce((s, pt) => s + w(pt), 0);
+    return (pool.find(pt => (r -= w(pt)) < 0) || pool[0]).id;
+  }
   threatParts() { const it = this.takeIntent(); return it && it.atk && !this.e.stunned ? it.atk.part.filter(id => ok(this.e, id)) : []; }
   intentInfo() {
     const e = this.e, p = this.p, it = this.takeIntent();
@@ -687,17 +709,16 @@ class Combat {
 
   // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
   attack(a, d, kind, partId, atk, aimed, opt = {}) {
+    // 沒指定部位就自動挑（排除已經斷掉的）；主角依武器偏好部位
+    if (!partId || !d.parts[partId] || d.parts[partId].state === 'severed') {
+      aimed = false;
+      partId = this.autoPart(a, d, opt.wp || weaponFor(a, atk));
+    }
     this.fx(a, 'swing', { part: partId, power: kind === 'power', cut: !!opt.cut, anim: opt.anim, limb: atk ? atk.part.find(id => ok(a, id)) : 'armR' }); // limb：實際出招的部位（動畫用）
     const ma = mods(a), wp = opt.wp || weaponFor(a, atk);
     const A = derive(a, wp), D = derive(d);
     const cost = attackCost(a, kind, atk);
     // 沒指定部位就隨機（排除已經斷掉的）
-    if (!partId || d.parts[partId].state === 'severed') {
-      aimed = false;
-      const pool = PARTS.filter(pt => d.parts[pt.id].state !== 'severed');
-      let r = Math.random() * pool.reduce((s, pt) => s + pt.w, 0);
-      partId = (pool.find(pt => (r -= pt.w) < 0) || pool[0]).id;
-    }
     const hit = hitChance(a, d, kind, partId, atk, aimed);
     a.cruel = 0;
     const rev = a.revenge; a.revenge = false; // 復仇：被打中後的下一擊

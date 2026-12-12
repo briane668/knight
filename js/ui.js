@@ -376,7 +376,7 @@
     $('intent').innerHTML = `${ICONS.img(ITI[it.kind] || 'claw', 'm')}<span>${esc(it.title.replace(e.name, '牠'))}</span>`;
     const block = mods(p).canBlock;
     $('controls').innerHTML = `<div class="bar">
-      <button class="ib${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}" data-tip="<b>攻擊</b>耗耐力 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}。點怪物身上的部位出手（1–6）" aria-label="攻擊">${ICONS.img('attack')}<span class="lb">攻擊</span><span class="c">${Math.round(c1)}</span></button>
+      <button class="ib" data-atk="1" data-tip="<b>攻擊</b>耗耐力 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}。部位依武器自動挑：斧劍偏手腳、鈍器偏頭（A／空白鍵）" aria-label="攻擊">${ICONS.img('attack')}<span class="lb">攻擊</span><span class="c">${Math.round(c1)}</span></button>
       ${ib('evade', 'data-act="evade"', '<b>閃身</b>閃避 +35，讓牠的蓄力整個落空', 'E')}
       ${ib('rest', 'data-act="rest"', '<b>喘息</b>回復耐力', 'R')}
       ${ib('bandage', `data-act="bandage" ${!p.bandages || !p.bleed ? 'disabled' : ''}`, `<b>包紮</b>${p.bleed ? '止血' : '沒有流血'}・剩 ${p.bandages} 捲`, 'B', p.bandages)}
@@ -1266,8 +1266,8 @@
   }
   function strike(part) {
     if (combat && !combat.over && !busy && combat.moment && combat.moment.type === 'execute') return execStrike(part);
-    if (!combat || combat.over || busy || combat.grab || combat.moment || combat.e.parts[part].state === 'severed') return;
-    act({ type: power ? 'power' : 'attack', part });
+    if (!combat || combat.over || busy || combat.grab || combat.moment) return;
+    act({ type: power ? 'power' : 'attack' }); // 不選部位：引擎依武器自動挑
   }
 
   $('fight').addEventListener('click', e => {
@@ -1276,6 +1276,7 @@
     if (g && !b) return strike(g.dataset.part);
     if (!b || b.disabled) return;
     if (b.dataset.tgt) strike(b.dataset.tgt);
+    else if (b.dataset.atk) strike();
     else if (b.dataset.mode) { power = b.dataset.mode === '1'; renderFight(); }
     else if (b.dataset.act) act({ type: b.dataset.act });
     else if (b.dataset.grab) act({ type: 'grab', id: b.dataset.grab });
@@ -1319,9 +1320,10 @@
     if (combat.grab) { const o = combat.grabOptions()[i]; if (o) act({ type: 'grab', id: o.id }); return; }
     if (combat.moment && combat.moment.type === 'execute') { if (i >= 0) execStrike(PARTS[i].id); return; }
     if (combat.moment) { const o = combat.momentOptions()[i]; if (o) act({ type: 'moment', id: o.id }); return; }
-    if (i >= 0) return strike(PARTS[i].id);
+    if (i >= 0) return strike();
 
     const k = e.key.toLowerCase();
+    if (k === 'a' || k === ' ') { e.preventDefault(); return strike(); }
 
     if (k === 'r') act({ type: 'rest' });
     else if (k === 'e') act({ type: 'evade' });
