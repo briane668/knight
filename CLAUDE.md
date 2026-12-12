@@ -17,7 +17,7 @@
 | `js/data.js` | 數值：屬性、`WEAPONS`、`ARMOR`／`SHIELDS`／`ERAS`（考究護甲）、`MONSTERS`、`TALENTS`、`ORIGINS`、開場與結局文字 |
 | `js/engine.js` | 戰鬥引擎 `Combat`：部位傷害、斷肢、出血、暈眩、理智、擒拿、刀劍相抵、首領第二階段（`enrage`）。不碰畫面，可在 node 裡跑 |
 | `js/run.js` | 一趟出征與城鎮：`REGIONS`（雜兵表、首領、首領池 `alts`）、地圖、詞綴、遺物、事件、商人、鐵匠庫存、委託、存檔遷移 |
-| `js/siege.js` | 城鎮防守 `SIEGE`：`town.def`（村民、弓箭手、城牆、物資、威脅）、出征回來的 `afterTrip`、城防分頁 `panelHtml`／`act`、即時城防戰 `play`（480×170 畫布：騎士自動砍怪、點畫面下令移動，弓箭手放箭，牆破怪物進城殺村民）與結算 `settle` |
+| `js/siege.js` | 城鎮防守 `SIEGE`：`town.def`（村民、弓箭手、城牆、物資、威脅）、出征回來的 `afterTrip`、城防分頁 `panelHtml`／`act`、即時城防戰 `play`（480×300 俯視畫布：圓形木樁圍牆分 16 段，怪物從四面八方來，小怪爬牆、大隻砍木樁開缺口；弓箭手與騎士站在牆上，點畫面下令騎士移動）與結算 `settle` |
 | `js/pixel.js` | 像素繪製器 `PIX`：用形狀描述部位，逐格打光、抖色、描邊後輸出 PNG。騎士分層穿裝、所有武器（`WSPEC`）、所有怪物（`SPRITES`） |
 | `js/icons.js` | 介面圖示 `ICONS`：16×16 字元像素圖，自動描邊；`ICONS.img(名稱, 'm')` 輸出 `<img>`。戰鬥行動、擒拿與時刻選項、意圖、部位、城鎮分頁、地圖房間、資源都用它 |
 | `js/art.js` | 把部位組成角色（`MON`、`knightPx`），以及場景背景、傷口、斷肢、圖示（`itemIcon`） |

@@ -64,7 +64,7 @@ const SIEGE = (() => {
   function panelHtml(town, esc) {
     const D = init(town), h = town.hero, c = upCost(D.wallLv), max = WALL_MAX(D.wallLv);
     const bar = (v, m, cls) => `<span class="sgbar ${cls}"><i style="width:${Math.max(0, v / m * 100)}%"></i></span>`;
-    return `<h3>城防</h3><p>灰燼鎮的木石城牆。你在地牢裡殺得越多、委託做得越多，夜裡來攻城的怪物就越少。</p>
+    return `<h3>城防</h3><p>灰燼鎮外圍的一圈木樁圍牆。你在地牢裡殺得越多、委託做得越多，夜裡來攻城的怪物就越少。</p>
       <div class="sgstat">
         <span>村民<b>${D.pop}</b></span><span>弓箭手<b>${D.archers} / ${ARCHER_MAX(D.wallLv)}</b></span>
         <span>物資<b>${D.mat}</b></span><span>城牆<b>${D.wall} / ${max}</b>${bar(D.wall, max, 'wl')}</span>
@@ -73,20 +73,26 @@ const SIEGE = (() => {
       <p class="it">威脅到 8 以上，出征回來的那晚就會被攻城。</p>
       <div class="sgacts">
         <button data-def="archer">招募弓箭手<small>${ARCHER_PRICE} 幣・村民 −1</small></button>
-        <button data-def="repair">修補城牆<small>${REPAIR_MAT} 物資・+${REPAIR_HP}</small></button>
-        <button data-def="upgrade" ${D.wallLv >= WALL_TOP ? 'disabled' : ''}>加固城牆（第 ${D.wallLv} 層）<small>${D.wallLv >= WALL_TOP ? '已經最高' : `${c.mat} 物資・${c.gold} 幣`}</small></button>
+        <button data-def="repair">修補木樁<small>${REPAIR_MAT} 物資・+${REPAIR_HP}</small></button>
+        <button data-def="upgrade" ${D.wallLv >= WALL_TOP ? 'disabled' : ''}>加固圍牆（第 ${D.wallLv} 層）<small>${D.wallLv >= WALL_TOP ? '已經最高' : `${c.mat} 物資・${c.gold} 幣`}</small></button>
       </div>`;
   }
 
   // ---------- 即時城防戰 ----------
-  // 畫面座標：480×170，左邊是鎮（x < 70），城牆在 70–76，右邊是城外的空地
-  const W = 480, H = 170, WALL_X = 70, WALL_W = 6, GY0 = 96, GY1 = 164;
+  // 俯視（略斜）的圓形木樁圍牆：鎮在中間，弓箭手與騎士站在牆上，
+  // 怪物從四面八方走來，到了牆腳就往上爬（爬的時候最好打），爬過去就跳進鎮裡殺人；
+  // 大隻的會直接砍木樁，那一段被砍倒就成了缺口，誰都能直接走進來。
+  const W = 480, H = 300, CX = 240, CY = 158, R = 92, SQ = 0.62, SEG = 16;
   const KIND = {
-    grunt:  { hp: 14, spd: 9,  dmg: 4, w: 4, h: 7, col: ['#5e5a52', '#8a857a'], xp: 2 },
-    runner: { hp: 9,  spd: 17, dmg: 3, w: 4, h: 5, col: ['#4a4640', '#76706a'], xp: 2 },
-    brute:  { hp: 42, spd: 6,  dmg: 9, w: 7, h: 11, col: ['#48443e', '#6e685e'], xp: 5 },
+    grunt:  { hp: 14, spd: 0.055, dmg: 4, w: 4, h: 7, col: ['#5e5a52', '#8a857a'], climb: 3.2 },
+    runner: { hp: 9,  spd: 0.1,   dmg: 3, w: 4, h: 5, col: ['#4a4640', '#76706a'], climb: 2 },
+    brute:  { hp: 42, spd: 0.035, dmg: 9, w: 7, h: 11, col: ['#48443e', '#6e685e'], climb: 0 }, // 不爬，砍牆
   };
   const RMULT = { crypt: 1, abattoir: 1.35, abbey: 1.75 };
+  const P = (a, r) => ({ x: CX + Math.cos(a) * r * R, y: CY + Math.sin(a) * r * R * SQ });
+  const norm = (x, y) => Math.hypot((x - CX) / R, (y - CY) / (R * SQ));
+  const angOf = (x, y) => Math.atan2((y - CY) / SQ, x - CX);
+  const segOf = a => ((Math.round(a / (Math.PI * 2) * SEG) % SEG) + SEG) % SEG;
 
   function play(cv, town, onEnd) {
     const D = init(town), h = town.hero, { d } = runStats(h);
@@ -94,121 +100,145 @@ const SIEGE = (() => {
     cv.width = W; cv.height = H;
     const rm = RMULT[D.siege.region] || 1;
     const rnd = (a, b) => a + Math.random() * (b - a);
-    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-    const K = { x: WALL_X + 30, y: 130, hp: d.maxHP, max: d.maxHP, dmg: d.dmg, cd: 0, face: 1, swing: 0, order: null, down: false, step: 0 };
-    const archers = Array.from({ length: D.archers }, (_, i) => ({ y: GY0 + 6 + i * ((GY1 - GY0 - 12) / Math.max(1, D.archers - 1 || 1)), cd: rnd(0, 1.5) }));
-    const vill = Array.from({ length: Math.min(D.pop, 40) }, () => ({ x: rnd(6, WALL_X - 8), y: rnd(GY0 + 4, GY1), tx: 0, ty: 0, t: 0, dead: false, flee: 0 }));
+    const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) / SQ);
+    const maxWall = WALL_MAX(D.wallLv), segMax = maxWall / SEG;
+    const seg = Array.from({ length: SEG }, () => D.wall / SEG);
+    const wallSum = () => seg.reduce((s, v) => s + v, 0);
+    const K = { ...P(0.5, 0.95), hp: d.maxHP, max: d.maxHP, dmg: d.dmg, cd: 0, face: 1, swing: 0, order: null, down: false, step: 0 };
+    const archers = Array.from({ length: D.archers }, (_, i) => { const a = (i / D.archers) * Math.PI * 2 + 0.3; return { a, ...P(a, 0.98), cd: rnd(0, 1.5) }; });
+    const vill = Array.from({ length: Math.min(D.pop, 40) }, () => { const a = rnd(0, 7), r = rnd(0, 0.6); return { ...P(a, r), tx: 0, ty: 0, t: 0, dead: false }; });
+    const houses = [[-0.35, -0.3], [0.3, -0.35], [-0.45, 0.25], [0.15, 0.3], [0.5, 0.05], [-0.05, -0.02]].map(([u, v]) => ({ x: CX + u * R, y: CY + v * R * SQ }));
     const foes = [], arrows = [], parts = [], splats = [];
     const total = D.siege.n;
-    let spawned = 0, spawnT = 0, time = 0, kills = 0, lost = 0, over = null, wall = D.wall, maxWall = WALL_MAX(D.wallLv), shake = 0;
+    let spawned = 0, spawnT = 0, time = 0, kills = 0, lost = 0, over = null, shake = 0;
     const DAWN = 150;
 
     const spawn = () => {
       const r = Math.random(), k = spawned > 3 && r < 0.15 ? 'brute' : r < 0.45 ? 'runner' : 'grunt', T = KIND[k];
-      foes.push({ k, T, x: W + 4, y: rnd(GY0 + 6, GY1), hp: Math.round(T.hp * rm), max: Math.round(T.hp * rm), cd: 0, step: rnd(0, 6), hit: 0, inTown: false });
+      const a = rnd(0, Math.PI * 2);
+      foes.push({ k, T, a, r: 2.9, ...P(a, 2.9), st: 'walk', ct: 0, hp: Math.round(T.hp * rm), max: Math.round(T.hp * rm), cd: 0, step: rnd(0, 6), hit: 0 });
       spawned++;
     };
     const blood = (x, y, n = 6, big = false) => {
-      for (let i = 0; i < n; i++) parts.push({ x, y: y - 4, vx: rnd(-25, 25), vy: rnd(-40, -5), t: rnd(0.4, 0.9), g: y });
+      for (let i = 0; i < n; i++) parts.push({ x, y: y - 4, vx: rnd(-25, 25), vy: rnd(-40, -5), t: rnd(0.4, 0.9), g: y + rnd(-2, 3) });
       if (big) splats.push({ x, y, r: rnd(3, 6) });
     };
     const hurtFoe = (f, n) => {
-      f.hp -= n; f.hit = 0.15; blood(f.x, f.y, 4);
-      if (f.hp <= 0) { kills++; blood(f.x, f.y, 12, true); splats.push({ x: f.x, y: f.y, r: 4, corpse: f.T }); SFX.flesh(false); }
+      f.hp -= n; f.hit = 0.15; blood(f.x, f.y - (f.st === 'climb' ? f.ct * 3 : 0), 4);
+      if (f.hp <= 0) {
+        kills++; SFX.flesh(false);
+        if (f.st === 'climb') { f.y += 2; } // 從牆上摔下去
+        blood(f.x, f.y, 12, true); splats.push({ x: f.x, y: f.y, r: 4, corpse: 1 });
+      }
     };
+    const inside = (x, y) => norm(x, y) < 0.97;
 
     cv.onclick = e => {
-      const r = cv.getBoundingClientRect();
-      K.order = { x: (e.clientX - r.left) / r.width * W, y: Math.max(GY0, Math.min(GY1, (e.clientY - r.top) / r.height * H)) };
+      const b = cv.getBoundingClientRect();
+      let x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H;
+      const n = norm(x, y);
+      if (n > 1) { const a = angOf(x, y); ({ x, y } = P(a, 0.98)); } // 只能在牆內或牆上
+      K.order = { x, y };
     };
 
     function update(dt) {
       time += dt;
-      // 一波一波來：前 60% 的時間把怪放完
       spawnT -= dt;
-      if (spawned < total && spawnT <= 0) { spawn(); spawnT = rnd(0.6, 2.2) * (DAWN * 0.6 / total) * 1.2; }
-      // 騎士
+      if (spawned < total && spawnT <= 0) { spawn(); spawnT = rnd(0.5, 1.8) * (DAWN * 0.55 / total); }
+      // ---- 騎士：只在牆內與牆上活動 ----
       if (!K.down) {
         K.cd -= dt; K.swing = Math.max(0, K.swing - dt);
-        let tgt = null, goal = null;
+        let goal = null;
         if (K.order) { goal = K.order; if (dist(K, goal) < 3) K.order = null; }
+        const reach = f => f.hp > 0 && (f.st !== 'walk' || f.r < 1.25);
         if (!goal) {
-          let best = 1e9;
-          for (const f of foes) if (f.hp > 0 && f.x < 300) { const dd = dist(K, f); if (dd < best) { best = dd; tgt = f; } }
-          if (tgt) goal = { x: tgt.x - 6 * Math.sign(tgt.x - K.x || 1), y: tgt.y };
-          else if (K.x > 160) goal = { x: 140, y: K.y }; // 沒事做就回到牆前守著
+          let best = 1e9, tgt = null;
+          for (const f of foes) if (reach(f)) { const dd = dist(K, f) - (f.st === 'in' ? 30 : f.st === 'climb' ? 15 : 0); if (dd < best) { best = dd; tgt = f; } }
+          if (tgt) { goal = tgt.st === 'in' ? { x: tgt.x, y: tgt.y } : P(tgt.a, 0.97); }
         }
-        // 旁邊有怪就砍
-        const near = foes.find(f => f.hp > 0 && dist(K, f) < 9);
-        if (near && K.cd <= 0) { K.cd = 0.75; K.swing = 0.2; K.face = Math.sign(near.x - K.x) || 1; SFX.swing(false); hurtFoe(near, Math.round(K.dmg * rnd(0.8, 1.25))); shake = 0.1; }
+        const near = foes.find(f => reach(f) && dist(K, f) < 10);
+        if (near && K.cd <= 0) { K.cd = 0.7; K.swing = 0.2; K.face = Math.sign(near.x - K.x) || 1; SFX.swing(false); hurtFoe(near, Math.round(K.dmg * rnd(0.8, 1.25))); shake = 0.08; }
         if (goal && !(near && !K.order)) {
           const dx = goal.x - K.x, dy = goal.y - K.y, L = Math.hypot(dx, dy);
-          if (L > 1) { const sp = 32; K.x += dx / L * sp * dt; K.y += dy / L * sp * dt; K.face = Math.sign(dx) || K.face; K.step += dt * 10; }
+          if (L > 1) { const sp = 34; K.x += dx / L * sp * dt; K.y += dy / L * sp * dt; K.face = Math.sign(dx) || K.face; K.step += dt * 10; }
         }
-        // 牆是擋住的，只有牆破了才能直接穿過去
-        if (wall > 0 && Math.abs(K.x - (WALL_X + WALL_W / 2)) < 5) K.x = K.x < WALL_X + 3 ? WALL_X - 3 : WALL_X + WALL_W + 3;
-        K.y = Math.max(GY0, Math.min(GY1, K.y));
-        // 在牆內慢慢回血
-        if (K.x < WALL_X) K.hp = Math.min(K.max, K.hp + dt * 2);
+        if (norm(K.x, K.y) > 0.99) ({ x: K.x, y: K.y } = P(angOf(K.x, K.y), 0.99));
+        if (norm(K.x, K.y) < 0.6) K.hp = Math.min(K.max, K.hp + dt * 2); // 退到鎮中心喘口氣
       }
-      // 弓箭手
+      // ---- 弓箭手：站在牆上往外射 ----
       for (const a of archers) {
         a.cd -= dt;
         if (a.cd > 0) continue;
-        let tgt = null, best = 260;
-        for (const f of foes) if (f.hp > 0 && !f.inTown) { const dd = f.x - WALL_X; if (dd > 0 && dd < best) { best = dd; tgt = f; } }
+        let tgt = null, best = 150;
+        for (const f of foes) if (f.hp > 0 && f.st !== 'in') { const dd = dist(a, f); if (dd < best) { best = dd; tgt = f; } }
         if (!tgt) continue;
-        a.cd = rnd(1.4, 2);
-        arrows.push({ x: WALL_X + 3, y: a.y - 12, tgt, t: 0, T: best / 200 + 0.1, sx: WALL_X + 3, sy: a.y - 12, tx: tgt.x, ty: tgt.y - 4 });
+        a.cd = rnd(1.3, 1.9);
+        arrows.push({ sx: a.x, sy: a.y - 10, tx: tgt.x, ty: tgt.y - 4, tgt, t: 0, T: best / 170 + 0.1 });
       }
       for (const r of arrows) {
         r.t += dt;
         const p = Math.min(1, r.t / r.T);
-        r.x = r.sx + (r.tx - r.sx) * p; r.y = r.sy + (r.ty - r.sy) * p - Math.sin(p * Math.PI) * 14;
-        if (p >= 1) { r.done = true; if (r.tgt.hp > 0 && Math.abs(r.tgt.x - r.tx) < 8 && Math.random() < 0.8) hurtFoe(r.tgt, 4 + D.wallLv); }
+        r.x = r.sx + (r.tx - r.sx) * p; r.y = r.sy + (r.ty - r.sy) * p - Math.sin(p * Math.PI) * 10;
+        if (p >= 1) { r.done = true; if (r.tgt.hp > 0 && Math.abs(r.tgt.x - r.tx) < 8 && Math.random() < (r.tgt.st === 'climb' ? 0.9 : 0.75)) hurtFoe(r.tgt, 4 + D.wallLv); }
       }
-      // 怪物
+      // ---- 怪物 ----
       for (const f of foes) {
         if (f.hp <= 0) continue;
         f.cd -= dt; f.hit = Math.max(0, f.hit - dt);
         const kd = K.down ? 1e9 : dist(f, K);
-        const atWall = !f.inTown && f.x <= WALL_X + WALL_W + 3;
-        if (kd < 8) { // 跟騎士打
-          if (f.cd <= 0) { f.cd = 1.1; K.hp -= Math.round(f.T.dmg * rm * rnd(0.7, 1.2)); blood(K.x, K.y, 3); if (K.hp <= 0) { K.down = true; K.hp = 0; blood(K.x, K.y, 14, true); } }
-        } else if (kd < 30 && Math.abs(f.x - K.x) < 40 && (f.inTown === K.x < WALL_X || wall <= 0)) { // 騎士在旁邊就撲過去
-          const dx = K.x - f.x, dy = K.y - f.y, L = Math.hypot(dx, dy);
-          f.x += dx / L * f.T.spd * dt; f.y += dy / L * f.T.spd * dt; f.step += dt * 8;
-        } else if (atWall && wall > 0) { // 攻擊城牆
-          if (f.cd <= 0) { f.cd = 1; wall = Math.max(0, wall - f.T.dmg * rm * 0.6); shake = 0.06; if (wall <= 0) shake = 0.4; }
-        } else if (!f.inTown && f.x > WALL_X - 2) {
-          f.x -= f.T.spd * dt; f.step += dt * 8;
-          if (f.x < WALL_X) f.inTown = true;
-        } else { // 衝進鎮裡殺村民
-          f.inTown = true;
+        if (f.st === 'walk') {
+          f.r -= f.T.spd * dt * (1 + (f.r > 1.5 ? 0.6 : 0)); f.step += dt * 8;
+          const s = segOf(f.a);
+          if (f.r <= 1.06) {
+            f.r = 1.06;
+            if (seg[s] <= 0) { f.st = 'in'; ({ x: f.x, y: f.y } = P(f.a, 0.9)); }
+            else if (f.T.climb) { f.st = 'climb'; f.ct = 0; }
+            else f.st = 'hack';
+          }
+          if (f.st === 'walk' || f.st === 'hack') ({ x: f.x, y: f.y } = P(f.a, f.r));
+        } else if (f.st === 'hack') { // 砍木樁
+          const s = segOf(f.a);
+          if (seg[s] <= 0) { f.st = 'in'; ({ x: f.x, y: f.y } = P(f.a, 0.9)); }
+          else if (f.cd <= 0) { f.cd = 1; seg[s] = Math.max(0, seg[s] - f.T.dmg * rm * 0.5); shake = seg[s] <= 0 ? 0.4 : 0.05; if (seg[s] <= 0) SFX.crack(); }
+        } else if (f.st === 'climb') { // 往上爬
+          f.ct += dt / f.T.climb;
+          if (f.ct >= 1) { f.st = 'in'; ({ x: f.x, y: f.y } = P(f.a, 0.88)); }
+        } else { // 進城了：騎士在附近就打騎士，不然殺村民
+          if (kd < 9) {
+            if (f.cd <= 0) { f.cd = 1.1; K.hp -= Math.round(f.T.dmg * rm * rnd(0.7, 1.2)); blood(K.x, K.y, 3); if (K.hp <= 0) { K.down = true; K.hp = 0; blood(K.x, K.y, 14, true); } }
+            continue;
+          }
           let v = null, best = 1e9;
           for (const p of vill) if (!p.dead) { const dd = dist(f, p); if (dd < best) { best = dd; v = p; } }
+          if (kd < 35) { v = K; best = kd; }
           if (!v) continue;
-          if (best < 4) { if (f.cd <= 0) { f.cd = 1.2; v.dead = true; lost++; blood(v.x, v.y, 10, true); } }
-          else { f.x += (v.x - f.x) / best * f.T.spd * dt; f.y += (v.y - f.y) / best * f.T.spd * dt; f.step += dt * 8; }
+          if (best < 4 && v !== K) { if (f.cd <= 0) { f.cd = 1.2; v.dead = true; lost++; blood(v.x, v.y, 10, true); } }
+          else { const sp = f.T.spd * 260; f.x += (v.x - f.x) / best * sp * dt; f.y += (v.y - f.y) / best * sp * dt * SQ; f.step += dt * 8; }
         }
       }
-      // 村民亂走；牆破了就往左邊逃
+      // 村民：平常亂走，有怪進城就躲到離牠最遠的地方
+      const intruders = foes.filter(f => f.hp > 0 && f.st === 'in');
       for (const p of vill) {
         if (p.dead) continue;
         p.t -= dt;
-        if (p.t <= 0) { p.t = rnd(1, 4); p.tx = rnd(4, WALL_X - 8); p.ty = rnd(GY0 + 4, GY1); if (wall <= 0) p.tx = rnd(2, 20); }
+        if (p.t <= 0) {
+          p.t = rnd(1, 3);
+          let a = rnd(0, 7), r = rnd(0, 0.6);
+          if (intruders.length) { const f = intruders[0]; a = angOf(f.x, f.y) + Math.PI + rnd(-0.5, 0.5); r = rnd(0.4, 0.75); }
+          ({ x: p.tx, y: p.ty } = P(a, r));
+        }
         const dx = p.tx - p.x, dy = p.ty - p.y, L = Math.hypot(dx, dy);
-        if (L > 1) { const sp = wall <= 0 ? 14 : 5; p.x += dx / L * sp * dt; p.y += dy / L * sp * dt; }
+        if (L > 1) { const sp = intruders.length ? 14 : 5; p.x += dx / L * sp * dt; p.y += dy / L * sp * dt; }
       }
       for (const q of parts) { q.t -= dt; q.vy += 120 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.y > q.g) { q.y = q.g; q.vx = 0; q.vy = 0; if (!q.st) { q.st = 1; splats.push({ x: q.x, y: q.y, r: 1 }); } } }
       for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t <= 0) parts.splice(i, 1);
       for (let i = arrows.length - 1; i >= 0; i--) if (arrows[i].done) arrows.splice(i, 1);
-      if (splats.length > 500) splats.splice(0, splats.length - 500);
+      if (splats.length > 600) splats.splice(0, splats.length - 600);
       shake = Math.max(0, shake - dt);
       const alive = foes.filter(f => f.hp > 0).length;
       if (spawned >= total && !alive) over = 'win';
       else if (time >= DAWN) over = 'dawn';
-      else if (vill.every(p => p.dead) && vill.length) over = 'fall';
+      else if (vill.length && vill.every(p => p.dead)) over = 'fall';
     }
 
     // ---------- 畫 ----------
@@ -217,66 +247,75 @@ const SIEGE = (() => {
       const x = Math.round(K.x), y = Math.round(K.y), bob = Math.round(Math.sin(K.step) * 0.8);
       if (K.down) { px(x - 4, y - 2, 9, 3, '#8a8e94'); px(x + 4, y - 2, 2, 2, '#b8bcc0'); return; }
       const legA = Math.round(Math.sin(K.step) * 1.5);
-      px(x - 2 + legA, y - 3, 2, 3, '#3a3c40'); px(x + 1 - legA, y - 3, 2, 3, '#3a3c40');           // 腿
-      px(x - 3, y - 9 + bob, 6, 6, '#8a8e94'); px(x - 3, y - 9 + bob, 6, 1, '#c4c8cc');          // 身
-      px(x - 2, y - 13 + bob, 4, 4, '#a4a8ac'); px(x - 1 + K.face, y - 12 + bob, 2, 1, '#101010'); // 頭盔與眼縫
-      px(x - 1, y - 7 + bob, 2, 3, '#9a1a12');                                                   // 罩袍上的紅十字
-      // 劍：揮砍時往前劈
+      px(x - 2 + legA, y - 3, 2, 3, '#3a3c40'); px(x + 1 - legA, y - 3, 2, 3, '#3a3c40');
+      px(x - 3, y - 9 + bob, 6, 6, '#8a8e94'); px(x - 3, y - 9 + bob, 6, 1, '#c4c8cc');
+      px(x - 2, y - 13 + bob, 4, 4, '#a4a8ac'); px(x - 1 + K.face, y - 12 + bob, 2, 1, '#101010');
+      px(x - 1, y - 7 + bob, 2, 3, '#9a1a12');
       const sx = x + K.face * 3;
       if (K.swing > 0) px(K.face > 0 ? sx : sx - 7, y - 7 + bob, 7, 1, '#e8ecee');
       else px(sx, y - 14 + bob, 1, 7, '#d0d4d8');
-      // 頭上的小標記：讓你一眼找到自己
       px(x, y - 18 + bob, 1, 2, '#e0442e');
     }
     function drawFoe(f) {
-      const T = f.T, x = Math.round(f.x), y = Math.round(f.y), bob = Math.round(Math.sin(f.step) * 0.8), c = f.hit > 0 ? ['#c03020', '#ff6040'] : T.col;
-      const legA = Math.round(Math.sin(f.step) * 1.5);
-      px(x - 2 + legA, y - 3, 1, 3, c[0]); px(x + 1 - legA, y - 3, 1, 3, c[0]);
-      px(x - T.w / 2, y - T.h + bob, T.w, T.h - 3, c[0]); px(x - T.w / 2, y - T.h + bob, T.w - 1, 2, c[1]);
-      px(x - T.w / 2 + 1, y - T.h + 1 + bob, 1, 1, '#d02818'); // 紅眼
-      if (f.k === 'brute') px(x - T.w / 2 - 2, y - T.h + 4 + bob, 2, 5, c[1]);
-      if (f.hp < f.max) { px(x - 3, y - T.h - 3, 6, 1, '#200'); px(x - 3, y - T.h - 3, Math.max(0, 6 * f.hp / f.max), 1, '#b02018'); }
+      const T = f.T, up = f.st === 'climb' ? Math.round(f.ct * 9) : 0;
+      const x = Math.round(f.x), y = Math.round(f.y) - up, bob = Math.round(Math.sin(f.step) * 0.8), c = f.hit > 0 ? ['#c03020', '#ff6040'] : T.col;
+      if (f.st === 'climb') { // 貼在木樁上，手往上抓
+        px(x - T.w / 2, y - T.h, T.w, T.h - 2, c[0]); px(x - T.w / 2 - 1, y - T.h - 2 + (Math.round(f.ct * 12) % 2), 1, 3, c[1]); px(x + T.w / 2, y - T.h - 1 - (Math.round(f.ct * 12) % 2), 1, 3, c[1]);
+      } else {
+        const legA = Math.round(Math.sin(f.step) * 1.5);
+        px(x - 2 + legA, y - 3, 1, 3, c[0]); px(x + 1 - legA, y - 3, 1, 3, c[0]);
+        px(x - T.w / 2, y - T.h + bob, T.w, T.h - 3, c[0]); px(x - T.w / 2, y - T.h + bob, T.w - 1, 2, c[1]);
+        if (f.k === 'brute') px(x - T.w / 2 - 2, y - T.h + 4 + bob - (f.st === 'hack' && f.cd > 0.7 ? 3 : 0), 2, 5, c[1]);
+      }
+      px(x - T.w / 2 + 1, y - T.h + 1 + bob, 1, 1, '#d02818');
+      if (f.hp < f.max) { px(x - 3, y - T.h - 4, 6, 1, '#200'); px(x - 3, y - T.h - 4, Math.max(0, 6 * f.hp / f.max), 1, '#b02018'); }
+    }
+    // 一根木樁：削尖的頭、樹皮紋
+    const stake = (x, y, hgt, broken) => {
+      if (broken) { px(x - 1, y - 3, 3, 3, '#3a2a1a'); px(x - 1, y - 3, 3, 1, '#5a4228'); return; }
+      px(x - 1, y - hgt, 3, hgt, '#4a3420'); px(x - 1, y - hgt, 1, hgt, '#6a4c2e'); px(x, y - hgt - 2, 1, 2, '#6a4c2e');
+    };
+    function drawWall(front) {
+      const n = 96;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2, p = P(a, 1);
+        if ((Math.sin(a) > 0) !== front) continue; // 後半圈先畫，前半圈蓋在人前面
+        const s = segOf(a), hp = seg[s] / segMax;
+        stake(p.x, p.y, 12 - (i % 3 === 0 ? 1 : 0), seg[s] <= 0 || (hp < 0.35 && i % 2));
+      }
+      // 牆上走道（後半圈）
     }
     function draw() {
       ctx.save();
       if (shake > 0) ctx.translate(Math.round(rnd(-2, 2) * shake * 8), Math.round(rnd(-1, 1) * shake * 8));
-      // 夜空、月亮
-      px(0, 0, W, GY0, '#0b0c0e'); px(380, 14, 12, 12, '#c8c6be'); px(383, 14, 9, 9, '#e4e2da');
-      for (let i = 0; i < 40; i++) px((i * 197 + i * i * 31) % W, (i * i * 7 + i * 61) % (GY0 - 30), 1, 1, '#4a4a4a');
-      // 遠方的地牢口
-      px(430, GY0 - 28, 40, 28, '#16161a'); px(440, GY0 - 18, 20, 18, '#020203');
-      // 地面
-      px(0, GY0 - 4, W, H - GY0 + 4, '#1c1c1e');
-      for (let i = 0; i < 160; i++) px((i * 131) % W, GY0 + (i * 37) % (H - GY0), 2, 1, '#242426');
+      px(0, 0, W, H, '#151517');
+      for (let i = 0; i < 260; i++) px((i * 197 + i * i * 31) % W, (i * i * 7 + i * 61) % H, 2, 1, '#1c1c1f');
+      // 鎮裡的泥地
+      ctx.fillStyle = '#201e1c'; ctx.beginPath(); ctx.ellipse(CX, CY, R, R * SQ, 0, 0, Math.PI * 2); ctx.fill();
       for (const s of splats) { if (s.corpse) { px(s.x - 3, s.y - 2, 6, 2, '#2e2c28'); continue; } px(s.x - s.r / 2, s.y - s.r / 4, s.r, Math.max(1, s.r / 2), '#5a0e0a'); }
-      // 鎮上的房子
-      for (const [hx, hy] of [[6, 70], [30, 66], [10, 140], [44, 120], [20, 100]]) { px(hx, hy, 16, 12, '#2a2622'); px(hx - 1, hy - 5, 18, 5, '#3a2a22'); px(hx + 6, hy + 5, 3, 7, '#0a0806'); px(hx + 2, hy + 3, 2, 2, wall > 0 ? '#c8a050' : '#3a2a10'); }
-      // 村民
+      drawWall(false);
+      // 房子
+      for (const o of houses) { px(o.x - 8, o.y - 10, 16, 10, '#2a2622'); px(o.x - 9, o.y - 15, 18, 5, '#3a2a22'); px(o.x - 1, o.y - 6, 3, 6, '#0a0806'); px(o.x - 6, o.y - 8, 2, 2, '#c8a050'); }
       for (const p of vill) { if (p.dead) { px(p.x - 1, p.y - 1, 3, 1, '#6a5a4a'); continue; } px(p.x, p.y - 3, 1, 3, '#9a8a74'); px(p.x, p.y - 4, 1, 1, '#c8b49a'); }
-      // 城牆
-      const wc = wall > 0 ? '#4a4844' : '#2a2826', hpf = wall / maxWall;
-      px(WALL_X, GY0 - 30, WALL_W, H - GY0 + 30, wc);
-      for (let y = GY0 - 30; y < H; y += 6) px(WALL_X, y, WALL_W, 1, '#302e2c');
-      for (let y = GY0 - 34; y < H; y += 10) px(WALL_X - 1, y, WALL_W + 2, 3, wc);
-      if (hpf < 0.6) for (let i = 0; i < (1 - hpf) * 12; i++) px(WALL_X + 1 + (i * 3) % 4, GY0 - 20 + i * 7, 2, 3, '#121110');
-      if (wall <= 0) px(WALL_X - 1, GY0 + 20, WALL_W + 2, 40, '#1c1c1e');
-      // 弓箭手
-      for (const a of archers) { const y = Math.round(a.y) - 12; px(WALL_X + 1, y - 4, 3, 4, '#6a645a'); px(WALL_X + 1, y - 6, 3, 2, '#a89a84'); px(WALL_X + 4, y - 6, 1, 5, '#7a5a30'); }
-      // 箭
+      // 人與怪依 y 排序；前半圈的木樁蓋在牆外的怪前面
+      const actors = [...foes.filter(f => f.hp > 0).map(f => ({ y: f.y, f })), { y: K.y, k: 1 }, ...archers.map(a => ({ y: a.y, a }))].sort((a, b) => a.y - b.y);
+      const behind = actors.filter(o => o.y < CY || (o.f && o.f.st === 'in') || o.k || o.a);
+      const front = actors.filter(o => !behind.includes(o));
+      const drawA = o => { if (o.k) drawKnight(); else if (o.a) { const x = Math.round(o.a.x), y = Math.round(o.a.y) - 4; px(x - 1, y - 5, 3, 5, '#6a645a'); px(x - 1, y - 7, 3, 2, '#a89a84'); px(x + 2, y - 7, 1, 5, '#7a5a30'); } else drawFoe(o.f); };
+      behind.forEach(drawA);
+      drawWall(true);
+      front.forEach(drawA);
       for (const r of arrows) px(r.x, r.y, 2, 1, '#d8d0c0');
-      // 依 y 排序畫人
-      const actors = [...foes.filter(f => f.hp > 0).map(f => ({ y: f.y, f })), { y: K.y, k: 1 }].sort((a, b) => a.y - b.y);
-      for (const a of actors) a.k ? drawKnight() : drawFoe(a.f);
       for (const q of parts) px(q.x, q.y, 1, 1, '#b01810');
-      // 點下去的移動目標
       if (K.order) { px(K.order.x - 2, K.order.y, 5, 1, '#e0442e'); px(K.order.x, K.order.y - 2, 1, 5, '#e0442e'); }
       ctx.restore();
     }
 
     let last = performance.now(), raf = 0, stopped = false;
+    const speed = { v: 1 };
     const hud = () => {
       const alive = foes.filter(f => f.hp > 0).length;
-      return { kills, lost, wall: Math.round(wall), maxWall, k: Math.max(0, Math.round(K.hp)), kmax: K.max, left: total - spawned + alive, time: Math.max(0, Math.round(DAWN - time)) };
+      return { kills, lost, wall: Math.round(wallSum()), maxWall, k: Math.max(0, Math.round(K.hp)), kmax: K.max, left: total - spawned + alive, time: Math.max(0, Math.round(DAWN - time)) };
     };
     function frame(now) {
       if (stopped) return;
@@ -286,9 +325,8 @@ const SIEGE = (() => {
       if (over) { stopped = true; return finish(); }
       raf = requestAnimationFrame(frame);
     }
-    const speed = { v: 1 };
     function finish() {
-      const res = { how: over, kills, lost, wall: Math.round(wall), down: K.down, hp: K.hp };
+      const res = { how: over, kills, lost, wall: Math.round(wallSum()), down: K.down, hp: K.hp };
       settle(town, res);
       onEnd(res);
     }

@@ -510,7 +510,7 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 @keyframes lens{0%{opacity:0;scale:.4}6%{opacity:1;scale:1}70%{opacity:.85}100%{opacity:0;translate:0 30px}}
 @keyframes run{0%{scale:1 0}100%{scale:1 1}}
 @media(prefers-reduced-motion:reduce){.drip,.gush{animation:none;opacity:0}.lens i,.lens i::after{animation:none;opacity:.6}}
-#siegecv{display:block;width:100%;max-width:1440px;margin:0 auto;image-rendering:pixelated;background:#000;border:1px solid #3a342a;cursor:crosshair}
+#siegecv{display:block;width:100%;max-width:min(1200px,calc((100vh - 190px)*1.6));margin:0 auto;image-rendering:pixelated;background:#000;border:1px solid #3a342a;cursor:crosshair}
 .sgbarline{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #siegebar{display:flex;flex-wrap:wrap;gap:14px}#siegebar b{color:#e8dcc0}
 .sghint{text-align:center;margin:6px}
@@ -583,8 +583,8 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 
   <main id="siege" hidden>
     <div class="runbar sgbarline"><span id="siegebar"></span><button class="chip" id="siegespd">速度 ×1</button></div>
-    <canvas id="siegecv" width="480" height="170"></canvas>
-    <p class="it sghint">騎士（頭上有紅點的那個）會自己找最近的怪砍；點一下畫面叫他跑過去。弓箭手會從城牆上放箭。牆被打破，怪物就會衝進鎮裡殺村民。</p>
+    <canvas id="siegecv" width="480" height="300"></canvas>
+    <p class="it sghint">騎士（頭上有紅點的那個）站在圍牆上，會自己去砍爬上來的怪；點一下畫面叫他跑過去。怪物從四面八方來，爬牆時最好打；大隻的會砍倒木樁開出缺口。</p>
     <div id="siegeend"></div>
   </main>
 
