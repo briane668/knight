@@ -529,6 +529,11 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 .tgt .rip{display:inline-block;margin-left:4px;padding:0 3px;font-size:10px;line-height:13px;border-radius:2px;vertical-align:1px;background:#2a2016;color:#e0c070;border:1px solid #6a5420}
 .tgt .rip.rage,.tgt .rip.spill,.tgt .rip.smoke{background:#2a1210;color:#ff7a60;border-color:#7a2a1a}
 .tgt .rip.none{color:#7a7068;border-color:#3a342e;background:none}
+/* 介面精簡：怪物只剩名字與傷勢；騎士狀態不寫字，只留圖示與數字 */
+.hud #pe{width:auto;min-width:0;padding:4px 10px}
+.hud #pe .wd{font-style:italic;color:#b8a890;font-size:12px;margin-left:8px}
+.dock .meter em span:first-child{visibility:hidden}
+.dock .plate .top{display:none}
 </style>
 </head>
 <body>

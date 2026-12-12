@@ -194,6 +194,13 @@
       <div class="tags">${tags.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>`;
   }
 
+  let partTips = {};
+  function partTip(e, p, id, kind) {
+    const pt = e.parts[id], gone = pt.state === 'severed', d = derive(e);
+    const st = id === 'torso' ? woundWord(e.hp, d.maxHP) : gone ? '已斷' : pt.state === 'broken' ? '已廢' : PART_WORD(pt.hp / pt.max);
+    const uses = [...new Set(e.attacks.filter(a => a.part.includes(id)).map(a => a.name))], rip = (e.rip || {})[id];
+    return `<b>${esc(bare(pt.name))}　${gone ? '' : hitChance(p, e, kind, id) + '%'}</b>${st}${uses.length ? '・' + esc(uses.join('、')) : ''}${rip && pt.state === 'ok' ? `<br>${esc(rip.note)}` : ''}`;
+  }
   function enemyPlate(e, p) {
     const d = derive(e), m = mods(e), kind = power ? 'power' : 'attack';
     const tags = [];
@@ -214,10 +221,9 @@
         <span class="hc">${gone ? '' : hitChance(p, e, kind, pd.id) + '%'}</span>
         <span class="pb"><i style="width:${Math.ceil(clamp(w, 0, 1) * 4) * 25}%"></i></span></button>`;
     }).join('');
-    return `<div class="top"><b>${esc(e.name)}</b></div>
-      ${woundMeter(e.hp, d.maxHP)}${e.traits.undead ? '' : hudMeter('st', e.sta, d.maxSTA)}
-      <div class="tags">${tags.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>
-      <div class="tgts">${rows}</div>`;
+    // 介面精簡：只留名字和一句傷勢；部位資訊改成滑過怪物身上時才出現（partTips）
+    partTips = Object.fromEntries(PARTS.map(pd => [pd.id, partTip(e, p, pd.id, kind)]));
+    return `<div class="top"><b>${esc(e.name)}</b><span class="wd">${woundWord(e.hp, d.maxHP)}${tags.length ? '・' + tags.map(([, t]) => t).join('・') : ''}</span></div>`;
   }
 
   function renderLog() {
@@ -306,6 +312,7 @@
     const mo = $('mo'), hr = e.hp / derive(e).maxHP; // 傷越重，喘得越厲害、站不穩
     if (mo) { mo.classList.toggle('w2', hr < 0.6 && hr >= 0.3 && e.hp > 0); mo.classList.toggle('w3', hr < 0.3 && e.hp > 0); }
     for (const id of combat.over ? [] : combat.threatParts()) document.querySelectorAll(`#mo [data-part="${id}"]`).forEach(g => g.classList.add('threat'));
+    if (!combat.over) document.querySelectorAll('#mo [data-part]').forEach(g => { g.dataset.tip = partTips[g.dataset.part] || ''; });
     renderLog();
     const ib = (icon, attrs, tip, k, c = '', label = '') =>
       `<button class="ib${label ? ' wide' : ''}" ${attrs} data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/<[^>]+>/g, ' '))}">${k ? `<span class="k">${k}</span>` : ''}${ICONS.img(icon)}${label ? `<small>${esc(label)}</small>` : (m => m ? `<span class="lb">${m[1]}</span>` : '')(tip.match(/<b>(.*?)<\/b>/))}${c !== '' ? `<span class="c">${c}</span>` : ''}</button>`;
