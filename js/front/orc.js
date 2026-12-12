@@ -49,16 +49,5 @@ FRONT.orcBody = (() => {
 })();
 FRONT_MON.orc = (() => {
   const B = FRONT.orcBody;
-  return FRONT.human({ H: 1.12, W: 1.35, scale: 1.0, head: G => B.head(G, 'cap'), torso: B.torso, arm: B.arm, leg: B.leg, weaponR: { key: 'axe', rot: 18, sc: 1.3 }, order: ['legR', 'legL', 'armR', 'armL', 'torso', 'head'], img: G => {
-    // 油彩版的部位圖（img/orc/），用關節對位；座標是圖上的像素
-    const k = 0.3, P = 'img/orc/';
-    return {
-      head: { src: P + 'head.png', w: 315, h: 282, a: [162, 230], to: [0, G.neck + 6], k },
-      torso: { src: P + 'torso.png', w: 384, h: 720, a: [195, 16], to: [0, G.neck], k },
-      armR: { src: P + 'armR.png', w: 269, h: 469, a: [205, 48], b: [68, 412], to: G.sh(-1), toward: G.hand(-1), k },
-      armL: { src: P + 'armL.png', w: 274, h: 468, a: [48, 74], b: [203, 404], to: G.sh(1), toward: G.hand(1), k },
-      legR: { src: P + 'legR.png', w: 233, h: 518, a: [156, 15], b: [96, 495], to: G.hip(-1), toward: G.ankle(-1), k },
-      legL: { src: P + 'legL.png', w: 231, h: 516, a: [72, 17], b: [142, 495], to: G.hip(1), toward: G.ankle(1), k },
-    };
-  } });
+  return FRONT.human({ H: 1.12, W: 1.35, scale: 1.0, head: G => B.head(G, 'cap'), torso: B.torso, arm: B.arm, leg: B.leg, weaponR: { key: 'axe', rot: 18, sc: 1.3 } });
 })();
