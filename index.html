@@ -510,21 +510,6 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 @keyframes lens{0%{opacity:0;scale:.4}6%{opacity:1;scale:1}70%{opacity:.85}100%{opacity:0;translate:0 30px}}
 @keyframes run{0%{scale:1 0}100%{scale:1 1}}
 @media(prefers-reduced-motion:reduce){.drip,.gush{animation:none;opacity:0}.lens i,.lens i::after{animation:none;opacity:.6}}
-#siegecv{display:block;width:100%;max-width:min(1200px,calc((100vh - 190px)*1.6));margin:0 auto;image-rendering:pixelated;background:#000;border:1px solid #3a342a;cursor:crosshair}
-.sgbarline{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#siegebar{display:flex;flex-wrap:wrap;gap:14px}#siegebar b{color:#e8dcc0}
-.sghint{text-align:center;margin:6px}
-#siegeend .panel{max-width:520px;margin:10px auto;text-align:center}
-.siegewarn{border:1px solid #8a1a12;background:#1e0c0a;padding:8px 10px;margin-bottom:10px;border-radius:3px}
-.siegewarn b{color:#e0442e;margin-right:6px}.siegewarn .go{display:block;margin-top:8px}
-.sgstat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}
-.sgstat span{border:1px solid #3a342a;background:#14110d;padding:4px 6px;display:flex;flex-wrap:wrap;justify-content:space-between}
-.sgstat b{color:#e8dcc0}
-.sgbar{flex-basis:100%;height:4px;background:#2a2420;margin-top:3px}.sgbar i{display:block;height:100%}
-.sgbar.wl i{background:#8a8e94}.sgbar.th i{background:#b02018}
-.sgacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
-.sgacts button{border:1px solid #c9a45a;background:#1f1a12;color:var(--ink);min-height:44px;border-radius:3px}
-.sgacts button small{display:block;color:var(--mute);font-size:12px}
 </style>
 </head>
 <body>
@@ -581,13 +566,6 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
     </div>
   </main>
 
-  <main id="siege" hidden>
-    <div class="runbar sgbarline"><span id="siegebar"></span><button class="chip" id="siegespd">速度 ×1</button></div>
-    <canvas id="siegecv" width="480" height="300"></canvas>
-    <p class="it sghint">騎士（頭上有紅點的那個）站在圍牆上，會自己去砍爬上來的怪；點一下畫面叫他跑過去。怪物從四面八方來，爬牆時最好打；大隻的會砍倒木樁開出缺口。</p>
-    <div id="siegeend"></div>
-  </main>
-
   <main id="run" hidden>
     <div class="runbar" id="runbar"></div>
     <div class="rungrid">
@@ -621,7 +599,6 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/run.js"></script>
-<script src="js/siege.js"></script>
 <script src="js/pixel.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/front/base.js"></script>
