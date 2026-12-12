@@ -114,7 +114,11 @@ FRONT.knight = (() => {
       D.push(d => { for (let y = -156; y < -52; y++) for (let x = -27; x <= 27; x++) if (x && (y < -104) === (x > 0)) d.set(x, y, '#b88a34'); }); },
   };
   function torsoSpec(eq) {
-    const L = [{ shape: back(0), ...under(eq) }], D = [];
+    // 下半身：兩條腿從腰下伸到地面（腿甲看材質：鎖子腿、板甲腿、布褲）
+    const LEG = METAL[eq.legs] ? { ramp: METAL[eq.legs], bias: -0.06 } : eq.legs === 'chausses' ? MAIL : { ramp: R.leather, pattern: pat.folds };
+    const L = [-1, 1].map(s => ({ shape: vol(C(13 * s, -70, 17 * s, -4, 11, 9.5), 15 * s, -38, 12, 36), ...LEG })), D = [];
+    L.push({ shape: back(0), ...under(eq) });
+    D.push(d => { for (const s of [-1, 1]) { d.line(15 * s, -34, 16 * s, -30, INK); d.line(9 * s, -30, 22 * s, -28, INK); } }); // 膝蓋
     if (TORSO[eq.torso]) TORSO[eq.torso](L, D);
     if (eq.legs === 'tassets' || ['earlyplate', 'milanese', 'gothic', 'maximilian'].includes(eq.legs)) { // 腿裙：從腰下垂到大腿
       const M = METAL[eq.legs] || R.steel;
@@ -124,14 +128,14 @@ FRONT.knight = (() => {
     if (COAT[eq.coat]) COAT[eq.coat](L, D);
     L.push({ shape: P([[-25, -76], [25, -76], [26, -68], [-26, -68]]), ramp: R.leather }); // 腰帶
     D.push(d => d.set(0, -72, BRASS));
-    return { px: 1, box: [-54, -172, 54, -30], layers: L, detail: d => D.forEach(f => f(d)) };
+    return { px: 1, box: [-54, -172, 54, 2], layers: L, detail: d => D.forEach(f => f(d)) };
   }
 
   // ---------- 手臂 ----------
   // s = 1 右手（畫面右邊、拿武器），-1 左手（拿盾）
   function armSpec(eq, s) {
     const A = eq.arms || 'none', T = eq.torso || 'none', L = [], D = [];
-    const sh = [30 * s, -150], el = s > 0 ? [45, -110] : [-38, -102], hd = s > 0 ? [51, -98] : [-40, -88];
+    const sh = [30 * s, -150], el = s > 0 ? [49, -119] : [-45, -114], hd = s > 0 ? [41, -96] : [-33, -92]; // 手肘往外、前臂往內收，不再一直線
     const sleeve = T === 'hauberk' ? MAIL : T === 'haubergeon' ? null : under(eq);
     const up = (mat, r1 = 9.5, r2 = 8) => L.push({ shape: C(sh[0], sh[1], el[0], el[1], r1, r2), ...mat });
     const fore = (mat, r1 = 8, r2 = 7) => L.push({ shape: C(el[0], el[1], hd[0], hd[1], r1, r2), ...mat });
@@ -192,7 +196,7 @@ FRONT.knight = (() => {
   const key = eq => [eq.head, eq.under, eq.torso, eq.coat, eq.arms, eq.legs, eq.shield, eq._skin].join();
   return function knight(eq) {
     const k = key(eq), wk = eq.weapon || 'longsword', twoH = WEAPONS[wk] && WEAPONS[wk].hands === 2;
-    const w = `<g transform="translate(51 -98) rotate(${twoH ? 30 : 22}) scale(1.15)">${PIX.weapon(wk, true)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-80" r=".1" fill="none"/></g>`;
+    const w = `<g transform="translate(41 -96) rotate(${twoH ? 30 : 22}) scale(1.15) translate(0 -8)">${PIX.weapon(wk, true)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-80" r=".1" fill="none"/></g>`;
     const part = (id, spec) => { const s = img(id + k, spec); return { svg: s, px: () => s }; };
     const aR = img('armR' + k, armSpec(eq, 1)), aL = img('armL' + k, armSpec(eq, -1));
     return {
