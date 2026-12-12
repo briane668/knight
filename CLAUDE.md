@@ -45,6 +45,7 @@
 - 第三階段已完成：騎士背影逐件護甲。新增護甲時，除了 `pixel.js`（鐵匠圖示與側面），也要在 `knight.js` 補背面畫法。圖鑑：`node tools/knight-gallery.js head 輸出.png`（欄位 head／torso／arms／coat／shield）。預覽工具可用環境變數 `EQ='{...}'` 指定騎士裝備。
 - 第四階段：人形、有血肉的怪物已全部改正面（食屍鬼、殭屍、哥布林、獸人、鎧甲獸人、修道士、屠夫、主教、瘟疫醫生、敲鐘人、縫合巨人、院長）。還沒做：骷髏、骨堆、剝皮獵犬、石像鬼。墓鼠暫時從雜兵表與 `OPEN_FOES` 拿掉（資料保留）。注意 `PIX.blocks` 的寬高單位是 3 像素。
 - **圖片部位**（換掉程式畫的怪物）：`FRONT.human` 的 cfg 可以加 `img: G => ({ head: { src, x, y, w, h }, ... })`，有給的部位改用 PNG（角色座標，地面 y = 0），關節、動畫、斷肢照舊；受傷時疊血洞，預設用 CSS 濾鏡壓灰（`filter: false` 關掉）。圖放 `img/<怪物>/`。AI 生的部位圖用 `node tools/img-parts.js 圖.png 輸出資料夾` 去背、切塊、編號。
+- **插畫怪物** `FRONT.picture(cfg)`（`js/front/picture.js`）：一張完整的插畫，用多邊形遮罩切出頭、手、腳（`regions`，圖片座標），身體是剩下的；平常疊回去就是原圖、沒有接縫。砍斷時那塊飛出去、原處蓋斷口圖（`stump`）與洞（`hole`）；出手時整張換成 `attack` 圖、只做全身位移；死掉換 `dead` 圖。重疊的地方用 `over` 指定歸誰。獸人是第一隻（`img/orc/`，畫風是粗黑邊、平塗、整塊黑影；程式畫的版本留在 `FRONT_MON.orcPx`）。斧頭用同畫風的向量圖 `FRONT.inkAxe`。標題畫面有「測試戰鬥：獸人」（`testFight`，不存檔）。
 - `engine.js` 和 `run.js` 結尾有 `module.exports`，模擬工具會用 `eval` 讀進來。
 
 ## 存檔

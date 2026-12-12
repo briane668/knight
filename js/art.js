@@ -561,6 +561,12 @@ const ART = (() => {
         for (let t = 1; t < 12; t++) b.push([X + (t % 3 - 1) * P, Y + (2 + t) * P, t < 4 ? '#8e170c' : '#5a0a06']);
         floor += PIX.blocks([[px - 30, -6, '#3a0806', 20, 2], [px - 12, -9, '#5a0a06', 8, 1], [px + 8, -7, '#e8dfc8', 1, 1], [px - 20, -7, '#e8dfc8', 1, 1]]);
         out += `<g${attrs}><g class="sw">${PIX.blocks(b)}</g></g>`;
+      } else if (st === 'severed' && def.picture) {
+        const [dx, rot] = p.lay, rr = id === 'head' ? 0 : id.startsWith('arm') ? (id === 'armR' ? -60 : 60) : (id === 'legR' ? -20 : 20);
+        const stump = def.stump ? def.stump(px, py, rr) : '';
+        floor += `<g class="limb" data-limb="${id}" data-lx="${px + dx}" data-lr="${rot}"><ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/>
+          <g class="lb" transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${def.stump ? def.stump(px, py, rr + 180) : ''}</g></g>`;
+        out += `<g${attrs}><g class="sw">${def.hole && def.hole[id] || ''}${stump}<path d="M${px} ${py + 6}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/></g></g>`;
       } else if (st === 'severed' && def.pixel) {
         const [dx, rot] = p.lay, P = PIX.PX, X = PIX.snap(px), Y = PIX.snap(py);
         const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - 2 * P, '#2a0402', 2, 5], [X - P, Y - P, '#8e170c', 2, 3], [X - 2 * P, Y, '#5a0a06', 1, 1], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1],
@@ -814,7 +820,7 @@ const ART = (() => {
       <rect y="-200" width="800" height="210" fill="url(#ceil)" pointer-events="none"/>
       <g id="pools">${blood.map(b => { const [x, y, r] = b.fx ? [b.x, b.y, b.r] : frontBlood(b, mx, gy, kx); return `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${(r * 0.26).toFixed(1)}" fill="#5a0a06" opacity="${b.o}"/>`; }).join('')}</g>
       <ellipse cx="${mx}" cy="${gy}" rx="${80 * ms}" ry="${10 * ms}" fill="url(#shadow)"/>
-      <g transform="translate(${mx} ${gy}) scale(${side ? -ms : ms} ${ms})"${side ? ' style="filter:saturate(.18) brightness(.9)"' : ''}><g id="mo" class="mon">${m.floor}<g${mFall}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${m.out}</g></g></g></g></g>
+      <g transform="translate(${mx} ${gy}) scale(${side ? -ms : ms} ${ms})"${side ? ' style="filter:saturate(.18) brightness(.9)"' : ''}><g id="mo" class="mon">${m.floor}<g${md.dead ? '' : mFall}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${dead.e && md.dead ? md.dead : m.out}</g></g></g></g></g>
       <g transform="translate(${kx} ${dead.p ? F.ky + 90 : F.ky}) scale(${ks.toFixed(3)})"><g id="kn"><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g>
       ${hall.light}
       <g id="pops"></g>

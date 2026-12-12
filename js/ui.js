@@ -580,6 +580,14 @@
       if (head) { A1 = { ...A1, arm: 0, off: 0, nod: -24, sy: 0.07 }; A2 = { ...A2, arm: 0, off: 0, nod: 30, z: A2.z + 0.06 }; }
       if (kick) { A1 = { ...A1, arm: -sg * 20, off: sg * 20, lean: -A1.lean }; A2 = { ...A2, arm: sg * 25, off: -sg * 25, lean: -sg * 6, y: 20 }; }
     }
+    // 插畫怪物：手腳都還在時，出手換成整張「出手」圖，只做全身的位移縮放（不轉動被切開的手臂）
+    const pic = who !== 'p' && FRONT_MON[combat.monsterId] && FRONT_MON[combat.monsterId]();
+    const swap = pic && pic.picture && pic.attack && !Object.values(st).some(p => p.state === 'severed' || p.state === 'crushed') ? $('mob') : null;
+    const keep = swap && swap.innerHTML;
+    if (swap) {
+      for (const A of [A1, A2]) Object.assign(A, { arm: 0, off: 0, nod: 0, lean: A.lean * 0.4, kick: 0, leg: 0 });
+      swap.innerHTML = pic.attack;
+    }
     // 蓄力用 easeOut（慢慢拉滿）→ 停頓 → 出手用加速（越來越快）→ 打中後頓住 → 慢慢收回
     await tween(power ? 360 : 240, k => pose(mix(Z, A1, easeOut(k))));
     await wait(power ? 110 : 40);
@@ -597,6 +605,7 @@
     const A3 = { ...A2, arm: A2.arm + (who === 'p' ? 46 : -10 * sg), off: A2.off + (who === 'p' && twoH ? 46 : 0), lean: A2.lean * 1.25 }; // 砍進去之後刃繼續往右下帶
     await tween(power ? 140 : 100, k => pose(mix(A2, A3, easeOut(k))));
     if (res.after) res.after();
+    if (swap && $('mob') === swap && !combat.over) swap.innerHTML = keep;
     if (bodyOf(who) === b) await tween(who === 'p' ? 360 : 400, k => pose(mix(A3, Z, easeOut(k))));
     if (bodyOf(who) === b) { b.removeAttribute('transform'); Object.values(P).forEach(p => p && p.sw.removeAttribute('transform')); }
   }

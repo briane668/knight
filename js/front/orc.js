@@ -47,7 +47,36 @@ FRONT.orcBody = (() => {
   const leg = { r: 1.25, mat: { thigh: { ramp: OS }, foot: { ramp: R.leather } } };
   return { OS, OD, head, torso, arm, leg };
 })();
-FRONT_MON.orc = (() => {
+// 獸人：插畫版（img/orc/，見 picture.js）。程式畫的版本留著：FRONT_MON.orcPx
+FRONT_MON.orcPx = (() => {
   const B = FRONT.orcBody;
   return FRONT.human({ H: 1.12, W: 1.35, scale: 1.0, head: G => B.head(G, 'cap'), torso: B.torso, arm: B.arm, leg: B.leg, weaponR: { key: 'axe', rot: 18, sc: 1.3 } });
 })();
+// 跟插畫同畫風的斧頭：粗黑邊、平塗兩三階、整塊的黑影（握把在 0, 0，刃在上面）
+FRONT.inkAxe = `<g stroke="#0a0806" stroke-width="3.2" stroke-linejoin="round">
+  <path d="M-2.6 14 L-3.2 -74 L3.2 -74 L2.6 14 Z" fill="#5a3c22"/>
+  <path d="M3 -78 Q24 -86 30 -66 Q32 -52 26 -40 Q18 -48 3 -50 Z" fill="#8a8a80"/>
+  <path d="M-3 -78 L-12 -72 L-12 -58 L-3 -54 Z" fill="#6a6a62"/>
+</g>
+<path d="M24 -78 Q30 -66 27 -46" stroke="#c8c8bc" stroke-width="2.2" fill="none"/>
+<path d="M6 -56 Q16 -54 22 -46" stroke="#3a3a34" stroke-width="3" fill="none"/>
+<path d="M-1 -70 L0 8" stroke="#2a1a0e" stroke-width="2" fill="none"/>
+<path d="M-3.4 -12 L3.4 -14 M-3.4 -4 L3.4 -6" stroke="#2a1608" stroke-width="2.4"/>`;
+FRONT_MON.orc = FRONT.picture({
+  img: { src: 'img/orc/idle.png', x: 5, y: 2, w: 1010, h: 1530 }, base: [512, 1515], k: 0.16,
+  regions: {
+    head: [[398, 0], [622, 0], [622, 120], [602, 250], [570, 308], [452, 308], [418, 250], [400, 120]],
+    armR: [[0, 250], [95, 160], [200, 150], [262, 330], [302, 450], [302, 640], [232, 780], [205, 1030], [0, 1030]],
+    armL: [[1024, 250], [929, 160], [824, 150], [762, 330], [722, 450], [722, 640], [792, 780], [830, 1030], [1024, 1030]],
+    legR: [[205, 790], [300, 770], [405, 800], [430, 1000], [500, 1215], [500, 1536], [60, 1536], [160, 1100]],
+    legL: [[819, 790], [724, 770], [619, 800], [594, 1000], [524, 1215], [524, 1536], [964, 1536], [864, 1100]],
+  },
+  pivots: { head: [510, 300], armR: [225, 330], armL: [799, 330], legR: [330, 830], legL: [694, 830] },
+  over: { legR: ['armR'], legL: ['armL'] },
+  hole: { head: [[404, 100], [620, 100], [604, 250], [570, 306], [452, 306], [418, 250]] },
+  hands: { armR: [110, 870], armL: [905, 900] },
+  weaponR: { svg: FRONT.inkAxe, rot: 10, sc: 1.05 },
+  stump: { src: 'img/orc/stump.png', w: 722, h: 864, r: 16 },
+  dead: { src: 'img/orc/dead.png', x: 12, y: 16, w: 1749, h: 864, base: [887, 800], k: 0.12 },
+  attack: { src: 'img/orc/attack.png', x: 10, y: 8, w: 1003, h: 1523, base: [512, 1515], k: 0.16 },
+});
