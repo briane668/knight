@@ -8,7 +8,7 @@ const ATTRS = [
   { id: 'con', name: '體質', note: '生命值、耐力上限、少量耐力回復' },
   { id: 'agi', name: '敏捷', note: '閃避、先攻、命中' },
   { id: 'skl', name: '技巧', note: '命中、暴擊（找到護甲縫隙）' },
-  { id: 'wil', name: '意志', note: '理智上限、耐力上限、耐力回復' },
+  { id: 'wil', name: '意志', note: '耐力上限、耐力回復' },
 ];
 const ATTR_BASE = 8, ATTR_MIN = 5, ATTR_MAX = 16, ATTR_FREE = 10;
 
@@ -192,7 +192,7 @@ const ARMOR = {
 // 年代套裝：在同一個年代的形制都穿齊了才生效（各年代要的欄位不同，諾曼騎士還沒有臂甲）
 const ERAS = {
   norman:       { name: '諾曼騎士', year: 1066, need: { head: ['nasal'], torso: ['hauberk'], legs: ['chausses'] }, bonus: '持盾時格擋 +10', note: '貝葉掛毯上的樣子：鼻護盔、鎖子長甲、鳶形盾。' },
-  crusader:     { name: '十字軍騎士', year: 1250, need: { head: ['greathelm', 'sugarloaf'], torso: ['hauberk'], legs: ['chausses', 'poleyns'], coat: ['surcoat', 'templar'] }, bonus: '理智上限 +20，每場戰鬥開始理智 +10', note: '平頂大盔、鎖子長甲外面罩著紋章罩袍。' },
+  crusader:     { name: '十字軍騎士', year: 1250, need: { head: ['greathelm', 'sugarloaf'], torso: ['hauberk'], legs: ['chausses', 'poleyns'], coat: ['surcoat', 'templar'] }, bonus: '耐力上限 +15', note: '平頂大盔、鎖子長甲外面罩著紋章罩袍。' },
   transitional: { name: '過渡期騎士', year: 1330, need: { head: ['bascinet'], torso: ['coatofplates'], arms: ['splinted'], legs: ['splinted'] }, bonus: '每回合出血 -1', note: '鎖甲外面開始加上一片片的鐵板：板片甲、夾板護臂、護膝。' },
   sergeant:     { name: '傭兵軍士', year: 1400, need: { head: ['kettle'], under: ['jack', 'gambeson'], torso: ['brigandine'] }, bonus: '閃避 +8', note: '鐵壺帽、夾甲、鑲釘甲：不是騎士，但活得比較久。' },
   white:        { name: '白甲騎士', year: 1400, need: { head: ['hounskull', 'greatbascinet'], torso: ['globose'], arms: ['earlyplate'], legs: ['earlyplate'] }, bonus: '生命上限 +15', note: '全身第一次被整片的亮鐵包起來，不再需要盾牌。' },
@@ -319,10 +319,10 @@ const MONSTERS = {
     ],
   },
   cultist: {
-    rip: { head: { fx: 'spill', note: '砍開頭會噴出黑色的東西：理智 −6，但禱文就停了' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
+    rip: { head: { fx: 'spill', note: '砍開頭會噴出黑色的東西：黑色的東西噴了你一臉，但禱文就停了' } }, // 這隻的拆法：廢掉某個部位的特殊後果（engine.js cripple）
     name: '修道士', level: '中', terror: 11,
     desc: '兜帽底下的臉被針線縫住了嘴，只剩一雙發黃的眼睛。牠一手拿著收割用的鐮刀，一手拖著自己抽打自己用的鐵鏈。',
-    hint: '動作快、刀很利，但身體跟你一樣是血肉。牠的禱文會啃你的理智，速戰速決。',
+    hint: '動作快、刀很利，但身體跟你一樣是血肉。牠的禱文很吵，速戰速決。',
     attrs: { str: 10, con: 10, agi: 11, skl: 12, wil: 14 },
     armor: {}, hide: null, traits: { unholy: true }, ai: 'smart',
     parts: { armR: { name: '持鐮手' }, armL: { name: '持鏈手' }, head: { name: '兜帽下的頭' } },
@@ -493,7 +493,7 @@ const TALENTS = {
   butcher: { name: '屠夫之手', note: '每砍斷或打廢敵人一條肢體，回復 8 生命' },
   grip:    { name: '鐵握',     note: '重擊命中 +10%（握得夠穩，全力揮砍也不失準）' },
   quick:   { name: '迅捷',     note: '先攻 +4；閃身不耗耐力' },
-  cold:    { name: '冷血',     note: '所有理智損失減半' },
+  cold:    { name: '冷血',     note: '身上的出血每回合少 1' },
   thick:   { name: '皮糙肉厚', note: '生命上限 +15%' },
   medic:   { name: '戰地醫護', note: '包紮時同時回復 10 生命' },
   thirst:  { name: '嗜血',     note: '每打贏一場戰鬥，回復 15% 生命' },
@@ -510,11 +510,11 @@ const TALENTS = {
   unbroken:   { name: '不倒',   note: '每場一次，致命傷留下 1 點生命' },
   revenge:    { name: '復仇',   note: '被打中之後，你的下一擊傷害 +50%' },
   exorcist:   { name: '驅邪',   note: '對不死、不潔之物暴擊率 +10' },
-  faithshield:{ name: '信仰之盾', note: '理智低於一半時閃避 +10' },
-  ironwill:   { name: '鐵意志', note: '理智上限 +20' },
+  faithshield:{ name: '信仰之盾', note: '生命低於一半時閃避 +10' },
+  ironwill:   { name: '鐵意志', note: '耐力上限 +20' },
   martyrdom:  { name: '殉道',   note: '生命低於 30% 時傷害 +30%' },
   holystrike: { name: '聖光一擊', note: '重擊打中不死、不潔之物的頭，必定暈眩' },
-  penance:    { name: '苦修',   note: '每場戰鬥開始理智 +10；「祈禱」處決的理智加倍' },
+  penance:    { name: '苦修',   note: '每場戰鬥開始回復 10% 生命；「祈禱」處決的回復加倍' },
 };
 
 // 天賦樹：初階 2–5 級各二選一 → 6 級選職業 → 職業天賦 8、10、12 級各二選一

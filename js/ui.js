@@ -94,7 +94,7 @@
       ['命中', Math.round(d.acc)], ['閃避', r1(d.eva)],
       ['先攻', r1(d.init)], ['暴擊', r1(d.crit) + '%'],
       ['傷害', `${r1(d.dmg)} ${DMG[w.type]}`], ['格擋', d.block + '%'],
-      ['理智', f.maxSan], ['斷肢門檻', `臂 ${f.parts.armR.max} · 腿 ${f.parts.legR.max}`],
+      ['斷肢門檻', `臂 ${f.parts.armR.max} · 腿 ${f.parts.legR.max}`],
     ];
     $('stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
 
@@ -181,8 +181,6 @@
     if (m.grip) tags.push(['bad', m.grip]);
     if (m.downed) tags.push(['bad', '倒地爬行']);
     if (m.tired) tags.push(['st', '疲憊']);
-    if (p.san < p.maxSan * 0.25) tags.push(['mind', '恐慌']);
-    else if (p.san < p.maxSan * 0.5) tags.push(['mind', '顫抖']);
     // 四肢只在受傷時才顯示
     for (const id of ['head', 'armR', 'armL', 'legR', 'legL']) {
       const pt = p.parts[id];
@@ -190,7 +188,7 @@
       else if (pt.hp < pt.max * 0.5) tags.push(['', `${bare(pt.name)}傷`]);
     }
     return `<div class="top"><b>騎士</b><span data-tip="繃帶">${ICONS.img('bandage', 's')}${p.bandages}</span></div>
-      ${hudMeter('hp', p.hp, d.maxHP)}${hudMeter('st', p.sta, d.maxSTA)}${hudMeter('sn', p.san, p.maxSan)}
+      ${hudMeter('hp', p.hp, d.maxHP)}${hudMeter('st', p.sta, d.maxSTA)}
       <div class="tags">${tags.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>`;
   }
 
@@ -372,7 +370,7 @@
     $('controls').innerHTML = `<div class="bar">
       <button class="ib${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}" data-tip="<b>攻擊</b>耗耐力 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}。點怪物身上的部位出手（1–6）" aria-label="攻擊">${ICONS.img('attack')}<span class="lb">攻擊</span><span class="c">${Math.round(c1)}</span></button>
       ${ib('evade', 'data-act="evade"', '<b>閃身</b>閃避 +35，讓牠的蓄力整個落空', 'E')}
-      ${ib('rest', 'data-act="rest"', '<b>喘息</b>回復耐力，理智 +5', 'R')}
+      ${ib('rest', 'data-act="rest"', '<b>喘息</b>回復耐力', 'R')}
       ${ib('bandage', `data-act="bandage" ${!p.bandages || !p.bleed ? 'disabled' : ''}`, `<b>包紮</b>${p.bleed ? '止血' : '沒有流血'}・剩 ${p.bandages} 捲`, 'B', p.bandages)}
     </div>`;
     playEvents();
@@ -1305,7 +1303,7 @@
     const { f, d } = runStats(run);
     const hp = run.hp ?? d.maxHP, san = run.san ?? f.maxSan;
     const fr = fractures(run);
-    $('runbar').innerHTML = `${meter('hp', '生命', hp, d.maxHP)}${meter('sn', '理智', san, f.maxSan)}
+    $('runbar').innerHTML = `${meter('hp', '生命', hp, d.maxHP)}
       ${stock(run, fr)}
       <button class="ib sm" id="drink" data-tip="<b>喝藥水</b>回復 40% 生命" aria-label="喝藥水" ${run.potions && hp < d.maxHP && !run.over ? '' : 'disabled'}>${ICONS.img('potion')}</button>
       ${!run.over && (!room || room.done) ? `<button class="ib sm" id="retreat" data-tip="<b>撤退回城</b>保住撿到的東西，放棄首領" aria-label="撤退回城">${ICONS.img('retreat')}</button>` : ''}
@@ -1380,7 +1378,6 @@
         L.push(`防護　斬 <b>${A.prot.slash}</b>　刺 <b>${A.prot.pierce}</b>　鈍 <b>${A.prot.blunt}</b>`);
         for (const k in A.covers || {}) { const c = A.covers[k]; L.push(`<span class="magic">連帶護住${{ arms: '手臂', legs: '腿' }[k]} ${c.slash}/${c.pierce}/${c.blunt}</span>`); }
         if (A.eva) L.push(`<span class="magic">閃避 +${A.eva}</span>`);
-        if (A.san) L.push(`<span class="magic">戰鬥開始理智 +${A.san}</span>`);
       }
       const era = Object.values(ERAS).filter(E => Object.values(E.need).some(l => l.includes(it.id)));
       if (era.length) L.push(`<span class="set">形制：${era.map(E => E.name).join('、')}</span>`);
@@ -1479,9 +1476,8 @@
     if (room.type === 'camp') {
       const fr = fractures(run);
       return `<h3>營火</h3><p>微弱的火光。你只有時間做一件事。</p>${room.done ? res : `<div class="offers">
-        <button class="offer" data-camp="rest"><b>休息</b><span>回復 50% 生命、理智 +15</span></button>
-        <button class="offer" data-camp="bone" ${fr.length ? '' : 'disabled'}><b>接骨</b><span>${fr.length ? '治好骨折（' + fr.map(id => PNAME[id]).join('、') + '），回復 20% 生命' : '你沒有骨折'}</span></button>
-        <button class="offer" data-camp="pray"><b>禱告</b><span>理智 +35</span></button></div>`}`;
+        <button class="offer" data-camp="rest"><b>休息</b><span>回復 50% 生命</span></button>
+        <button class="offer" data-camp="bone" ${fr.length ? '' : 'disabled'}><b>接骨</b><span>${fr.length ? '治好骨折（' + fr.map(id => PNAME[id]).join('、') + '），回復 20% 生命' : '你沒有骨折'}</span></button></div>`}`;
     }
     if (room.type === 'shop') return `<h3>商人</h3><p>一個披著斗篷的人坐在箱子上。「看看吧，騎士。錢對死人沒用。」</p>
       <div class="offers">${room.stock.map((o, i) => room.sold.includes(i) ? '' : offerBtn(o, i, `<i class="pr">${o.price} 幣</i>`, run.gold < o.price || (o.kind === 'setbone' && !fractures(run).length))).join('')}</div>${res}
@@ -1533,9 +1529,9 @@
     else if (room && room.type === 'event' && d.ev) { room.result = EVENTS[room.idx].choices[+d.ev].go(run); room.done = true; }
     else if (d.camp) {
       const max = runStats(run).d.maxHP;
-      if (d.camp === 'rest') { const h = heal(run, Math.round(max * 0.5)); const s2 = calm(run, 15); room.result = `你靠著牆睡了一會兒。（生命 +${h}、理智 +${s2}）`; }
+      if (d.camp === 'rest') { const h = heal(run, Math.round(max * 0.5)); const s2 = calm(run, 15); room.result = `你靠著牆睡了一會兒。（生命 +${h}）`; }
       if (d.camp === 'bone') { const n = fractures(run).map(id => PNAME[id]); run.parts = {}; const h = heal(run, Math.round(max * 0.2)); room.result = `你咬著皮帶，把${n.join('、')}的骨頭接了回去。（生命 +${h}）`; }
-      if (d.camp === 'pray') { const s2 = calm(run, 35); room.result = `你對著火光禱告，直到手不再發抖。（理智 +${s2}）`; }
+      if (d.camp === 'pray') { const s2 = calm(run, 35); room.result = `你對著火光禱告，直到手不再發抖。`; }
       room.done = true;
     }
     else if (room && room.type === 'shop' && d.o) {
@@ -1586,12 +1582,12 @@
   let smithTab = 'era';
   let sel = null;
   let smithSel = null; // 鐵匠選中的商品（索引） // 角色面板選中的物品：{ bag: i } 或 { slot }
-  const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師'], ['church', '教堂']];
+  const TABS = [['board', '告示板'], ['go', '出征'], ['smith', '鐵匠'], ['doctor', '醫師']];
   function renderTown() {
     const h = town.hero, { f, d } = runStats(h);
     const fr = fractures(h), san = h.san ?? f.maxSan;
     const next = REGION_ORDER.find(id => !town.cleared[id]);
-    $('townbar').innerHTML = `${meter('sn', '理智', san, f.maxSan)}
+    $('townbar').innerHTML = `
       ${stock(h, fr)}
       <span class="goalline">${next ? `目標：討伐${REGIONS[next].name}的${REGIONS[next].boss.name}${regionOpen(town, next) ? '' : '（尚未開放）'}` : '鐘聲停了。灰燼鎮安全了……暫時。'}</span>`;
     const tabs = `<div class="tabs itabs">${TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${ICONS.img(TAB_ICON[k], 'm')}${n}</button>`).join('')}</div>`;
@@ -1608,7 +1604,7 @@
     if (tab === 'board') return `${news}<h3>告示板</h3><p>教堂門口的木板上釘滿了紙條，有些是用血寫的。（最多同時接 ${QUEST_MAX} 個）</p>
       ${town.quests.length ? `<h4>進行中</h4>${town.quests.map((q, i) => questHtml(q, i, true)).join('')}` : ''}
       <h4>可以接的</h4>${town.board.map((q, i) => questHtml(q, i, false)).join('') || '<p class="it">今天沒有新的委託。</p>'}${res}<p style="margin-top:24px"><button class="chip" id="newhero">放棄這個騎士，從頭開始</button></p>`;
-    if (tab === 'go') return `<h3>出征</h3><p>出發時生命是滿的；理智和骨折會帶著走。</p>${REGION_ORDER.map(id => {
+    if (tab === 'go') return `<h3>出征</h3><p>出發時生命是滿的；骨折會帶著走。</p>${REGION_ORDER.map(id => {
       const R = REGIONS[id], open = regionOpen(town, id), qs = town.quests.filter(q => q.region === id);
       return `<div class="region"><h3>${R.name}${town.cleared[id] ? '　<small style="color:#8fc28a">已討伐</small>' : ''}</h3><p>${R.note}</p>
         <p>首領：${town.cleared[id] && R.alts ? [R.boss, ...R.alts].map(b => b.name).join('、') + '（隨機）' : R.boss.name}${R.up ? '・怪物更強' : ''}</p>${qs.length ? `<p style="color:var(--bone)">委託：${qs.map(q => esc(questGoal(q))).join('、')}</p>` : ''}
@@ -1736,7 +1732,7 @@
     $('cdoll').innerHTML = ART.doll(drawEq(eq));
     const w = WEAPONS[cs.weapon], f = makeFighter({ attrs, eq }, true), d = derive(f);
     $('csum').innerHTML = `<h3>${O.name}</h3><p class="it">${ATTRS.map(a => `${a.name} <b>${attrs[a.id]}</b>`).join('　')}</p>
-      <div class="stats">${[['生命', d.maxHP], ['耐力', d.maxSTA], ['命中', Math.round(d.acc)], ['閃避', r1(d.eva)], ['傷害', `${r1(d.dmg)} ${DMG[w.type]}`], ['理智', f.maxSan]].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+      <div class="stats">${[['生命', d.maxHP], ['耐力', d.maxSTA], ['命中', Math.round(d.acc)], ['閃避', r1(d.eva)], ['傷害', `${r1(d.dmg)} ${DMG[w.type]}`]].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
       <p class="it">武器：<b>${w.name}</b>　天賦：<b>${TALENTS[cs.talent].name}</b></p><p class="it">${TALENTS[cs.talent].note}</p>`;
   }
   function finishCreate() {

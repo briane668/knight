@@ -75,7 +75,7 @@ const ARENAS = {
   dark:   { name: '黑暗', note: '火把快熄了：雙方命中 -12；錢幣 ×1.4', acc: -12, gold: 1.4, intro: '你的火把只剩一點火星。黑暗裡，你只聽得到牠的呼吸。' },
   blood:  { name: '血池', note: '滿地黏稠的血：雙方閃避減半；斷肢時多流血', eva: 0.5, bleed: 1, intro: '地上積著一層溫熱的血，淹到腳踝。每一步都在打滑。' },
   narrow: { name: '狹窄走廊', note: '雙手武器、長柄揮不開：命中 -15；巨大的怪物也一樣', twoHand: -15, intro: '走廊窄得只容一個人轉身。你的肩甲刮著石壁。' },
-  chapel: { name: '殘破聖堂', note: '不死與不潔之物傷害 ×0.8；你每回合理智 +2', holy: 0.8, san: 2, intro: '破碎的彩窗透進一點灰白的光。這裡曾經是神的地方。' },
+  chapel: { name: '殘破聖堂', note: '不死與不潔之物傷害 ×0.8；你每回合生命 +1', holy: 0.8, san: 2, intro: '破碎的彩窗透進一點灰白的光。這裡曾經是神的地方。' },
   miasma: { name: '腐臭瘴氣', note: '每回合雙方耐力 -4；不死者不受影響', sta: -4, intro: '空氣又濕又甜，每吸一口都像在吞腐肉。' },
   moon:   { name: '血月祭壇', note: '怪物傷害 ×1.25；錢幣 ×1.7、經驗 ×1.5', dmg: 1.25, gold: 1.7, xp: 1.5, intro: '祭壇上方的裂縫透進紅色的月光。牠的眼睛也是紅的。' },
 }; // 主角的基本命中加成
@@ -115,7 +115,7 @@ function makeFighter(src, isPlayer, carry = null) {
   if (isPlayer && carry) {
     if (carry.hp != null) f.hp = clamp(carry.hp, 1, d.maxHP);
     if (carry.san != null) f.san = clamp(carry.san, 0, f.maxSan);
-    if (f.talents.has('penance')) f.san = Math.min(f.maxSan, f.san + 10); // 苦修
+    if (f.talents.has('penance') && carry.hp != null) f.hp = Math.min(f.hp + Math.round(d.maxHP * 0.1), d.maxHP); // 苦修
     if (carry.bandages != null) f.bandages = carry.bandages;
     for (const id in carry.parts || {}) {
       const c = carry.parts[id], P = f.parts[id];
@@ -152,7 +152,7 @@ function derive(f, wp = f.weapon) {
   return {
     weight, carry, load, tier, deficit,
     maxHP: Math.round((20 + a.con * 5 + (big ? 40 : 0)) * (f.talents && f.talents.has('thick') ? 1.15 : 1)) + (era('white') ? 15 : 0) + (era('maximilian') ? 10 : 0),
-    maxSTA: 30 + a.con * 2 + a.wil * 3,
+    maxSTA: 30 + a.con * 2 + a.wil * 3 + (f.talents && f.talents.has('ironwill') ? 20 : 0) + (hasEra(f, 'crusader') ? 15 : 0),
     regen: (3 + a.con * 0.5 + a.wil * 0.3) / tier.sta,
     acc: 58 + (f.isPlayer ? PLAYER_ACC : 0) + a.skl * 2.5 + a.agi * 0.5 + (wp.acc || 0) + helmAcc - deficit * 5,
     eva: a.agi * 1.6 * (f.talents && f.talents.has('heavy') ? 1 - (1 - tier.eva) / 2 : tier.eva) * (big ? 0.5 : 1) + (f.armed && wp.sp && wp.sp.reach || 0) + gearEva + (era('sergeant') ? 8 : 0) + (era('reiter') ? 6 : 0),
@@ -208,7 +208,7 @@ function mods(f) {
   if (f.stance === 'guard') evaFlat += 20 + (f.talents && f.talents.has('parry') ? 10 : 0);
   if (f.talents && f.talents.has('quick')) init += 4;
   if (f.talents && f.talents.has('cls_guard') && !(derive(f).block > 0)) evaFlat += 5;       // 鐵衛沒拿盾：閃避 +5
-  if (f.talents && f.talents.has('faithshield') && f.san < f.maxSan * 0.5) evaFlat += 10;  // 信仰之盾
+  if (f.talents && f.talents.has('faithshield') && f.hp < derive(f).maxHP * 0.5) evaFlat += 10;  // 信仰之盾
   if (f.stance === 'evade') evaFlat += 35;
   if (f.stance === 'rest') evaMult *= 0.3;
   if (f.hooked) { evaMult = 0; evaFlat = 0; }
@@ -226,6 +226,8 @@ function attackCost(f, kind, atk) { return derive(f, weaponFor(f, atk)).atkCost 
 
 // 暫時取消的機制（之後想恢復，改成 true 就好；畫面與選項都還在）
 const GRAB_ON = false, BIND_ON = false;
+// 理智系統已取消：sanity() 不再有作用，理智永遠是滿的
+const SAN_ON = false;
 
 function hitChance(a, d, kind, partId, atk, aimed = true) {
   const wp = weaponFor(a, atk);
@@ -313,7 +315,7 @@ class Combat {
     if (this.arena) { this.p.arena = this.e.arena = this.arena; this.say(ARENAS[this.arena].intro, 'mind'); }
     this.say(this.e.intro || `火把的光在潮濕的石壁上搖晃。${this.e.name}從黑暗中爬了出來。`, 'intro');
     this.sanity(this.p, -src.terror, '你的胃一陣翻攪。');
-    if (this.p.relics.has('beads')) this.sanity(this.p, 8, '你撥動念珠，低聲禱告。');
+    if (this.p.relics.has('beads')) { const D = derive(this.p); this.p.hp = Math.min(D.maxHP, this.p.hp + 5); this.say('你撥動念珠，低聲禱告。（生命 +5）', 'good'); }
     const coat = this.p.armor.coat;
     if (coat && coat.san) this.sanity(this.p, coat.san, this.p.armorIds.coat === 'templar' ? '你摸了摸胸前的紅十字。' : '你拉平身上的紋章，想起自己是誰。');
     if (hasEra(this.p, 'crusader')) this.sanity(this.p, 10, '「上主所願。」你低聲說。');
@@ -323,6 +325,7 @@ class Combat {
   fx(f, kind, extra = {}) { this.events.push({ who: f.isPlayer ? 'p' : 'e', kind, ...extra }); }
 
   sanity(f, n, why) {
+    if (!SAN_ON) return;
     if (!f.isPlayer || !n) return;
     if (n < 0 && f.talents.has('cold')) n = Math.round(n / 2);
     const before = f.san;
@@ -520,13 +523,13 @@ class Combat {
       { id: 'push', label: '用力壓過去', note: `力量對抗 ${this.pushChance()}%・成功把牠推倒在地；失敗會被牠反推、挨一下` },
       { id: 'knee', label: '膝撞小腹', note: `必中・${this.p.talents.has('knee') ? '不耗耐力・傷害加倍' : '耗耐力 12'}・牠失去平衡：下回合你先手、命中 +20、牠不能格擋` },
       { id: 'slip', label: '突然鬆勁側閃', note: `敏捷對抗 ${this.slipChance()}%・成功牠往前撲空，你從側面必中暴擊；失敗被牠撞到` },
-      { id: 'butt', label: '頭槌', note: '必中・鈍擊頭部、七成暈眩；你自己也頭破血流（生命 -3、理智 -4）' },
+      { id: 'butt', label: '頭槌', note: '必中・鈍擊頭部、七成暈眩；你自己也頭破血流（生命 -3）' },
     ];
     if (m.type === 'execute') return this.execOptions();
     if (m.type === 'down') return [
       { id: 'finish', label: wp.type === 'blunt' ? '補一錘砸頭' : '補刀砍頭', note: '必中・瞄準頭部・傷害 ×1.5' },
       { id: 'stomp', label: '踩住牠', note: '必中・鈍擊軀幹，牠下回合爬不起來（暈眩）' },
-      { id: 'breathe', label: '退開喘口氣', note: '回復 40% 耐力、理智 +8' },
+      { id: 'breathe', label: '退開喘口氣', note: '回復 40% 耐力' },
     ];
     return [];
   }
@@ -572,13 +575,13 @@ class Combat {
     const limb = ['armR', 'armL', 'legR', 'legL'].find(id => e.parts[id] && e.parts[id].state === 'severed');
     const left = ['armR', 'armL', 'legR', 'legL'].filter(id => e.parts[id] && e.parts[id].state !== 'severed');
     const o = [];
-    if (head) o.push({ id: 'behead', label: '斬首', note: '一刀砍下牠的頭・理智 +10' });
-    if (head && wp.type === 'blunt') o.push({ id: 'crush', label: '碎顱', note: '一錘砸爛牠的頭・耐力全滿、理智 +6' });
-    if (head) o.push({ id: 'fists', label: '用拳頭打死', note: '丟下武器，一拳一拳打到牠不動・耐力全滿、生命回復 10%、理智 -4' });
-    if (head && limb) o.push({ id: 'limb', label: `用牠的${bare(e.parts[limb].name)}砸頭`, note: '撿起地上牠被砍下的肢體，往牠頭上砸・生命回復 20%、理智 -8', limb });
-    if (cut && left.length) o.push({ id: 'dismember', label: '砍斷四肢，讓牠流血到死', note: '一口氣把剩下的手腳全砍掉・生命回復 25%、理智 -12' });
-    if (!e.traits.undead) o.push({ id: 'loot', label: '逼問藏寶處再殺', note: '這場的錢幣 ×2・理智 -6' });
-    o.push({ id: 'pray', label: '祈禱，然後送牠走', note: `理智 +${evil ? 20 : 12}・${evil ? '不潔之物更是如此' : '給牠一點尊嚴'}` });
+    if (head) o.push({ id: 'behead', label: '斬首', note: '一刀砍下牠的頭' });
+    if (head && wp.type === 'blunt') o.push({ id: 'crush', label: '碎顱', note: '一錘砸爛牠的頭・耐力全滿' });
+    if (head) o.push({ id: 'fists', label: '用拳頭打死', note: '丟下武器，一拳一拳打到牠不動・耐力全滿、生命回復 10%' });
+    if (head && limb) o.push({ id: 'limb', label: `用牠的${bare(e.parts[limb].name)}砸頭`, note: '撿起地上牠被砍下的肢體，往牠頭上砸・生命回復 20%', limb });
+    if (cut && left.length) o.push({ id: 'dismember', label: '砍斷四肢，讓牠流血到死', note: '一口氣把剩下的手腳全砍掉・生命回復 25%' });
+    if (!e.traits.undead) o.push({ id: 'loot', label: '逼問藏寶處再殺', note: '這場的錢幣 ×2' });
+    o.push({ id: 'pray', label: '祈禱，然後送牠走', note: `生命回復 ${evil ? 20 : 12}%・${evil ? '不潔之物更是如此' : '給牠一點尊嚴'}` });
     return o;
   }
   // 處決改成一刀一刀來：點手腳就砍斷、點身體就剖開肚子，點頭才斬首結束
@@ -649,7 +652,7 @@ class Combat {
       this.goldMult = 2; this.sanity(p, -6, '牠到最後都在求你。');
     } else if (choice === 'pray') {
       this.say(`你低聲念完一段禱文，在${e.name}的額頭畫了十字，然後結束了牠。`, 'good');
-      this.sanity(p, (evil ? 20 : 12) * (p.talents.has('penance') ? 2 : 1), evil ? '牠身上的黑氣散了。' : '你覺得自己還是個人。');
+      heal((evil ? 0.2 : 0.12) * (p.talents.has('penance') ? 2 : 1)); this.sanity(p, 0, evil ? '牠身上的黑氣散了。' : '你覺得自己還是個人。');
     }
     this.executed = choice;
     if (head) e.parts.head.state = 'severed';
@@ -897,10 +900,11 @@ class Combat {
       const D = derive(f);
       if (f.bleed > 0 && f.relics.has('stomach')) f.bleed = Math.max(0, f.bleed - 1);
       if (f.bleed > 0 && hasEra(f, 'transitional')) f.bleed = Math.max(0, f.bleed - 1);
-      if (f.isPlayer && f.relics.has('censer') && f.san < f.maxSan) f.san = Math.min(f.maxSan, f.san + 1);
+      if (f.isPlayer && f.relics.has('censer')) f.sta = Math.min(D.maxSTA, f.sta + 3);
       const ar = ARENAS[this.arena];
-      if (ar && ar.san && f.isPlayer) f.san = Math.min(f.maxSan, f.san + ar.san);
+      if (ar && ar.san && f.isPlayer) f.hp = Math.min(D.maxHP, f.hp + 1);
       if (ar && ar.sta && !f.traits.undead) f.sta = Math.max(0, f.sta + ar.sta);
+      if (f.bleed > 0 && f.talents && f.talents.has('cold')) f.bleed = Math.max(0, f.bleed - 1); // 冷血
       if (f.bleed > 0) {
         f.hp -= f.bleed;
         this.say(`${f.name}流血不止（-${f.bleed}）`, f.isPlayer ? 'bad' : 'dim');
