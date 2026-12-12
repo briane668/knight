@@ -510,6 +510,14 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 @keyframes lens{0%{opacity:0;scale:.4}6%{opacity:1;scale:1}70%{opacity:.85}100%{opacity:0;translate:0 30px}}
 @keyframes run{0%{scale:1 0}100%{scale:1 1}}
 @media(prefers-reduced-motion:reduce){.drip,.gush{animation:none;opacity:0}.lens i,.lens i::after{animation:none;opacity:.6}}
+/* 招式綁部位：面板上寫出每個部位出的招，下一招要用的肢體發紅光 */
+.tgt .mv{display:inline-block;margin-left:4px;padding:0 3px;font-size:10px;line-height:13px;border:1px solid #5a3a30;color:#c8a898;border-radius:2px;vertical-align:1px}
+.tgt .mv.lost{text-decoration:line-through;color:#6a5a50;border-color:#3a302a}
+.tgt.threat{border-color:#c0281a!important;box-shadow:0 0 6px #c0281a88 inset;animation:thr 1s ease-in-out infinite}
+.tgt.threat .pn::after{content:'下一招';margin-left:4px;font-size:10px;color:#ff6a50}
+@keyframes thr{50%{box-shadow:0 0 12px #e0442ecc inset}}
+#mo .threat{filter:drop-shadow(0 0 2px #e0281a) drop-shadow(0 0 4px #c0281a88);animation:thrg 1s ease-in-out infinite}
+@keyframes thrg{50%{filter:drop-shadow(0 0 3px #ff4030) drop-shadow(0 0 7px #e0281acc)}}
 </style>
 </head>
 <body>

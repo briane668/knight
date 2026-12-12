@@ -396,7 +396,7 @@ class Combat {
     // 斷了腿的怪物動作遲緩：一定比你慢
     if (attackers.length === 2 && (eAct.type === 'power' || this.e.exposed || mods(this.e).legs < 2) && attackers[0][0] === this.e) attackers.reverse();
     if (attackers.length === 2) this.say(`${attackers[0][0].name}搶先出手。`, 'dim');
-    this.interrupted = false;
+    this.interrupted = false; this.weakened = null;
     for (const [f, act, target] of attackers) {
       if (this.over || this.moment) break;
       if (f.stunned) { this.stunSkip(f); continue; }
@@ -404,7 +404,12 @@ class Combat {
         this.say(`${f.name}的蓄力被你打斷了，整個人往後踉蹌！下一擊牠躲不開。`, 'good');
         this.fx(f, 'interrupt'); f.exposed = true; continue;
       }
-      this.attack(f, target, act.type, act.part, act.atk, act.aimed ?? true, !f.isPlayer && act.type === 'power' ? { mult: 1.45 } : {});
+      let opt = !f.isPlayer && act.type === 'power' ? { mult: 1.45 } : {};
+      if (!f.isPlayer && this.weakened && act.atk && act.atk.part.some(id => ok(f, id))) {
+        this.say(`牠的${bare(f.parts[this.weakened].name)}剛挨了你一刀，這一下使不上力。`, 'good');
+        opt = { mult: (opt.mult || 1) * 0.55 }; this.fx(f, 'weak');
+      }
+      this.attack(f, target, act.type, act.part, act.atk, act.aimed ?? true, opt);
       if (f.isPlayer) this.e.exposed = false;
       if (!this.over && act.atk) this.tryGrab(f, target, act.atk);
     }
@@ -446,6 +451,8 @@ class Combat {
     return it;
   }
   // 給畫面用：牠下一步要做什麼、你可以怎麼應對
+  // 牠下一招要用的肢體（畫面高亮用）
+  threatParts() { const it = this.takeIntent(); return it && it.atk && !this.e.stunned ? it.atk.part.filter(id => ok(this.e, id)) : []; }
   intentInfo() {
     const e = this.e, p = this.p, it = this.takeIntent();
     if (e.stunned) return { kind: 'stun', title: `${e.name}頭昏眼花，下回合沒辦法行動`, hint: '趁現在全力重擊。' };
@@ -455,7 +462,7 @@ class Combat {
     const where = it.part ? `你的${bare(p.parts[it.part].name)}` : '你';
     const limbs = it.atk.part.filter(id => ok(e, id)).map(id => bare(e.parts[id].name));
     if (it.type === 'power') return { kind: 'power', title: `${e.name}正在蓄力：下回合「${it.atk.name}」${where}，傷害約 ×2`, hint: `砍中牠的${[...new Set([...limbs, bare(e.parts.head.name)])].join('或')}就能打斷；或用「閃身」讓牠整個落空。` };
-    return { kind: 'atk', title: `${e.name}盯著${where}，準備「${it.atk.name}」`, hint: limbs.length ? `出招的是牠的${limbs.join('、')}。` : '' };
+    return { kind: 'atk', title: `${e.name}盯著${where}，準備「${it.atk.name}」`, hint: limbs.length ? `出招的是牠的${limbs.join('、')}：搶先砍中那裡，這招只剩一半力道；砍斷就再也用不出來。` : '' };
   }
 
   // 擒拿：怪物出招之後（不管有沒有打中你），有機會抓住牠出招的那條肢體。機率看力量
@@ -741,6 +748,7 @@ class Combat {
 
     const P = d.parts[partId];
     if (a.isPlayer && this.intent && this.intent.type === 'power' && (partId === 'head' || (this.intent.atk && this.intent.atk.part.includes(partId)))) this.interrupted = true;
+    else if (a.isPlayer && this.intent && this.intent.atk && this.intent.atk.part.includes(partId)) this.weakened = partId; // 砍中牠準備出招的肢體：這招變弱
     const bodyDmg = Math.round(dmg * partDef(partId).body);
     d.hp -= bodyDmg;
     if (P.max) P.hp = Math.max(0, P.hp - dmg);
