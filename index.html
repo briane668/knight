@@ -518,6 +518,13 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 @keyframes thr{50%{box-shadow:0 0 12px #e0442ecc inset}}
 #mo .threat{filter:drop-shadow(0 0 2px #e0281a) drop-shadow(0 0 4px #c0281a88);animation:thrg 1s ease-in-out infinite}
 @keyframes thrg{50%{filter:drop-shadow(0 0 3px #ff4030) drop-shadow(0 0 7px #e0281acc)}}
+/* 怪物的傷勢不給數字：條分成五格、偏暗；傷重時喘、晃 */
+.meter.vague i{opacity:.55;transition:width .6s}
+.meter.vague em span{font-style:italic}
+#mo.w2 #mob{transform-box:fill-box;transform-origin:50% 100%;animation:pant 1.1s ease-in-out infinite}
+#mo.w3 #mob{transform-box:fill-box;transform-origin:50% 100%;animation:sway 1.6s ease-in-out infinite}
+@keyframes pant{50%{transform:translateY(1.5px) scaleY(.985)}}
+@keyframes sway{0%,100%{transform:translate(0,3px) rotate(-2.5deg) scaleY(.97)}50%{transform:translate(2px,5px) rotate(2deg) scaleY(.95)}}
 </style>
 </head>
 <body>

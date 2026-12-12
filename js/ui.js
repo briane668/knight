@@ -165,6 +165,11 @@
   const MICO = { hp: 'heart', st: 'sta', sn: 'san' }, MNAME = { hp: '生命', st: '耐力', sn: '理智' };
   const hudMeter = (cls, v, max) =>
     `<div class="meter ${cls}" data-tip="${MNAME[cls]}">${ICONS.img(MICO[cls])}<i style="width:${clamp(v / max, 0, 1) * 100}%"></i><em><span>${MNAME[cls]}</span><span>${Math.max(0, Math.round(v))}<small>/${max}</small></span></em></div>`;
+  // 怪物不顯示生命數字：用一句話描述牠的樣子（條還在，但只是模糊的感覺）
+  const WOUND = [[0.85, '還很有精神'], [0.6, '身上見血了'], [0.35, '傷得很重'], [0.15, '搖搖欲墜'], [0, '快不行了']];
+  const woundWord = (v, max) => (WOUND.find(([r]) => v / max >= r) || WOUND[4])[1];
+  const woundMeter = (v, max) => `<div class="meter hp vague" data-tip="<b>傷勢</b>看牠的樣子判斷，沒有確切的數字">${ICONS.img('heart')}<i style="width:${Math.ceil(clamp(v / max, 0, 1) * 5) * 20}%"></i><em><span>${woundWord(v, max)}</span></em></div>`;
+  const PART_WORD = r => r > 0.75 ? '完好' : r > 0.45 ? '受傷' : r > 0.2 ? '重傷' : '快斷了';
   const PART_ICON = { head: 'head', torso: 'torso', armR: 'arm', armL: 'arm', legR: 'leg', legL: 'leg' };
 
   function playerPlate(p) {
@@ -199,18 +204,18 @@
     const rows = PARTS.map((pd, i) => {
       const pt = e.parts[pd.id], gone = pt.state === 'severed';
       const armor = e.armor[pd.slot] ? e.armor[pd.slot].name : e.hide ? '厚皮' : '無甲';
-      const hp = pd.id === 'torso' ? `${Math.max(0, Math.round(e.hp))}` : gone ? '已斷' : pt.state === 'broken' ? '已廢' : `${Math.round(pt.hp)}`;
+      const hp = pd.id === 'torso' ? woundWord(e.hp, d.maxHP) : gone ? '已斷' : pt.state === 'broken' ? '已廢' : PART_WORD(pt.hp / pt.max);
       const w = pd.id === 'torso' ? e.hp / d.maxHP : pt.state === 'ok' ? pt.hp / pt.max : 0;
       const uses = e.attacks.filter(a => a.part.includes(pd.id)).map(a => a.name);
-      const tip = `<b>${esc(bare(pt.name))}　${gone ? '已斷' : '命中 ' + hitChance(p, e, kind, pd.id) + '%'}</b>耐久 ${hp}・${esc([armor, ...new Set(uses)].join('・'))}${pt.vital && pd.id === 'head' ? '・致命' : ''}`;
+      const tip = `<b>${esc(bare(pt.name))}　${gone ? '已斷' : '命中 ' + hitChance(p, e, kind, pd.id) + '%'}</b>${hp}・${esc([armor, ...new Set(uses)].join('・'))}${pt.vital && pd.id === 'head' ? '・致命' : ''}`;
       const moves = [...new Set(uses)].map(n => `<span class="mv${gone || pt.state === 'broken' ? ' lost' : ''}">${esc(n)}</span>`).join('');
       return `<button class="tgt ${pt.state}${hover === pd.id ? ' hov' : ''}${threat.includes(pd.id) ? ' threat' : ''}" data-tgt="${pd.id}" data-tip="${esc(tip)}" ${gone || combat.over ? 'disabled' : ''}>
         <span class="k">${i + 1}</span>${ICONS.img(PART_ICON[pd.id], 's')}<span class="pn">${esc(bare(pt.name))}${moves}</span>
         <span class="hc">${gone ? '' : hitChance(p, e, kind, pd.id) + '%'}</span>
-        <span class="pb"><i style="width:${clamp(w, 0, 1) * 100}%"></i></span></button>`;
+        <span class="pb"><i style="width:${Math.ceil(clamp(w, 0, 1) * 4) * 25}%"></i></span></button>`;
     }).join('');
     return `<div class="top"><b>${esc(e.name)}</b></div>
-      ${hudMeter('hp', e.hp, d.maxHP)}${e.traits.undead ? '' : hudMeter('st', e.sta, d.maxSTA)}
+      ${woundMeter(e.hp, d.maxHP)}${e.traits.undead ? '' : hudMeter('st', e.sta, d.maxSTA)}
       <div class="tags">${tags.map(([c, t]) => `<span class="tag ${c}">${t}</span>`).join('')}</div>
       <div class="tgts">${rows}</div>`;
   }
@@ -298,6 +303,8 @@
     $('pp').innerHTML = playerPlate(p);
     $('pe').innerHTML = enemyPlate(e, p);
     document.querySelectorAll('#mo .threat').forEach(g => g.classList.remove('threat'));
+    const mo = $('mo'), hr = e.hp / derive(e).maxHP; // 傷越重，喘得越厲害、站不穩
+    if (mo) { mo.classList.toggle('w2', hr < 0.6 && hr >= 0.3 && e.hp > 0); mo.classList.toggle('w3', hr < 0.3 && e.hp > 0); }
     for (const id of combat.over ? [] : combat.threatParts()) document.querySelectorAll(`#mo [data-part="${id}"]`).forEach(g => g.classList.add('threat'));
     renderLog();
     const ib = (icon, attrs, tip, k, c = '', label = '') =>

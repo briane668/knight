@@ -753,7 +753,7 @@ class Combat {
     d.hp -= bodyDmg;
     if (P.max) P.hp = Math.max(0, P.hp - dmg);
     let line = fill(atk && atk.hit ? atk.hit : pick(T[type]), a, d, partId, wp) + (crit ? '，正中護甲縫隙！' : '。');
-    line += ` ${severity(dmg, D.maxHP)}（-${dmg}）`;
+    line += d.isPlayer ? ` ${severity(dmg, D.maxHP)}（-${dmg}）` : ` ${severity(dmg, D.maxHP)}`; // 你看不到怪物的數字，只看得到傷
     this.say(line, d.isPlayer ? 'hurt' : 'hit');
     if (d.resist && d.resist[type] < 1) this.say(type === 'pierce' ? '刺擊從骨縫間穿過，幾乎沒造成傷害。' : '刀刃卡在骨頭之間，效果有限。', 'dim');
     this.fx(d, 'hit', { n: bodyDmg, part: partId, crit });
