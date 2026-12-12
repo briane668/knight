@@ -260,6 +260,20 @@
     $('scene').style.setProperty('--mad', (1 - p.san / p.maxSan).toFixed(2));
     if (hover) document.querySelectorAll(`#mo [data-part="${hover}"]`).forEach(g => g.classList.add('hov'));
     cracks();
+    if (combat.e.gutted) guts();
+  }
+  // 剖腹：軀幹上的裂口，一條條垂下來的腸子
+  function guts() {
+    const g = document.querySelector('#mob [data-part="torso"] > .sw');
+    if (!g || g.querySelector('.guts')) return;
+    const bb = g.getBBox(), x = bb.x + bb.width * 0.5, y = bb.y + bb.height * 0.62, P = 3, b = [];
+    const C = ['#4a0805', '#8e170c', '#b8361f', '#c87a6a', '#a8504a', '#6a1010'];
+    for (let i = -6; i <= 6; i++) for (let j = -1; j <= 1; j++) if (Math.abs(j) + Math.abs(i) / 6 < 1.6) b.push([x + i * P, y + j * P, j ? '#2a0402' : '#5a0a06']);
+    for (let k = 0; k < 5; k++) {
+      const ox = (k - 2) * 2.2 * P, L = 6 + (k * 7) % 9;
+      for (let t = 0; t < L; t++) { const sx = x + ox + Math.round(Math.sin(t * 0.9 + k) * 1.6) * P, sy = y + (t + 1) * P; b.push([sx, sy, C[(t + k) % C.length]], [sx + P, sy, C[(t + k + 2) % C.length]]); if (t % 3 === 0) b.push([sx - P, sy, '#e8b0a0']); }
+    }
+    g.insertAdjacentHTML('beforeend', `<g class="guts">${PIX.blocks(b)}<rect class="drip" x="${x}" y="${y + 14 * P}" width="${P}" height="${P * 2}" fill="#7d0f0a"/></g>`);
   }
 
   // 血量不到一半的部位畫上破裂：依部位實際的形狀大小，放在部位中央
@@ -331,6 +345,11 @@
       behead: 'behead', crush: 'crush', impale: 'finish', neck: 'neck', bleed: 'drop', loot: 'coin', pray: 'church', fists: 'butt', limb: 'bone', dismember: 'cut' };
     if (combat.moment) {
       const M = { bind: '刀劍相抵！', down: '牠倒下了！', execute: combat.moment.kneel ? '處決：牠跪在你面前，你要怎麼結束牠？' : '處決：牠的雙腿都沒了，你要怎麼結束牠？' }[combat.moment.type];
+      if (combat.moment.type === 'execute') {
+        $('controls').innerHTML = `<div class="banner">處決：點牠的手腳砍斷、點身體剖開肚子，點頭斬首</div>`;
+        playEvents();
+        return;
+      }
       $('controls').innerHTML = `<div class="banner">${M}</div>
         <div class="bar">${combat.momentOptions().map((o, i) => ib(MICON[o.id] || 'attack', `data-moment="${o.id}"`, tipOf(o), i + 1, '', o.label)).join('')}</div>`;
       playEvents();
@@ -1172,7 +1191,34 @@
     }
     renderFight();
   }
+  // 處決的一刀：手腳飛出去、肚子破開、頭斬下
+  async function execStrike(part) {
+    const e = combat.e;
+    if (part !== 'head' && part !== 'torso' && e.parts[part].state === 'severed') return;
+    if (part === 'torso' && e.gutted) return;
+    combat.execCut(part);
+    const evs = combat.events; combat.events = [];
+    busy = true;
+    try {
+      if (evs.some(x => x.kind === 'exec')) await playExec('behead');
+      else {
+        await swing('p', true, () => {
+          const at = spot('e', part);
+          if (part === 'torso') { SFX.flesh(true); SFX.sever(); spray(at, 1, 30, true); [300, 700, 1200].forEach(ms => setTimeout(() => spray(spot('e', 'torso'), 1, 14, false, false), ms)); lensBlood(3, true); renderScene(); kneel(bodyOf('e')); return; }
+          const c = grabLimb('e', part);
+          SFX.sever(); spray(at, 1, 34, true); lensBlood(5, true); scream('e');
+          [250, 600, 1000].forEach((ms, i) => setTimeout(() => spray(spot('e', part), 1, 20 - i * 4, i < 2, false), ms));
+          renderScene(); kneel(bodyOf('e'));
+          if (c) pending.push(dropLimb('e', c));
+        }, () => spot('e', part));
+        await Promise.all(pending); pending = [];
+      }
+    } finally { busy = false; }
+    combat.events = evs.filter(x => !['swing', 'severed', 'gut', 'exec'].includes(x.kind));
+    renderFight();
+  }
   function strike(part) {
+    if (combat && !combat.over && !busy && combat.moment && combat.moment.type === 'execute') return execStrike(part);
     if (!combat || combat.over || busy || combat.grab || combat.moment || combat.e.parts[part].state === 'severed') return;
     act({ type: power ? 'power' : 'attack', part });
   }
@@ -1224,6 +1270,7 @@
     if (!combat || combat.over || e.metaKey || e.ctrlKey || e.altKey) return;
     const i = KEYS_ATTACK.indexOf(e.key);
     if (combat.grab) { const o = combat.grabOptions()[i]; if (o) act({ type: 'grab', id: o.id }); return; }
+    if (combat.moment && combat.moment.type === 'execute') { if (i >= 0) execStrike(PARTS[i].id); return; }
     if (combat.moment) { const o = combat.momentOptions()[i]; if (o) act({ type: 'moment', id: o.id }); return; }
     if (i >= 0) return strike(PARTS[i].id);
 

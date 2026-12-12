@@ -167,6 +167,8 @@ node --check js/*.js
 - **每隻怪物的拆法**：`MONSTERS[id].rip = { 部位: { fx, note } }`，部位第一次被廢掉時觸發（`engine.js` 的 `cripple`）。fx：`fatal` 直接死、`stun` 摔倒暈一回合、`rage` 發狂傷害 +30%（懲罰砍錯）、`weak` 傷害 −40%、`bleed` 出血 +3、`spill` 你理智 −6、`smoke` 你耐力 −15、`none` 沒用。部位面板顯示標籤（`.rip`），說明在 tip。
 - **斷肢落地動畫**：`ui.js` 的 `grabLimb`／`dropLimb`。砍斷前記下肢體當下的姿勢，重畫後地上那截（`art.js` 的 `.limb[data-limb]`）先藏起來，用複製從斷口飛出、翻轉、落地彈一下再換回來。頭飛得高、轉一圈；腿幾乎直接倒下。
 
+- **一刀一刀的處決**：怪物跪下後不再給選項按鈕，改成點部位（或 1–6）：手腳就砍斷（`engine.js` 的 `execCut`，`ui.js` 的 `execStrike` 用 `grabLimb`／`dropLimb` 讓肢體飛出），身體是剖腹（`e.gutted`，`guts()` 在軀幹上畫裂口和垂下的腸子），頭就斬首（走原本的 `execute('behead')`，戰鬥結束）。每砍一肢回 5% 生命、剖腹 8%。
+
 ## 可以接著做的
 - 更多事件與遺物；鐵匠修理或強化。
 - 墮落騎士仍是舊的向量圖，可以改成像素版放進修道院。

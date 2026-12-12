@@ -572,7 +572,7 @@ class Combat {
     const limb = ['armR', 'armL', 'legR', 'legL'].find(id => e.parts[id] && e.parts[id].state === 'severed');
     const left = ['armR', 'armL', 'legR', 'legL'].filter(id => e.parts[id] && e.parts[id].state !== 'severed');
     const o = [];
-    if (head && cut) o.push({ id: 'behead', label: '斬首', note: '一刀砍下牠的頭・理智 +10' });
+    if (head) o.push({ id: 'behead', label: '斬首', note: '一刀砍下牠的頭・理智 +10' });
     if (head && wp.type === 'blunt') o.push({ id: 'crush', label: '碎顱', note: '一錘砸爛牠的頭・耐力全滿、理智 +6' });
     if (head) o.push({ id: 'fists', label: '用拳頭打死', note: '丟下武器，一拳一拳打到牠不動・耐力全滿、生命回復 10%、理智 -4' });
     if (head && limb) o.push({ id: 'limb', label: `用牠的${bare(e.parts[limb].name)}砸頭`, note: '撿起地上牠被砍下的肢體，往牠頭上砸・生命回復 20%、理智 -8', limb });
@@ -580,6 +580,31 @@ class Combat {
     if (!e.traits.undead) o.push({ id: 'loot', label: '逼問藏寶處再殺', note: '這場的錢幣 ×2・理智 -6' });
     o.push({ id: 'pray', label: '祈禱，然後送牠走', note: `理智 +${evil ? 20 : 12}・${evil ? '不潔之物更是如此' : '給牠一點尊嚴'}` });
     return o;
+  }
+  // 處決改成一刀一刀來：點手腳就砍斷、點身體就剖開肚子，點頭才斬首結束
+  execCut(part) {
+    const m = this.moment, p = this.p, e = this.e;
+    if (!m || m.type !== 'execute' || this.over) return;
+    const D = derive(p), wp = mods(p).weapon;
+    const heal = r => { const h = Math.min(Math.round(D.maxHP * r * (p.talents.has('cls_exe') ? 1.5 : 1)), D.maxHP - p.hp); if (h > 0) { p.hp += h; this.say(`（生命 +${h}）`, 'good'); } };
+    if (part === 'head') return this.execute('behead');
+    const P = e.parts[part];
+    if (part === 'torso') {
+      if (e.gutted) return;
+      e.gutted = true;
+      this.fx(e, 'swing', { part, power: true, limb: 'armR' });
+      this.say(`你把${wp.name}從${e.name}的肚子刺進去，往旁邊一拉。腸子滑了出來，冒著熱氣攤在地上。`, 'gore');
+      this.fx(e, 'gut', { part });
+      heal(0.08); this.sanity(p, -3, '牠還在看著你。');
+      return;
+    }
+    if (!P || P.state === 'severed') return;
+    this.fx(e, 'swing', { part, power: true, limb: 'armR' });
+    P.state = 'severed'; P.hp = 0;
+    const L = bare(P.name);
+    this.say(pick([`你踩住${e.name}的${L}，一刀剁了下去。`, `${wp.name}落下，${e.name}的${L}跟身體分開了。`, `你慢慢地把${e.name}的${L}卸了下來。牠叫得很大聲。`]), 'gore');
+    this.fx(e, 'severed', { part });
+    heal(0.05);
   }
   execute(choice) {
     const p = this.p, e = this.e, D = derive(p), wp = mods(p).weapon;
