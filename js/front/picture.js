@@ -16,14 +16,15 @@ FRONT.picture = cfg => {
   const tf = `translate(${(-bx * k).toFixed(2)} ${(-by * k).toFixed(2)}) scale(${k})`;
   const pts = P => P.map(p => p.join(',')).join(' ');
   const uid = 'pic' + (FRONT.picture.n = (FRONT.picture.n || 0) + 1);
-  const img = (src, x, y, w, h, clip) => `<image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}"${clip ? ` clip-path="url(#${clip})"` : ''}/>`;
+  const PXS = cfg.pixel ? ' style="image-rendering:pixelated"' : '';   // 像素圖：放大時不要糊
+  const img = (src, x, y, w, h, clip) => `<image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}"${PXS}${clip ? ` clip-path="url(#${clip})"` : ''}/>`;
   const R = cfg.regions, limbs = Object.keys(R);
   const svgOf = id => {
     const cid = `${uid}-${id}`;
     // 身體 = 整張圖扣掉所有手腳頭（用 mask，手腳的多邊形互相重疊也沒關係）
-    if (id === 'torso') return `<g transform="${tf}"><mask id="${cid}" maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000"><rect x="-2000" y="-2000" width="6000" height="6000" fill="#fff"/>${limbs.map(l => `<polygon points="${pts(R[l])}" fill="#000"/>`).join('')}</mask><image href="${I.src}" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}" mask="url(#${cid})"/></g>`;
+    if (id === 'torso') return `<g transform="${tf}"><mask id="${cid}" maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000"><rect x="-2000" y="-2000" width="6000" height="6000" fill="#fff"/>${limbs.map(l => `<polygon points="${pts(R[l])}" fill="#000"/>`).join('')}</mask><image href="${I.src}" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}"${PXS} mask="url(#${cid})"/></g>`;
     const minus = (cfg.over || {})[id] || [];   // 被哪些部位蓋住（重疊的地方算那些部位的）
-    if (minus.length) return `<g transform="${tf}"><mask id="${cid}" maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000"><polygon points="${pts(R[id])}" fill="#fff"/>${minus.map(l => `<polygon points="${pts(R[l])}" fill="#000"/>`).join('')}</mask><image href="${I.src}" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}" mask="url(#${cid})"/></g>`;
+    if (minus.length) return `<g transform="${tf}"><mask id="${cid}" maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000"><polygon points="${pts(R[id])}" fill="#fff"/>${minus.map(l => `<polygon points="${pts(R[l])}" fill="#000"/>`).join('')}</mask><image href="${I.src}" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}"${PXS} mask="url(#${cid})"/></g>`;
     return `<g transform="${tf}"><clipPath id="${cid}"><polygon points="${pts(R[id])}"/></clipPath>${img(I.src, I.x, I.y, I.w, I.h, cid)}</g>`;
   };
   const wpn = (id, w) => {
@@ -34,7 +35,9 @@ FRONT.picture = cfg => {
   const lay = { armR: [-70, -95], armL: [70, 95], legR: [-70, -85], legL: [70, 85], head: [60, 160], ...(cfg.lay || {}) };
   const parts = {};
   for (const id of ['legR', 'legL', 'torso', 'armR', 'armL', 'head']) {
-    const post = id === 'armR' ? wpn('armR', cfg.weaponR) : id === 'armL' ? wpn('armL', cfg.weaponL) : '';
+    // 圖上本來就畫了武器時，用 tip／hilt 標出刃尖與握把（刀光與命中點用）
+    const mark = id === 'armR' && cfg.tip ? `<circle class="tip" cx="${T(...cfg.tip)[0]}" cy="${T(...cfg.tip)[1]}" r=".1" fill="none"/><circle class="hilt" cx="${T(...cfg.hands.armR)[0]}" cy="${T(...cfg.hands.armR)[1]}" r=".1" fill="none"/>` : '';
+    const post = (id === 'armR' ? wpn('armR', cfg.weaponR) : id === 'armL' ? wpn('armL', cfg.weaponL) : '') + mark;
     const svg = svgOf(id) + post;
     parts[id] = { svg, px: () => svg, pivot: cfg.pivots[id] ? T(...cfg.pivots[id]) : [0, T(0, by - 300)[1]], droop: id === 'armR' ? 12 : id === 'armL' ? -12 : 0, lay: lay[id] };
   }
@@ -42,10 +45,10 @@ FRONT.picture = cfg => {
   const whole = W => W && `<g transform="translate(${(-W.base[0] * W.k).toFixed(2)} ${(-W.base[1] * W.k).toFixed(2)}) scale(${W.k})">${img(W.src, W.x, W.y, W.w, W.h)}</g>`;
   const st = cfg.stump;
   const def = {
-    front: true, picture: true, scale: cfg.scale || 1,
+    front: true, picture: true, pixel: !!cfg.pixel, scale: cfg.scale || 1,
     order: cfg.order || ['legR', 'legL', 'torso', 'armR', 'armL', 'head'], parts,
     stump: st && ((x, y, rot = 0) => `<g transform="translate(${x} ${y}) rotate(${rot})"><image href="${st.src}" x="${-st.r}" y="${-st.r * st.h / st.w}" width="${st.r * 2}" height="${st.r * 2 * st.h / st.w}"/></g>`),
-    hole: cfg.hole && Object.fromEntries(Object.entries(cfg.hole).map(([id, P]) => [id, `<g transform="${tf}"><polygon points="${pts(P)}" fill="#1c0604" stroke="#000" stroke-width="14" stroke-linejoin="round"/></g>`])),
+    hole: cfg.hole && Object.fromEntries(Object.entries(cfg.hole).map(([id, P]) => [id, `<g transform="${tf}"><polygon points="${pts(P)}" fill="#1c0604" stroke="#000" stroke-width="8" stroke-linejoin="round"/></g>`])),
     dead: whole(cfg.dead), attack: whole(cfg.attack),
   };
   return () => def;

@@ -563,10 +563,12 @@ const ART = (() => {
         out += `<g${attrs}><g class="sw">${PIX.blocks(b)}</g></g>`;
       } else if (st === 'severed' && def.picture) {
         const [dx, rot] = p.lay, rr = id === 'head' ? 0 : id.startsWith('arm') ? (id === 'armR' ? -60 : 60) : (id === 'legR' ? -20 : 20);
-        const stump = def.stump ? def.stump(px, py, rr) : '';
+        const P3 = PIX.PX, X3 = PIX.snap(px), Y3 = PIX.snap(py);
+        const pxStump = PIX.blocks([[X3 - 2 * P3, Y3 - P3, '#2a0402', 4, 3], [X3 - P3, Y3 - 2 * P3, '#2a0402', 2, 5], [X3 - P3, Y3 - P3, '#8e170c', 2, 3], [X3 - 2 * P3, Y3, '#5a0a06', 1, 1], [X3, Y3 - P3, '#e8dfc8', 1, 1], [X3 - P3, Y3, '#e8dfc8', 1, 1], [X3, Y3 + 2 * P3, '#7d0f0a', 1, 4], [X3 - P3, Y3 + 2 * P3, '#5a0a06', 1, 2]]);
+        const stump = def.stump ? def.stump(px, py, rr) : pxStump;
         floor += `<g class="limb" data-limb="${id}" data-lx="${px + dx}" data-lr="${rot}"><ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/>
-          <g class="lb" transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${def.stump ? def.stump(px, py, rr + 180) : ''}</g></g>`;
-        out += `<g${attrs}><g class="sw">${def.hole && def.hole[id] || ''}${stump}<path d="M${px} ${py + 6}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/></g></g>`;
+          <g class="lb" transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${def.stump ? def.stump(px, py, rr + 180) : pxStump}</g></g>`;
+        out += `<g${attrs}><g class="sw">${def.hole && def.hole[id] || ''}${stump}${def.pixel ? '' : `<path d="M${px} ${py + 6}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/>`}</g></g>`;
       } else if (st === 'severed' && def.pixel) {
         const [dx, rot] = p.lay, P = PIX.PX, X = PIX.snap(px), Y = PIX.snap(py);
         const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - 2 * P, '#2a0402', 2, 5], [X - P, Y - P, '#8e170c', 2, 3], [X - 2 * P, Y, '#5a0a06', 1, 1], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1],
