@@ -534,6 +534,18 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
 .hud #pe .wd{font-style:italic;color:#b8a890;font-size:12px;margin-left:8px}
 .dock .meter em span:first-child{visibility:hidden}
 .dock .plate .top{display:none}
+/* 精簡版面：戰況只留最新一行，放在右上怪物名牌底下；下方騎士狀態和行動合成一組、沒有邊框，靠左下 */
+.hud .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:min(420px,38vw)}
+.hud .side .cap{position:static;transform:none;width:auto;text-align:right;padding:0;pointer-events:none}
+.hud .side .cap p{font-size:14px;line-height:1.45;text-shadow:0 1px 3px #000,0 0 8px #000}
+#intent{display:none!important}
+#fight .dock{right:auto;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:min(330px,44vw)}
+#fight .dock .plate{background:none;border:0;padding:0;width:100%;min-height:0}
+#fight .dock .acts{background:none;border:0;padding:0;min-height:0;justify-content:flex-start}
+#fight .dock .bar{grid-template-columns:repeat(4,auto)}
+#fight .dock .ib{background:rgba(12,10,9,.55);border-color:rgba(60,52,44,.6);min-width:0;padding:0 8px 0 18px}
+#fight .dock .meter{height:18px}#fight .dock .meter em{font-size:13px;line-height:16px}
+@media(max-width:700px){#fight .dock{width:auto;right:4px}.hud .side{max-width:60vw}}
 </style>
 </head>
 <body>
@@ -605,14 +617,13 @@ body:has(#fight:not([hidden])) #mute{top:10px;left:62px;right:auto;bottom:auto}
       <div class="flash" id="flash"></div>
       <div class="hud">
         <button class="ib logbtn" id="logbtn" data-tip="戰報" aria-label="戰報"></button>
-        <div class="mid"><div class="where" id="where"></div><div id="intent"></div></div>
-        <div class="plate frame" id="pe"></div>
+        <div class="mid"><div class="where" id="where"></div><div id="intent" hidden></div></div>
+        <div class="side"><div class="plate frame" id="pe"></div><div class="cap" id="cap" aria-live="polite"></div></div>
       </div>
       <div class="log" id="log" hidden></div>
       <div class="dock">
-        <div class="frame acts"><div id="controls"></div></div>
-        <div class="frame msg"><div class="cap" id="cap" aria-live="polite"></div></div>
-        <div class="frame plate" id="pp"></div>
+        <div class="plate" id="pp"></div>
+        <div class="acts"><div id="controls"></div></div>
       </div>
     </div>
   </main>

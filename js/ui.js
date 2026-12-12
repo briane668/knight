@@ -238,7 +238,7 @@
     // 場景下方的字幕：本回合最重要的一兩句
     const now = combat.log.filter(l => l.r === combat.round && l.cls !== 'round' && l.cls !== 'dim');
     const key = now.filter(l => /gore|end/.test(l.cls));
-    const cap = (key.length ? key : now).slice(-2);
+    const cap = (key.length ? key : now).slice(-1);
     if (!$('log').hidden) el.scrollTop = el.scrollHeight;
     $('cap').innerHTML = cap.map(l => `<p class="${l.cls}">${esc(l.t)}</p>`).join('');
   }
@@ -293,7 +293,7 @@
   function playEvents() {
     const pops = document.querySelector('#pops');
     const sum = w => combat.events.filter(ev => ev.who === w).reduce((t, ev) => t + (ev.n || 0), 0);
-    if (pops) [['p', ART.STAGE.kx], ['e', ART.STAGE.ex]].forEach(([w, x]) => {
+    if (pops) [['p', ART.STAGE.kx]].forEach(([w, x]) => {
       const n = sum(w);
       if (n > 0) pops.insertAdjacentHTML('beforeend', `<text class="pop" x="${x}" y="110" text-anchor="middle" fill="${w === 'p' ? '#e0483c' : '#efe6d2'}" stroke="#000" stroke-width="5" paint-order="stroke">-${n}</text>`);
     });
@@ -352,9 +352,6 @@
     const block = mods(p).canBlock;
     $('controls').innerHTML = `<div class="bar">
       <button class="ib${power ? '' : ' on'}" data-mode="0" aria-pressed="${!power}" data-tip="<b>攻擊</b>耗耐力 ${Math.round(c1)}${p.sta < c1 ? '・力竭' : ''}。點怪物身上的部位出手（1–6）" aria-label="攻擊">${ICONS.img('attack')}<span class="lb">攻擊</span><span class="c">${Math.round(c1)}</span></button>
-      <button class="ib${power ? ' on' : ''}" data-mode="1" aria-pressed="${power}" data-tip="<b>重擊</b>傷害 ×1.5・耗耐力 ${Math.round(c2)}（空白鍵切換）" aria-label="重擊">${ICONS.img('power')}<span class="lb">重擊</span><span class="c">${Math.round(c2)}</span></button>
-      <span class="sep"></span>
-      ${ib('guard', 'data-act="guard"', `<b>防禦</b>${block ? '閃避＋格擋 +20' : '閃避 +20'}`, 'G')}
       ${ib('evade', 'data-act="evade"', '<b>閃身</b>閃避 +35，讓牠的蓄力整個落空', 'E')}
       ${ib('rest', 'data-act="rest"', '<b>喘息</b>回復耐力，理智 +5', 'R')}
       ${ib('bandage', `data-act="bandage" ${!p.bandages || !p.bleed ? 'disabled' : ''}`, `<b>包紮</b>${p.bleed ? '止血' : '沒有流血'}・剩 ${p.bandages} 捲`, 'B', p.bandages)}
@@ -1229,10 +1226,10 @@
     if (combat.grab) { const o = combat.grabOptions()[i]; if (o) act({ type: 'grab', id: o.id }); return; }
     if (combat.moment) { const o = combat.momentOptions()[i]; if (o) act({ type: 'moment', id: o.id }); return; }
     if (i >= 0) return strike(PARTS[i].id);
-    if (e.key === ' ') { e.preventDefault(); power = !power; return renderFight(); }
+
     const k = e.key.toLowerCase();
-    if (k === 'g') act({ type: 'guard' });
-    else if (k === 'r') act({ type: 'rest' });
+
+    if (k === 'r') act({ type: 'rest' });
     else if (k === 'e') act({ type: 'evade' });
     else if (k === 'b' && combat.p.bandages && combat.p.bleed) act({ type: 'bandage' });
   });
