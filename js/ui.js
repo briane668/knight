@@ -42,7 +42,7 @@
   const TOWN_KEY = 'knight.town.v1';
   const saveTown = () => { try { town ? localStorage.setItem(TOWN_KEY, JSON.stringify(town)) : localStorage.removeItem(TOWN_KEY); } catch (e) {} };
   const loadTown = () => { try { const t = JSON.parse(localStorage.getItem(TOWN_KEY) || 'null'); if (t && t.hero) { t.hero.talents ||= []; migrateEq(t.hero.eq); t.hero.bag = migrateBag(t.hero.bag); } return t && t.v === 1 && t.hero ? t : null; } catch (e) { return null; } };
-  const saveRun = () => { try { run ? localStorage.setItem(RUN_KEY, JSON.stringify({ run, room })) : localStorage.removeItem(RUN_KEY); } catch (e) {} };
+  const saveRun = () => { if (testing) return; try { run ? localStorage.setItem(RUN_KEY, JSON.stringify({ run, room })) : localStorage.removeItem(RUN_KEY); } catch (e) {} };
   const loadRun = () => { try { const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); if (!(s && s.run && s.run.v === 2)) return null;
     Object.assign(s.run, { bag: migrateBag(s.run.bag), lvl: s.run.lvl || 1, xp: s.run.xp || 0, points: s.run.points || 0 }); // 舊存檔補欄位
     migrateEq(s.run.eq);
@@ -144,8 +144,16 @@
 
   const KEYS_ATTACK = ['1', '2', '3', '4', '5', '6'];
 
+  // 測試戰鬥：用預設的騎士直接打一隻指定的怪物，不存檔，打完回標題（再按一次重打）
+  let testing = false;
+  function testFight(id) {
+    testing = true;
+    const h = newTown(build).hero;
+    run = newRun(h, 'crypt', false);
+    startFight({ type: 'fight', foe: id });
+  }
   function startFight(node) {
-    const mon = runMonster(run, node), id = mon.id;
+    const mon = node.foe ? makeMonster(node.foe, 0, 0) : runMonster(run, node), id = mon.id;
     gear = run.eq;
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;
@@ -1498,6 +1506,7 @@
 
   function afterFight() {
     const c = combat;
+    if (testing) { testing = false; run = null; return showTitle(); }
     if (c.over === 'lose') { run.over = 'dead'; saveRun(); return showRun(); }
     absorbFight(run, c); run.kills++; tallyFight(run, c);
     const ar = ARENAS[c.node.arena] || {};
@@ -1705,6 +1714,7 @@
     $('intro').innerHTML = `<div class="title"><h1>黑暗地牢騎士</h1><p class="tagline">灰燼鎮需要一個騎士。只來了你一個。</p>
       ${saved ? `<button class="go" id="t-cont">繼續（第 ${saved.day} 天・等級 ${saved.hero.lvl}）</button>` : ''}
       <button class="go ${saved ? 'alt' : ''}" id="t-new">新的騎士</button>
+      <button class="go alt" id="t-test">測試戰鬥：獸人</button>
       ${saved ? '<p class="small">「新的騎士」會蓋掉現在的存檔。</p>' : ''}</div>`;
   }
   let storyAt = 0;
@@ -1755,6 +1765,7 @@
     if (!b) return;
     if (b.id === 't-cont') { town = loadTown(); if (!town) return; const s = loadRun(); if (s) { run = s.run; room = s.room; return showRun(); } return showTown(); }
     if (b.id === 't-new') { storyAt = 0; return showStory(); }
+    if (b.id === 't-test') return testFight('orc');
     if (b.id === 'e-next') { endAt++; return showEnding(); }
     if (b.id === 'e-stay') { town.ending = 'seen'; saveTown(); return showTown(); }
     if (b.id === 'e-new') { town.ending = 'seen'; saveTown(); storyAt = 0; return showStory(); }

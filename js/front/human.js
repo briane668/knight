@@ -98,7 +98,17 @@ FRONT.human = (() => {
     // 有給圖的部位改用圖片，關節、動畫、斷肢照舊；受傷時在 hurt 位置疊一個血洞
     const imgs = typeof cfg.img === 'function' ? cfg.img(G) : (cfg.img || {});
     const wound = h => h ? `<ellipse cx="${h[0]}" cy="${h[1]}" rx="${h[2]}" ry="${h[2] * 0.8}" fill="#3a0204" opacity=".9"/><ellipse cx="${h[0]}" cy="${h[1] - 1}" rx="${h[2] * 0.55}" ry="${h[2] * 0.4}" fill="#7a0a0c"/>` : '';
-    const imgSvg = (I, dmg, hurt) => `<image href="${I.src}" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}" preserveAspectRatio="none"${I.filter === false ? '' : ' style="filter:grayscale(.75) contrast(1.1) brightness(.85)"'}/>${dmg ? wound(hurt) : ''}`;
+    // 兩種給法：{ src, x, y, w, h } 直接放；或用關節對位 { src, w, h, a: 圖上的關節點, to: 角色座標, k: 縮放,
+    //   b: 圖上第二個點（拳頭、腳踝）, toward: 它要指向的角色座標 }，整張圖繞 a 轉到對的方向
+    const imgSvg = (I, dmg, hurt) => {
+      const st = I.filter === false ? '' : ` style="filter:${I.filter || 'saturate(.55) contrast(1.15) brightness(.8)'}"`;
+      let el;
+      if (I.a) {
+        const k = I.k || 1, ang = I.b && I.toward ? (Math.atan2(I.toward[1] - I.to[1], I.toward[0] - I.to[0]) - Math.atan2(I.b[1] - I.a[1], I.b[0] - I.a[0])) * 180 / Math.PI : (I.rot || 0);
+        el = `<g transform="translate(${I.to[0]} ${I.to[1]}) rotate(${ang.toFixed(1)}) scale(${(I.flip ? -k : k)} ${k})"><image href="${I.src}" x="${-I.a[0]}" y="${-I.a[1]}" width="${I.w}" height="${I.h}"${st}/></g>`;
+      } else el = `<image href="${I.src}" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}" preserveAspectRatio="none"${st}/>`;
+      return el + (dmg ? wound(hurt) : '');
+    };
     const px = (id, dmg) => cache[id + dmg] ||= imgs[id] ? imgSvg(imgs[id], dmg, imgs[id].hurt || specs[id].hurt) : render(specs[id], dmg && specs[id].hurt ? { hole: specs[id].hurt } : {});
     const wR = cfg.weaponR ? weaponSvg(G, -1, cfg.weaponR) : '', wL = cfg.weaponL ? weaponSvg(G, 1, cfg.weaponL) : '';
     const xR = cfg.svgR ? cfg.svgR(G) : '', xL = cfg.svgL ? cfg.svgL(G) : '';

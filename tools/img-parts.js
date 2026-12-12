@@ -9,10 +9,10 @@ const fs = require('fs'), path = require('path'), { chromium } = require('playwr
   const [src, out, tolArg] = process.argv.slice(2);
   if (!src || !out) { console.log('用法：node tools/img-parts.js 部位圖.png 輸出資料夾 [容差]'); process.exit(1); }
   fs.mkdirSync(out, { recursive: true });
-  const b64 = fs.readFileSync(src).toString('base64'), tol = +(tolArg || 40);
+  const b64 = 'data:image/' + (/\.webp$/i.test(src) ? 'webp' : /\.jpe?g$/i.test(src) ? 'jpeg' : 'png') + ';base64,' + fs.readFileSync(src).toString('base64'), tol = +(tolArg || 40);
   const br = await chromium.launch(), pg = await br.newPage();
   const res = await pg.evaluate(async ({ b64, tol }) => {
-    const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+    const im = new Image(); im.src = b64; await im.decode();
     const W = im.width, H = im.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
     const D = cx.getImageData(0, 0, W, H), d = D.data;
