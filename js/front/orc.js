@@ -62,7 +62,8 @@ FRONT.inkAxe = `<g stroke="#0a0806" stroke-width="3.2" stroke-linejoin="round">
 <path d="M6 -56 Q16 -54 22 -46" stroke="#3a3a34" stroke-width="3" fill="none"/>
 <path d="M-1 -70 L0 8" stroke="#2a1a0e" stroke-width="2" fill="none"/>
 <path d="M-3.4 -12 L3.4 -14 M-3.4 -4 L3.4 -6" stroke="#2a1608" stroke-width="2.4"/>`;
-FRONT_MON.orc = FRONT.picture({
+// 插畫版試做（效果不好，先不用；要換回來把 orcPic 改回 orc）
+FRONT_MON.orcPic = FRONT.picture({
   img: { src: 'img/orc/idle.png', x: 5, y: 2, w: 1010, h: 1530 }, base: [512, 1515], k: 0.16,
   regions: {
     head: [[398, 0], [622, 0], [622, 120], [602, 250], [570, 308], [452, 308], [418, 250], [400, 120]],
@@ -80,3 +81,5 @@ FRONT_MON.orc = FRONT.picture({
   dead: { src: 'img/orc/dead.png', x: 12, y: 16, w: 1749, h: 864, base: [887, 800], k: 0.12 },
   attack: { src: 'img/orc/attack.png', x: 10, y: 8, w: 1003, h: 1523, base: [512, 1515], k: 0.16 },
 });
+
+FRONT_MON.orc = FRONT_MON.orcPx;
