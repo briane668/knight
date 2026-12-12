@@ -528,6 +528,13 @@
     }
     if (res.go) res = res.go() || {};
     const sc = $('scene'); sc.classList.remove('jolt', 'big'); void sc.offsetWidth; sc.classList.add('jolt'); if (res.big) sc.classList.add('big');
+    // 怪物吃到刀：整隻往後縮一下；重擊或斷肢是往後踉蹌，再加一下閃白
+    if (res.flash && res.flash.who === 'e' && $('mob')) {
+      const m = $('mob'), c = res.big ? 'reel' : 'flinch';
+      m.classList.remove('flinch', 'reel'); void m.getBBox; requestAnimationFrame(() => m.classList.add(c));
+      setTimeout(() => m.classList.remove(c), res.big ? 620 : 300);
+      if (res.big) { sc.classList.remove('wflash'); void sc.offsetWidth; sc.classList.add('wflash'); }
+    }
     return res;
   }
   // 正面視角的出手：不只是手在動，整個上半身跟著出力
@@ -589,8 +596,11 @@
       swap.innerHTML = pic.attack;
     }
     // 蓄力用 easeOut（慢慢拉滿）→ 停頓 → 出手用加速（越來越快）→ 打中後頓住 → 慢慢收回
-    await tween(power ? 360 : 240, k => pose(mix(Z, A1, easeOut(k))));
-    await wait(power ? 110 : 40);
+    const tell = who !== 'p' && $('mo');
+    if (tell) { tell.classList.add('tell'); SFX.swing && SFX.swing(false); }
+    await tween(who === 'p' ? (power ? 360 : 240) : (power ? 620 : 460), k => pose(mix(Z, A1, easeOut(k))));
+    await wait(who === 'p' ? (power ? 110 : 40) : (power ? 260 : 180));
+    if (tell) tell.classList.remove('tell');
     SFX.swing(power);
     await tween(power ? 130 : 105, k => pose(mix(A1, A2, k * k)));
     let res;

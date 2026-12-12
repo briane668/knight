@@ -588,7 +588,7 @@ const ART = (() => {
         out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw"><g style="filter:brightness(.62)">${p.svg}</g>${(wounds[id] || []).map(wound).join('')}${PIX.blocks([[px - 3, py - 3, '#5a0a06', 2, 2]])}</g></g>`;
       } else if (st === 'broken') {
         out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}<g opacity=".35">${p.svg.replace(/fill="[^"]*"/g, 'fill="#000"')}</g><circle cx="${px}" cy="${py}" r="7" fill="url(#wound)" stroke="${INK}"/></g></g>`;
-      } else out += `<g${attrs}><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}</g></g>`;
+      } else out += `<g${attrs}><g class="sw">${p.alt && id === 'armL' && states.armR === 'severed' ? p.alt : p.svg}${(wounds[id] || []).map(wound).join('')}</g></g>`;
     }
     return { out, floor };
   }
@@ -822,7 +822,7 @@ const ART = (() => {
       <rect y="-200" width="800" height="210" fill="url(#ceil)" pointer-events="none"/>
       <g id="pools">${blood.map(b => { const [x, y, r] = b.fx ? [b.x, b.y, b.r] : frontBlood(b, mx, gy, kx); return `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${(r * 0.26).toFixed(1)}" fill="#5a0a06" opacity="${b.o}"/>`; }).join('')}</g>
       <ellipse cx="${mx}" cy="${gy}" rx="${80 * ms}" ry="${10 * ms}" fill="url(#shadow)"/>
-      <g transform="translate(${mx} ${gy}) scale(${side ? -ms : ms} ${ms})"${side ? ' style="filter:saturate(.18) brightness(.9)"' : ''}><g id="mo" class="mon">${m.floor}<g${md.dead ? '' : mFall}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${dead.e && md.dead ? md.dead : m.out}</g></g></g></g></g>
+      <g transform="translate(${mx} ${gy}) scale(${side ? -ms : ms} ${ms})"${side ? ' style="filter:saturate(.18) brightness(.9)"' : ''}><g id="mo" class="mon">${m.floor}<g${md.dead ? '' : mFall}><g${!dead.e && md.front && (eStates.legR === 'severed') !== (eStates.legL === 'severed') ? ` transform="translate(0 14) rotate(${eStates.legR === 'severed' ? -6 : 6})"` : ''}><g class="idle${dead.e ? '' : ' breathe slow'}"><g id="mob">${dead.e && md.dead ? md.dead : m.out}</g></g></g></g></g></g>
       <g transform="translate(${kx} ${dead.p ? F.ky + 90 : F.ky}) scale(${ks.toFixed(3)})"><g id="kn"><g class="idle${dead.p ? '' : ' breathe'}"><g id="knb">${k.out}</g></g></g></g>
       ${hall.light}
       <g id="pops"></g>

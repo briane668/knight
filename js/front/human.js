@@ -120,7 +120,7 @@ FRONT.human = (() => {
       parts: {
         legR: part('legR'), legL: part('legL'), torso: { svg: px('torso', false), px: d => px('torso', !!d) },
         armR: part('armR', cfg.weaponBehind ? wR + xR : '', cfg.weaponBehind ? '' : wR + xR),
-        armL: part('armL', '', wL + xL), head: part('head'),
+        armL: { ...part('armL', '', wL + xL), alt: !wL && cfg.weaponR ? px('armL', false) + weaponSvg(G, 1, cfg.weaponR) : null }, head: part('head'),
       },
     };
     return () => def;

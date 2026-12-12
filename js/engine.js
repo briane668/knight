@@ -200,7 +200,7 @@ function mods(f) {
     if (legs === 0) { evaMult = 0; init -= 20; }
     if (f.wieldArm) {
       if (arms === 0) { acc -= 25; dmgMult *= 0.25; grip = '雙臂盡廢'; }
-      else if (!ok(f, f.wieldArm)) { acc -= 10; dmgMult *= 0.55; grip = '失去主手'; }
+      else if (!ok(f, f.wieldArm)) { acc -= 10; dmgMult *= f.parts[f.wieldArm].state === 'severed' && f.offHand ? 0.7 : 0.55; grip = f.parts[f.wieldArm].state === 'severed' && f.offHand ? '換手' : '失去主手'; }
     }
   }
   if (!ok(f, 'head') && !f.parts.head.vital) acc -= 30;
@@ -869,7 +869,10 @@ class Combat {
       else if (!this.moment) { this.say(`${d.name}摔倒在地！`, 'good'); this.moment = { type: 'down' }; this.fx(d, 'down'); }
     }
     if (kind === 'arm' && d.isPlayer) this.say(m.grip === '雙臂盡廢' ? '你已經握不住任何東西了。' : m.grip === '換手持武器' ? `你用剩下那隻手撿起${d.weapon.name}。` : m.grip ? '你只能單手拖著武器。' : d.shield.block ? `${d.shield.name}從你手中滑落。` : '', 'bad');
-    if (kind === 'arm' && !d.isPlayer && d.wieldArm && this.usableAttacks(d).length) this.say(m.grip === '雙臂盡廢' ? `${d.name}沒有手了，只剩下牙齒和蠻力。` : id === d.wieldArm ? `${d.name}失去了慣用的那隻手，攻擊變得笨拙無力。` : '', 'good');
+    // 主手被砍斷、另一隻手還在：牠會用另一隻手撿起武器（比斷手好一點，但還是比原本弱）
+    if (kind === 'arm' && !d.isPlayer && id === d.wieldArm && d.parts[id].state === 'severed' && d.parts[id === 'armR' ? 'armL' : 'armR'] && ok(d, id === 'armR' ? 'armL' : 'armR')) {
+      d.offHand = true; this.say(`${d.name}嚎叫著，用另一隻手撿起了武器。`, 'bad');
+    } else if (kind === 'arm' && !d.isPlayer && d.wieldArm && this.usableAttacks(d).length) this.say(m.grip === '雙臂盡廢' ? `${d.name}沒有手了，只剩下牙齒和蠻力。` : id === d.wieldArm ? `${d.name}失去了慣用的那隻手，攻擊變得笨拙無力。` : '', 'good');
     if (kind === 'arm' && !d.isPlayer && !this.usableAttacks(d).length) this.say(`${d.name}已經沒有能攻擊的肢體了。`, 'good');
     if (kind === 'head') this.say(`${d.name}失去了視覺，攻擊變得盲目。`, 'good');
     this.sanity(a, 8, '牠也會碎。你的手穩了一點。');
