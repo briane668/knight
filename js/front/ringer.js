@@ -28,9 +28,7 @@ FRONT_MON.ringer = (() => {
       box: [-62, G.top - 30, 62, G.hemY + 26], hurt: [0, G.chestY + 8, 12],
       layers: [
         { shape: vol(E(-6, G.sh(1)[1] - 22, 40, 34), -6, G.sh(1)[1] - 22, 40, 34), ramp: FL },         // 背上的肉瘤，從肩膀後面高高拱起
-        { shape: E(0, G.sh(1)[1] + 6, 50, 16), ramp: FL },
-        { shape: E(0, G.chestY + 4, 38, 28), ramp: FL },
-        { shape: E(0, G.waistY + 6, 32, 24), ramp: FL },
+        { shape: vol(FRONT.union(E(0, G.sh(1)[1] + 6, 50, 16), P([[-46, G.sh(1)[1] + 4], [46, G.sh(1)[1] + 4], [32, G.waistY + 4], [-32, G.waistY + 4]]), E(0, G.waistY + 6, 32, 24)), 0, G.chestY + 6, 48, 44), ramp: FL },
         { shape: vol(P([[-34, G.hemY - 10], [34, G.hemY - 10], [30, G.hemY + 22], [10, G.hemY + 14], [-8, G.hemY + 24], [-30, G.hemY + 16]]), 0, G.hemY + 4, 34, 20), ramp: WRAP, pattern: pat.folds },
         { shape: P([[-36, G.hemY - 14], [36, G.hemY - 14], [36, G.hemY - 8], [-36, G.hemY - 8]]), ramp: R.leather },
       ],

@@ -28,8 +28,7 @@ FRONT_MON.stitched = (() => {
     torso: G => ({
       box: [-70, G.neck - 14, 70, G.hemY + 26], hurt: [0, G.chestY + 8, 13],
       layers: [
-        { shape: E(0, G.sh(1)[1] + 6, 56, 16), ramp: A },
-        { shape: E(0, G.chestY + 2, 44, 30), ramp: A },
+        { shape: vol(FRONT.union(E(0, G.sh(1)[1] + 6, 56, 16), P([[-52, G.sh(1)[1] + 4], [52, G.sh(1)[1] + 4], [36, G.waistY + 6], [-36, G.waistY + 6]])), 0, G.chestY + 4, 54, 40), ramp: A },
         { shape: P([[-44, G.chestY - 10], [0, G.chestY - 22], [-4, G.waistY + 4], [-40, G.waistY + 10]]), ramp: B },
         { shape: E(6, G.waistY + 6, 34, 24), ramp: Cc },
         { shape: vol(P([[-34, G.hemY - 6], [34, G.hemY - 6], [30, G.hemY + 22], [8, G.hemY + 14], [-10, G.hemY + 24], [-30, G.hemY + 16]]), 0, G.hemY + 4, 34, 20), ramp: R.leather },

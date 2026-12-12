@@ -33,9 +33,8 @@ FRONT_MON.zombie = (() => {
       box: [-46, G.neck - 12, 46, G.hemY + 26], hurt: [0, G.chestY + 8, 11],
       layers: [
         { shape: C(0, G.neck, 0, G.neck + 10, 6), ramp: SKD },
-        { shape: E(0, G.chestY, 31, 34), ramp: SK },
-        { shape: E(0, G.waistY + 4, 23, 20), ramp: SKD },
-        { shape: E(0, G.hemY, 25, 12), ramp: SKD },
+        { shape: vol(FRONT.union(E(0, G.chestY - 4, 30, 30), P([[-30, G.chestY - 8], [30, G.chestY - 8], [22, G.waistY + 8], [-22, G.waistY + 8]]), E(0, G.hemY, 25, 12)), 0, G.chestY + 6, 32, 42), ramp: SK },
+        { shape: E(0, G.waistY + 6, 14, 10), ramp: SKD, line: false },
         // 壽衣：幾條斜斜的破布掛在身上
         { shape: vol(P([[-30, G.chestY - 26], [-18, G.chestY - 30], [24, G.waistY + 10], [14, G.waistY + 18]]), 0, G.chestY, 30, 34), ramp: SHROUD, pattern: pat.folds },
         { shape: vol(P([[-26, G.hemY - 12], [26, G.hemY - 12], [24, G.hemY + 20], [10, G.hemY + 12], [0, G.hemY + 24], [-12, G.hemY + 14], [-24, G.hemY + 22]]), 0, G.hemY, 28, 20), ramp: SHROUD, pattern: pat.folds },

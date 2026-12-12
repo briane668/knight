@@ -29,9 +29,7 @@ FRONT_MON.butcher = (() => {
     torso: G => ({
       box: [-66, G.neck - 14, 66, G.hemY + 40], hurt: [0, G.chestY + 10, 13],
       layers: [
-        { shape: E(0, G.sh(1)[1] + 6, 52, 16), ramp: FL },
-        { shape: E(0, G.chestY + 2, 42, 30), ramp: FL },
-        { shape: E(0, G.waistY + 12, 44, 34), ramp: FL, bias: 0.04 },                           // 大肚子
+        { shape: vol(FRONT.union(E(0, G.sh(1)[1] + 6, 52, 16), P([[-48, G.sh(1)[1] + 4], [48, G.sh(1)[1] + 4], [40, G.waistY], [-40, G.waistY]]), E(0, G.waistY + 12, 44, 34)), 0, G.waistY, 50, 56), ramp: FL, bias: 0.04 }, // 寬肩連大肚子
         { shape: vol(P([[-32, G.chestY - 6], [32, G.chestY - 6], [42, G.hemY + 36], [-42, G.hemY + 36]]), 0, G.waistY + 10, 44, 60), ramp: APRON, pattern: pat.folds },
       ],
       detail: d => {
