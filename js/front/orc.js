@@ -30,22 +30,21 @@ FRONT.orcBody = (() => {
     box: [-56, G.neck - 12, 56, G.hemY + 26], hurt: [0, G.chestY + 8, 12],
     layers: [
       { shape: C(-8, G.neck - 4, -10, G.neck + 12, 7), ramp: OD }, { shape: C(8, G.neck - 4, 10, G.neck + 12, 7), ramp: OD },
-      { shape: E(0, G.sh(1)[1] + 4, 46, 14), ramp: OS },                                         // 斜方肌
-      { shape: E(0, G.chestY - 2, 34, 18), ramp: OS }, // 胸膛
-      { shape: E(0, G.waistY + 2, 26, 22), ramp: OS },
+      // 一整塊倒三角的上身：寬肩、厚胸、往腰收，再帶一點肚子（不再是疊起來的球）
+      { shape: vol(FRONT.union(E(0, G.sh(1)[1] + 4, 46, 13), P([[-46, G.sh(1)[1]], [46, G.sh(1)[1]], [36, G.chestY + 10], [27, G.hemY - 10], [-27, G.hemY - 10], [-36, G.chestY + 10]]), E(0, G.waistY + 4, 28, 20)), 0, G.chestY + 4, 48, 46), ramp: OS },
       { shape: P([[-28, G.hemY - 14], [28, G.hemY - 14], [28, G.hemY - 6], [-28, G.hemY - 6]]), ramp: R.leather },
       { shape: vol(P([[-26, G.hemY - 6], [26, G.hemY - 6], [22, G.hemY + 22], [8, G.hemY + 14], [-6, G.hemY + 24], [-22, G.hemY + 16]]), 0, G.hemY + 6, 28, 18), ramp: R.boiled },
     ],
     detail: d => {
       for (let k = 0; k < 3; k++) { const y = G.waistY - 10 + k * 8; d.line(-8, y, -2, y, OD[2]); d.line(2, y, 8, y, OD[2]); }  // 腹肌
-      d.line(-20, G.chestY + 12, -4, G.chestY + 14, OD[3]); d.line(4, G.chestY + 14, 20, G.chestY + 12, OD[3]); d.line(0, G.chestY + 6, 0, G.waistY + 14, OD[3]);
+      d.line(-26, G.chestY + 8, -4, G.chestY + 14, OD[3]); d.line(4, G.chestY + 14, 26, G.chestY + 8, OD[3]); d.line(-30, G.chestY - 8, -26, G.chestY + 8, OD[3]); d.line(30, G.chestY - 8, 26, G.chestY + 8, OD[3]); d.line(0, G.chestY + 6, 0, G.waistY + 14, OD[3]);
       d.line(-24, G.chestY - 16, -6, G.waistY, SCAR); d.line(10, G.chestY + 2, 26, G.chestY - 8, SCAR);                     // 刀疤
       d.set(0, G.hemY - 10, '#d8b860');
     },
   });
   const arm = { r: 1.3, mat: { upper: { ramp: OS }, fore: { ramp: R.boiled }, hand: { ramp: OS } },
     extra: { detail: (d, G, s) => { const el = G.el(s), wr = G.wr(s); for (const t of [0.35, 0.7]) { const x = el[0] + (wr[0] - el[0]) * t, y = el[1] + (wr[1] - el[1]) * t; d.line(x - 8, y, x + 8, y, '#0c0604'); } const sh = G.sh(s); d.line(sh[0], sh[1] + 10, sh[0] + 6 * s, sh[1] + 26, SCAR); } } };
-  const leg = { r: 1.25, mat: { thigh: { ramp: OD }, shin: { ramp: OS }, foot: { ramp: R.leather } } };
+  const leg = { r: 1.25, mat: { thigh: { ramp: OS }, foot: { ramp: R.leather } } };
   return { OS, OD, head, torso, arm, leg };
 })();
 FRONT_MON.orc = (() => {

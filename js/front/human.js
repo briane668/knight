@@ -6,7 +6,7 @@
 //   髖 -110（x ±14）、膝蓋 -58、腳踝 -12。H 把所有 y 拉長，W 把所有 x 撐寬。
 // 畫面左邊是牠的右手（armR，s = -1），拿主武器。
 FRONT.human = (() => {
-  const { capsule: C, ellipse: E } = PIX, render = (s, o = {}) => PIX.render(s, { ...o, grade: true });
+  const { capsule: C, ellipse: E } = PIX, { union } = FRONT, render = (s, o = {}) => PIX.render(s, { ...o, grade: true });
   // 預設是戰鬥姿態：屈膝、兩腳張開、上身壓低往前，持武器的右手舉到胸前、左手護在身前。
   // o.stance = 'stand' 改回直立；o.crouch 調整蹲低的程度（像素，預設 12）
   const geo = (H = 1, W = 1, o = {}) => {
@@ -29,10 +29,18 @@ FRONT.human = (() => {
   // 一隻手：上臂、前臂、手。mat = { upper, fore, hand }（每個是 { ramp, pattern, bias }），r 是粗細倍率
   function armSpec(G, s, mat, r = 1, extra = {}) {
     const sh = G.sh(s), el = G.el(s), wr = G.wr(s), hd = G.hand(s);
+    // 有肌肉起伏的手臂：肩頭（三角肌）、上臂往肘收、前臂靠肘那段鼓起再收到手腕。
+    // 同一種材質就合成一整塊，關節不會出現一圈一圈的接縫
+    const lp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const dl = [sh[0] + 3 * s, sh[1] + 4], fm = lp(el, wr, 0.3);
+    const upper = union(E(dl[0], dl[1], 11 * r, 10 * r), C(sh[0], sh[1], el[0], el[1], 9.5 * r, 7 * r), E(...lp(sh, el, 0.45), 9 * r, 10 * r));
+    const fore = union(C(el[0], el[1], wr[0], wr[1], 7.5 * r, 5.5 * r), E(fm[0], fm[1], 8.5 * r, 9 * r));
+    // 手：手掌加一根往身體內側的拇指
+    const hand = union(E(hd[0], hd[1], 7 * r, 8 * r), C(hd[0], hd[1] - 2, hd[0] + 6 * s * r, hd[1] - 7 * r, 3 * r, 2.5 * r));
+    const same = !mat.fore || mat.fore === mat.upper;
     const L = [
-      { shape: C(sh[0], sh[1], el[0], el[1], 9.5 * r, 7.5 * r), ...mat.upper },
-      { shape: C(el[0], el[1], wr[0], wr[1], 7.5 * r, 6 * r), ...(mat.fore || mat.upper) },
-      { shape: E(hd[0], hd[1], 8 * r, 8.5 * r), ...(mat.hand || mat.fore || mat.upper) },
+      ...(same ? [{ shape: union(upper, fore), ...mat.upper }] : [{ shape: upper, ...mat.upper }, { shape: fore, ...mat.fore }]),
+      { shape: hand, ...(mat.hand || mat.fore || mat.upper) },
       ...(extra.layers ? extra.layers(G, s) : []),
     ];
     const xs = [sh[0], el[0], hd[0]], pad = 20 * r + (extra.pad || 0);
@@ -44,9 +52,14 @@ FRONT.human = (() => {
   }
   function legSpec(G, s, mat, r = 1, extra = {}) {
     const hp = G.hip(s), kn = G.knee(s), an = G.ankle(s);
+    // 大腿上粗下細、膝蓋略收、小腿肚在上三分之一往外鼓
+    const lp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const tm = lp(hp, kn, 0.35), cf = lp(kn, an, 0.3);
+    const thigh = union(C(hp[0], hp[1], kn[0], kn[1], 12 * r, 8 * r), E(tm[0], tm[1], 12 * r, 14 * r));
+    const shin = union(C(kn[0], kn[1], an[0], an[1], 8 * r, 5.5 * r), E(cf[0] + 1.5 * s * r, cf[1], 8.5 * r, 11 * r));
+    const same = !mat.shin || mat.shin === mat.thigh;
     const L = [
-      { shape: C(hp[0], hp[1], kn[0], kn[1], 11 * r, 8.5 * r), ...mat.thigh },
-      { shape: C(kn[0], kn[1], an[0], an[1], 8 * r, 6.5 * r), ...(mat.shin || mat.thigh) },
+      ...(same ? [{ shape: union(thigh, shin), ...mat.thigh }] : [{ shape: thigh, ...mat.thigh }, { shape: shin, ...mat.shin }]),
       { shape: E(an[0] + 3 * s, -6, 11 * r, 6 * r), ...(mat.foot || mat.shin || mat.thigh) },
       ...(extra.layers ? extra.layers(G, s) : []),
     ];
