@@ -172,7 +172,8 @@ node --check js/*.js
 
 - **一刀一刀的處決**：怪物跪下後不再給選項按鈕，改成點部位（或 1–6）：手腳就砍斷（`engine.js` 的 `execCut`，`ui.js` 的 `execStrike` 用 `grabLimb`／`dropLimb` 讓肢體飛出），身體是剖腹（`e.gutted`，`guts()` 在軀幹上畫裂口和垂下的腸子），頭就斬首（走原本的 `execute('behead')`，戰鬥結束）。每砍一肢回 5% 生命、剖腹 8%。
 
-- **打擊感與節奏**：砍中怪物時 `#mob` 往後縮（`.flinch`），重擊／斷肢踉蹌（`.reel`）並閃白（`#scene.wflash`），都在 `landHit`。怪物出手前蓄力拉長（460／620ms）、身上閃紅（`#mo.tell`），再頓一拍才劈下。
+- **打擊感與節奏**：砍中怪物時 `#mob` 往後縮（`.flinch`），重擊／斷肢踉蹌（`.reel`）並閃白（`#scene.wflash`），都在 `landHit`。怪物出手前蓄力拉長（460／620ms），再頓一拍才劈下（全身發紅光已拿掉）。
+- **痛苦反應**：人形怪物的頭上藏著一張痛苦的臉（`human.js` 的 `painFace`：張嘴露牙、眉頭皺起；`cfg.pain` 可調嘴的位置或設 false），被砍中（`.flinch`／`.reel`）、重傷（`#mo.w3`）、摀傷口時顯示。手臂剛被砍斷時，另一隻手會摀住斷口抖一下再放開（`ui.js` 的 `clutch`，每條斷臂一次）。測試可用 `window._dbg`（`combat`、`clutch()`、`render()`）。
 - **斷肢反應**：人形怪物主手被砍斷、另一隻手還在時，會換手撿起武器（`engine.js` 的 `d.offHand`，傷害 ×0.7 而不是 ×0.55；畫面用 `human.js` 的 `armL.alt`）。只斷一條腿時整隻往斷腿那側歪、往下沉（`art.js` 的 `sceneFront`）。
 
 ## 可以接著做的

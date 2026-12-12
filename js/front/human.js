@@ -112,6 +112,16 @@ FRONT.human = (() => {
     const px = (id, dmg) => cache[id + dmg] ||= imgs[id] ? imgSvg(imgs[id], dmg, imgs[id].hurt || specs[id].hurt) : render(specs[id], dmg && specs[id].hurt ? { hole: specs[id].hurt } : {});
     const wR = cfg.weaponR ? weaponSvg(G, -1, cfg.weaponR) : '', wL = cfg.weaponL ? weaponSvg(G, 1, cfg.weaponL) : '';
     const xR = cfg.svgR ? cfg.svgR(G) : '', xL = cfg.svgL ? cfg.svgL(G) : '';
+    // 痛苦的臉：平常藏著，被砍中、重傷時浮出來——嘴巴張開、眉頭往中間皺（cfg.pain = { mouth: [dx, dy], brow: dy, w } 或 false）
+    const painFace = () => {
+      if (cfg.pain === false) return '';
+      const [hx, hy] = G.head, P = cfg.pain || {}, [mx, my] = P.mouth || [0, 11], by = P.brow ?? -6, mw = P.w || 1;
+      const x = hx + mx, y = hy + my;
+      return `<g class="pain" shape-rendering="crispEdges" pointer-events="none">
+        <rect x="${x - 5 * mw}" y="${y - 3}" width="${10 * mw}" height="8" fill="#0a0202"/><rect x="${x - 3 * mw}" y="${y + 1}" width="${6 * mw}" height="4" fill="#5a0a06"/>
+        <rect x="${x - 5 * mw}" y="${y - 3}" width="${10 * mw}" height="2" fill="#d8ccb0"/>
+        ${[-1, 1].map(s => `<path d="M${hx + s * 10} ${hy + by + 1}L${hx + s * 3} ${hy + by - 3}" stroke="#0a0604" stroke-width="2.4" fill="none"/>`).join('')}</g>`;
+    };
     const lay = { armR: [-60, -95], armL: [60, 95], legR: [-60, -85], legL: [60, 85], head: [50, 160], ...(cfg.lay || {}) };
     const part = (id, pre = '', post = '') => ({ svg: pre + px(id, false) + post, px: d => pre + px(id, !!d) + post, pivot: specs[id].pivot, droop: id.startsWith('arm') ? (id === 'armR' ? 30 : -30) : 0, lay: lay[id] });
     const def = {
@@ -120,7 +130,7 @@ FRONT.human = (() => {
       parts: {
         legR: part('legR'), legL: part('legL'), torso: { svg: px('torso', false), px: d => px('torso', !!d) },
         armR: part('armR', cfg.weaponBehind ? wR + xR : '', cfg.weaponBehind ? '' : wR + xR),
-        armL: { ...part('armL', '', wL + xL), alt: !wL && cfg.weaponR ? px('armL', false) + weaponSvg(G, 1, cfg.weaponR) : null }, head: part('head'),
+        armL: { ...part('armL', '', wL + xL), alt: !wL && cfg.weaponR ? px('armL', false) + weaponSvg(G, 1, cfg.weaponR) : null }, head: part('head', '', painFace()),
       },
     };
     return () => def;

@@ -526,7 +526,9 @@
       await wait(res.stop);
       if (tg) tg.style.filter = '';
     }
+    const fl = res.flash;
     if (res.go) res = res.go() || {};
+    if (fl && !res.flash) res.flash = fl;
     const sc = $('scene'); sc.classList.remove('jolt', 'big'); void sc.offsetWidth; sc.classList.add('jolt'); if (res.big) sc.classList.add('big');
     // 怪物吃到刀：整隻往後縮一下；重擊或斷肢是往後踉蹌，再加一下閃白
     if (res.flash && res.flash.who === 'e' && $('mob')) {
@@ -534,8 +536,31 @@
       m.classList.remove('flinch', 'reel'); void m.getBBox; requestAnimationFrame(() => m.classList.add(c));
       setTimeout(() => m.classList.remove(c), res.big ? 620 : 300);
       if (res.big) { sc.classList.remove('wflash'); void sc.offsetWidth; sc.classList.add('wflash'); }
+      if (res.big) setTimeout(clutch, 420);
     }
     return res;
+  }
+  // 手臂剛被砍斷：另一隻手摀住斷口、臉痛到扭曲，過一會兒才放開（每條斷臂只演一次）
+  // 測試用：tools 可以直接摸到戰鬥狀態與幾個畫面函式
+  window._dbg = { get combat() { return combat; }, clutch: () => clutch(), render: () => renderScene() };
+  async function clutch() {
+    if (!combat || combat.over || VIEW !== 'front') return;
+    const P = combat.e.parts, cut = ['armR', 'armL'].find(a => P[a] && P[a].state === 'severed' && !(combat._clutch || {})[a]);
+    const other = cut === 'armR' ? 'armL' : 'armR';
+    if (!cut || !P[other] || P[other].state !== 'ok') return;
+    (combat._clutch ||= {})[cut] = 1;
+    const mob = $('mob'), g = mob && mob.querySelector(`[data-part="${other}"]`), sw = g && g.querySelector(':scope > .sw'), ct = mob && mob.querySelector(`[data-part="${cut}"]`);
+    if (!sw || !ct) return;
+    // 手往斷口那邊收：轉到手掌大約落在斷口上
+    const px = +g.dataset.px, py = +g.dataset.py, tx = +ct.dataset.px, ty = +ct.dataset.py;
+    const ang = (Math.atan2(ty + 10 - py, tx - px) * 180 / Math.PI) - 90, a0 = 0, a1 = Math.max(-150, Math.min(150, ang > 180 ? ang - 360 : ang < -180 ? ang + 360 : ang));
+    mob.classList.add('clutch');
+    const set = a => sw.isConnected && sw.setAttribute('transform', `rotate(${a.toFixed(1)} ${px} ${py})`);
+    await tween(220, k => set(a0 + (a1 - a0) * (1 - (1 - k) * (1 - k))));
+    for (let i = 0; i < 6 && sw.isConnected; i++) { await wait(170); set(a1 + (i % 2 ? 3 : -3)); }   // 抖著按住
+    await tween(380, k => set(a1 * (1 - k)));
+    if (sw.isConnected) sw.removeAttribute('transform');
+    mob.classList.remove('clutch');
   }
   // 正面視角的出手：不只是手在動，整個上半身跟著出力
   // 騎士：沉肩扭腰把武器拉到右上後方（另一隻手往前平衡）→ 蹬地往前壓進畫面深處、腰甩回來、武器斜劈下去
@@ -596,11 +621,8 @@
       swap.innerHTML = pic.attack;
     }
     // 蓄力用 easeOut（慢慢拉滿）→ 停頓 → 出手用加速（越來越快）→ 打中後頓住 → 慢慢收回
-    const tell = who !== 'p' && $('mo');
-    if (tell) { tell.classList.add('tell'); SFX.swing && SFX.swing(false); }
     await tween(who === 'p' ? (power ? 360 : 240) : (power ? 620 : 460), k => pose(mix(Z, A1, easeOut(k))));
     await wait(who === 'p' ? (power ? 110 : 40) : (power ? 260 : 180));
-    if (tell) tell.classList.remove('tell');
     SFX.swing(power);
     await tween(power ? 130 : 105, k => pose(mix(A1, A2, k * k)));
     let res;

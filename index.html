@@ -177,15 +177,16 @@ th{color:var(--mute);font-weight:600}
 #fx{pointer-events:none}
 .cam{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
 .jolt{animation:jolt .22s}
-/* 打擊感：怪物被砍中往後縮、重擊踉蹌；畫面閃白；怪物蓄力時發紅 */
+/* 打擊感：怪物被砍中往後縮、重擊踉蹌；畫面閃白 */
+/* 痛苦的臉：被砍中、重傷時張嘴皺眉（human.js 的 .pain） */
+#mo .pain{opacity:0;transition:opacity .25s}
+#mo #mob.flinch .pain,#mo #mob.reel .pain,#mo.w3 .pain,#mob.clutch .pain{opacity:1;transition:none}
 #mo[class] #mob.flinch{transform-box:fill-box;transform-origin:50% 100%;animation:flinch .3s ease-out}
 #mo[class] #mob.reel{transform-box:fill-box;transform-origin:50% 100%;animation:reel .62s cubic-bezier(.2,.7,.3,1)}
 @keyframes flinch{0%{transform:none}30%{transform:translate(6px,-2px) scale(.97,1.02) rotate(2deg)}100%{transform:none}}
 @keyframes reel{0%{transform:none}20%{transform:translate(16px,-4px) scale(.94,1.04) rotate(6deg)}55%{transform:translate(10px,2px) rotate(-3deg)}100%{transform:none}}
 #scene.wflash::after{content:'';position:absolute;inset:0;background:#fff;pointer-events:none;animation:wflash .16s ease-out forwards;z-index:5}
 @keyframes wflash{0%{opacity:.55}100%{opacity:0}}
-#mo.tell #mob{filter:drop-shadow(0 0 3px #ff3a20) drop-shadow(0 0 8px #c0281a);animation:tellp .18s ease-in-out infinite alternate}
-@keyframes tellp{to{filter:drop-shadow(0 0 1px #ff3a20) drop-shadow(0 0 3px #c0281a)}}
 .jolt.big{animation:joltBig .38s}
 @keyframes joltBig{15%{transform:translate(10px,6px)}35%{transform:translate(-9px,-4px)}55%{transform:translate(6px,3px)}75%{transform:translate(-3px,-1px)}}
 @keyframes jolt{25%{transform:translate(5px,3px)}55%{transform:translate(-4px,-2px)}80%{transform:translate(2px,1px)}}
