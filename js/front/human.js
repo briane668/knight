@@ -6,7 +6,7 @@
 //   髖 -110（x ±14）、膝蓋 -58、腳踝 -12。H 把所有 y 拉長，W 把所有 x 撐寬。
 // 畫面左邊是牠的右手（armR，s = -1），拿主武器。
 FRONT.human = (() => {
-  const { capsule: C, ellipse: E } = PIX, { union } = FRONT, render = (s, o = {}) => PIX.render(s, { ...o, grade: true });
+  const { capsule: C, ellipse: E, poly: P } = PIX, { union } = FRONT, render = (s, o = {}) => PIX.render(s, { ...o, grade: true });
   // 預設是戰鬥姿態：屈膝、兩腳張開、上身壓低往前，持武器的右手舉到胸前、左手護在身前。
   // o.stance = 'stand' 改回直立；o.crouch 調整蹲低的程度（像素，預設 12）
   const geo = (H = 1, W = 1, o = {}) => {
@@ -33,7 +33,9 @@ FRONT.human = (() => {
     // 同一種材質就合成一整塊，關節不會出現一圈一圈的接縫
     const lp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     const dl = [sh[0] + 3 * s, sh[1] + 4], fm = lp(el, wr, 0.3);
-    const upper = union(E(dl[0], dl[1], 11 * r, 10 * r), C(sh[0], sh[1], el[0], el[1], 9.5 * r, 7 * r), E(...lp(sh, el, 0.45), 9 * r, 10 * r));
+    // 肩膀不是一顆球：從脖子往外斜下的斜方肌接到三角肌，蓋住軀幹的肩線
+    const trap = C(sh[0] - 14 * s * r, sh[1] - 3 * r, sh[0] + 3 * s * r, sh[1] + 5 * r, 5 * r, 9 * r);
+    const upper = union(trap, E(dl[0], dl[1] + 2, 9.5 * r, 9 * r), C(sh[0], sh[1], el[0], el[1], 9.5 * r, 7 * r), E(...lp(sh, el, 0.45), 9 * r, 10 * r));
     const fore = union(C(el[0], el[1], wr[0], wr[1], 7.5 * r, 5.5 * r), E(fm[0], fm[1], 8.5 * r, 9 * r));
     // 手：手掌加一根往身體內側的拇指
     const hand = union(E(hd[0], hd[1], 7 * r, 8 * r), C(hd[0], hd[1] - 2, hd[0] + 6 * s * r, hd[1] - 7 * r, 3 * r, 2.5 * r));
@@ -46,7 +48,7 @@ FRONT.human = (() => {
     const xs = [sh[0], el[0], hd[0]], pad = 20 * r + (extra.pad || 0);
     return {
       px: 2, pivot: sh, hurt: [(sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2 + 6, 7 * r],
-      box: [Math.min(...xs) - pad, sh[1] - 16 * r - (extra.padTop || 0), Math.max(...xs) + pad, hd[1] + 16 * r + (extra.padBot || 0)],
+      box: [Math.min(...xs) - pad, sh[1] - 24 * r - (extra.padTop || 0), Math.max(...xs) + pad, hd[1] + 16 * r + (extra.padBot || 0)],
       layers: L, detail: d => extra.detail && extra.detail(d, G, s),
     };
   }
