@@ -77,7 +77,7 @@ FRONT.knight = (() => {
 
   // ---------- 身體 ----------
   // 背的輪廓：寬肩、往腰收窄的倒三角。pad 是外層比裡層多出來的厚度
-  const back = (pad = 0, top = -156, bot = -66) => vol(P([[-33 - pad, top + 5], [-24 - pad, top - 4], [24 + pad, top - 4], [33 + pad, top + 5], [20 + pad, bot], [-20 - pad, bot]]), 0, (top + bot) / 2, 37 + pad, (bot - top) / 2 + 14);
+  const back = (pad = 0, top = -156, bot = -66) => vol(P([[-28 - pad, top + 5], [-20 - pad, top - 4], [20 + pad, top - 4], [28 + pad, top + 5], [17 + pad, bot], [-17 - pad, bot]]), 0, (top + bot) / 2, 32 + pad, (bot - top) / 2 + 14);
   // 腰下的甲裙（fauld）：一圈一圈往外擴的鐵片
   const fauld = (L, ramp, n = 3) => { for (let k = n - 1; k >= 0; k--) { const y = -78 + k * 7; L.push({ shape: vol(P([[-23 - k * 2, y], [23 + k * 2, y], [25 + k * 2, y + 8], [-25 - k * 2, y + 8]]), 0, y + 4, 30, 8), ramp, bias: -0.08 }); } };
   const TORSO = {
@@ -135,10 +135,10 @@ FRONT.knight = (() => {
   // s = 1 右手（畫面右邊、拿武器），-1 左手（拿盾）
   function armSpec(eq, s) {
     const A = eq.arms || 'none', T = eq.torso || 'none', L = [], D = [];
-    const sh = [30 * s, -150], el = s > 0 ? [49, -119] : [-45, -114], hd = s > 0 ? [41, -96] : [-33, -92]; // 手肘往外、前臂往內收，不再一直線
+    const sh = [26 * s, -150], el = s > 0 ? [38, -122] : [-36, -120], hd = s > 0 ? [29, -114] : [-24, -113]; // 從背後看：手肘在身側，前臂往前伸、被透視縮短，手收在身前偏內
     const sleeve = T === 'hauberk' ? MAIL : T === 'haubergeon' ? null : under(eq);
-    const up = (mat, r1 = 9.5, r2 = 8) => L.push({ shape: C(sh[0], sh[1], el[0], el[1], r1, r2), ...mat });
-    const fore = (mat, r1 = 8, r2 = 7) => L.push({ shape: C(el[0], el[1], hd[0], hd[1], r1, r2), ...mat });
+    const up = (mat, r1 = 8.5, r2 = 7.5) => L.push({ shape: C(sh[0], sh[1], el[0], el[1], r1, r2), ...mat });
+    const fore = (mat, r1 = 7.5, r2 = 7) => L.push({ shape: C(el[0], el[1], hd[0], hd[1], r1, r2), ...mat });
     // 盾：從背後看是內側。左手穿過握帶，所以先畫盾，再畫手
     const SH = eq.shield;
     if (s < 0 && SH && SH !== 'none') {
@@ -196,17 +196,17 @@ FRONT.knight = (() => {
   const key = eq => [eq.head, eq.under, eq.torso, eq.coat, eq.arms, eq.legs, eq.shield, eq._skin].join();
   return function knight(eq) {
     const k = key(eq), wk = eq.weapon || 'longsword', twoH = WEAPONS[wk] && WEAPONS[wk].hands === 2;
-    const w = `<g transform="translate(41 -96) rotate(${twoH ? 30 : 22}) scale(1.15) translate(0 -8)">${PIX.weapon(wk, true)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-80" r=".1" fill="none"/></g>`;
+    const w = `<g transform="translate(29 -114) rotate(${twoH ? 24 : 16}) scale(1.15) translate(0 -8)">${PIX.weapon(wk, true)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-80" r=".1" fill="none"/></g>`;
     const part = (id, spec) => { const s = img(id + k, spec); return { svg: s, px: () => s }; };
     const aR = img('armR' + k, armSpec(eq, 1)), aL = img('armL' + k, armSpec(eq, -1));
     return {
       pixel: true, back: true,
       order: ['armL', 'torso', 'head', 'armR'],
       parts: {
-        armL: { pivot: [-30, -150], droop: 25, lay: [-40, 90], svg: aL, px: () => aL },
+        armL: { pivot: [-26, -150], droop: 25, lay: [-40, 90], svg: aL, px: () => aL },
         torso: part('torso', torsoSpec(eq)),
         head: { pivot: [0, -162], droop: 0, lay: [40, 90], ...part('head', headSpec(eq)) },
-        armR: { pivot: [30, -150], droop: 40, lay: [40, -90], svg: w + aR, px: () => w + aR },
+        armR: { pivot: [26, -150], droop: 40, lay: [40, -90], svg: w + aR, px: () => w + aR },
       },
     };
   };
