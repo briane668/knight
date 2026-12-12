@@ -346,7 +346,7 @@
     if (combat.moment) {
       const M = { bind: '刀劍相抵！', down: '牠倒下了！', execute: combat.moment.kneel ? '處決：牠跪在你面前，你要怎麼結束牠？' : '處決：牠的雙腿都沒了，你要怎麼結束牠？' }[combat.moment.type];
       if (combat.moment.type === 'execute') {
-        $('controls').innerHTML = `<div class="banner">處決：點牠的手腳砍斷、點身體剖開肚子，點頭斬首</div>`;
+        $('controls').innerHTML = `<div class="banner">處決：點手腳砍斷・身體剖腹・頭斬首</div>`;
         playEvents();
         return;
       }
