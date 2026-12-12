@@ -94,13 +94,18 @@ FRONT.human = (() => {
     };
     specs.head.pivot = specs.head.pivot || [0, G.neck];
     const cache = {};
-    const px = (id, dmg) => cache[id + dmg] ||= render(specs[id], dmg && specs[id].hurt ? { hole: specs[id].hurt } : {});
+    // 圖片部位：cfg.img = { 部位: { src, x, y, w, h } }（角色座標，地面 y = 0、面朝 +x）。
+    // 有給圖的部位改用圖片，關節、動畫、斷肢照舊；受傷時在 hurt 位置疊一個血洞
+    const imgs = typeof cfg.img === 'function' ? cfg.img(G) : (cfg.img || {});
+    const wound = h => h ? `<ellipse cx="${h[0]}" cy="${h[1]}" rx="${h[2]}" ry="${h[2] * 0.8}" fill="#3a0204" opacity=".9"/><ellipse cx="${h[0]}" cy="${h[1] - 1}" rx="${h[2] * 0.55}" ry="${h[2] * 0.4}" fill="#7a0a0c"/>` : '';
+    const imgSvg = (I, dmg, hurt) => `<image href="${I.src}" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}" preserveAspectRatio="none"${I.filter === false ? '' : ' style="filter:grayscale(.75) contrast(1.1) brightness(.85)"'}/>${dmg ? wound(hurt) : ''}`;
+    const px = (id, dmg) => cache[id + dmg] ||= imgs[id] ? imgSvg(imgs[id], dmg, imgs[id].hurt || specs[id].hurt) : render(specs[id], dmg && specs[id].hurt ? { hole: specs[id].hurt } : {});
     const wR = cfg.weaponR ? weaponSvg(G, -1, cfg.weaponR) : '', wL = cfg.weaponL ? weaponSvg(G, 1, cfg.weaponL) : '';
     const xR = cfg.svgR ? cfg.svgR(G) : '', xL = cfg.svgL ? cfg.svgL(G) : '';
     const lay = { armR: [-60, -95], armL: [60, 95], legR: [-60, -85], legL: [60, 85], head: [50, 160], ...(cfg.lay || {}) };
     const part = (id, pre = '', post = '') => ({ svg: pre + px(id, false) + post, px: d => pre + px(id, !!d) + post, pivot: specs[id].pivot, droop: id.startsWith('arm') ? (id === 'armR' ? 30 : -30) : 0, lay: lay[id] });
     const def = {
-      pixel: true, front: true, scale: cfg.scale || 1,
+      pixel: true, front: true, scale: cfg.scale || 1, geo: G, specs, // geo／specs 給對位工具用（tools/img-parts.js）
       order: cfg.order || ['legR', 'legL', 'torso', 'armR', 'armL', 'head'],
       parts: {
         legR: part('legR'), legL: part('legL'), torso: { svg: px('torso', false), px: d => px('torso', !!d) },
