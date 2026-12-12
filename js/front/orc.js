@@ -83,7 +83,8 @@ FRONT_MON.orcPic = FRONT.picture({
 });
 
 // 像素版：AI 生的像素圖縮回真正的格子（img/orc/orc.png，79×115），用遮罩切部位
-FRONT_MON.orc = FRONT.picture({
+// AI 像素圖試做（使用者覺得效果不好，停用；要換回來把 orcAi 改成 orc）
+FRONT_MON.orcAi = FRONT.picture({
   pixel: true,
   img: { src: 'img/orc/orc.png', x: 11, y: 57, w: 987.5, h: 1437.5 }, base: [530, 1495], k: 0.16,
   regions: {
@@ -98,3 +99,4 @@ FRONT_MON.orc = FRONT.picture({
   hands: { armR: [160, 620], armL: [880, 980] }, tip: [60, 200],
   hole: { head: [[470, 425], [612, 425], [592, 470], [562, 494], [512, 494], [490, 470]] },
 });
+FRONT_MON.orc = FRONT_MON.orcPx;
