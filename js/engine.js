@@ -712,7 +712,7 @@ class Combat {
 
   // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
   attack(a, d, kind, partId, atk, aimed, opt = {}) {
-    const slashK = a._slash || 1, fromSlash = !!a._slash, slashT = a._slashT; a._slash = null; a._slashT = null; // 劃砍：劃得越快越重；slashT 是刀落在肢體哪一段（0 肩／髖 → 3 手／腳尖）
+    const slashK = (a._slash || 1) * (a._depthK || 1), fromSlash = !!a._slash, slashT = a._slashT, perfect = a._perfect, cleave = a._cleave; a._slash = null; a._slashT = null; a._depthK = null; a._perfect = null; a._cleave = null; // 劃砍：速度×深度決定傷害；完美一刀必爆擊；cleave＝一刀砍穿軀幹 // 劃砍：劃得越快越重；slashT 是刀落在肢體哪一段（0 肩／髖 → 3 手／腳尖）
     // 沒指定部位就自動挑（排除已經斷掉的）；主角依武器偏好部位
     if (!partId || !d.parts[partId] || d.parts[partId].state === 'severed') {
       aimed = false;
@@ -770,7 +770,7 @@ class Combat {
     if (wp.sp && wp.sp.unblock) block /= 2;
     const pw = (kind === 'power' && a.relics && a.relics.has('fury') ? 1.8 : KIND[kind].dmg) + (kind === 'power' && a.talents.has('brute') ? 0.375 : 0);
     const evilD = d.traits.undead || d.traits.unholy;
-    const crit = opt.crit || (a.talents.has('exec') && (d.exposed || mods(d).downed || opt.finish)) || roll(A.crit + (evilD && a.talents.has('exorcist') ? 10 : 0));
+    const crit = perfect || opt.crit || (a.talents.has('exec') && (d.exposed || mods(d).downed || opt.finish)) || roll(A.crit + (evilD && a.talents.has('exorcist') ? 10 : 0));
     const sp = wp.sp || {}, limbHit = partId !== 'torso' && partId !== 'head';
     const spMult = (limbHit && sp.limb || 1) * (partId === 'head' && sp.head || 1) * ((d.traits.undead || d.traits.unholy) && sp.holy || 1)
       * (a.relics && a.relics.has('martyr') && a.hp < derive(a).maxHP * 0.3 ? 1.3 : 1)
@@ -824,6 +824,10 @@ class Combat {
     if (d.isPlayer && dmg >= D.maxHP * 0.15) this.sanity(d, -4, pick(['你感覺到溫熱的血流進盔甲裡。', '痛楚讓你眼前發白。']));
     if (d.isPlayer && partId === 'head') this.sanity(d, -4, '你的耳朵嗡嗡作響。');
 
+    if (cleave && partId === 'torso' && d.hp > 0 && !d.isPlayer) { // 攔腰斬斷：一刀砍穿軀幹，直接死
+      d.hp = 0; this.say(`你這一刀從${d.name}的身體中間斜斜穿過去——牠的上半身慢慢滑了下來。`, 'gore'); this.fx(d, 'cleave');
+      return this.finish(d, true);
+    }
     if (segCut && P.state !== 'severed') this.cripple(a, d, partId, 'slash', wp);
     else if (P.max && P.hp <= 0 && P.state !== 'severed') { if (P.cutT == null) P.cutT = P.lastT ?? 0.3; this.cripple(a, d, partId, type, wp); }
     if (this.over) return;

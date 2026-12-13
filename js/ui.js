@@ -7,7 +7,7 @@
 
   // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
   const OPEN_FOES = ['ghoul', 'goblin', 'zombie', 'orc', 'cultist', 'butcher', 'bishop', 'skeleton', 'hound', 'doctor', 'ringer', 'gargoyle', 'warorc'];
-  let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} }, cuts = {}, pendingCut = null, rest = {}, ready = false, dragPose = null;
+  let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} }, cuts = {}, pendingCut = null, rest = {}, ready = false, dragPose = null, cleaveLine = null, cleaveSnap = null, cleaveHtml = null;
 
   function loadBuild(saved) {
     const b = JSON.parse(JSON.stringify(DEFAULT_BUILD));
@@ -158,7 +158,7 @@
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;
     $('scene').dataset.arena = node.arena || '';
-    power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} }; cuts = {}; pendingCut = null; rest = {}; ready = false; dragPose = null; ART.setCuts(cuts); if ($('lens')) $('lens').innerHTML = '';
+    power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} }; cuts = {}; pendingCut = null; rest = {}; ready = false; dragPose = null; cleaveLine = null; cleaveSnap = null; ART.setCuts(cuts); if ($('lens')) $('lens').innerHTML = '';
     only('fight'); // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
     $('where').textContent = `${REGIONS[run.region].name}・第 ${run.row + 1}/${RUN_ROWS} 間・${ROOMS[node.type].name}${node.arena ? '・' + ARENAS[node.arena].name : ''}`;
     $('log').innerHTML = '';
@@ -261,6 +261,7 @@
   function renderScene() {
     ART.setSev(Object.fromEntries(Object.values(combat.e.parts).filter(pt => pt.cutT != null).map(pt => [pt.id, pt.cutT])), rest);
     $('scenesvg').innerHTML = (VIEW === 'front' ? ART.sceneFront : ART.scene)(pEq(), combat.monsterId, states(combat.p), states(combat.e), blood, { p: combat.over === 'lose', e: combat.over === 'win' }, wounds, run && run.region, mEq(), (w => w ? 800 * Math.min(1, $('scene').getBoundingClientRect().width / w) : 800)($('stage').getBoundingClientRect().width));
+    if (cleaveSnap && $('mo')) $('mo').innerHTML = cleaveSnap; // 被攔腰斬斷：保留兩截躺在地上的樣子
     linkHands($('scenesvg'));
     camSet(camId ? camNow : (camNow = cam0()));
     const p = combat.p;
@@ -544,7 +545,7 @@
   }
   // 手臂剛被砍斷：另一隻手摀住斷口、臉痛到扭曲，過一會兒才放開（每條斷臂只演一次）
   // 測試用：tools 可以直接摸到戰鬥狀態與幾個畫面函式
-  window._dbg = { get combat() { return combat; }, get cuts() { return cuts; }, get pend() { return pendingCut; }, clutch: () => clutch(), render: () => renderScene() };
+  window._dbg = { get combat() { return combat; }, get run() { return run; }, get cuts() { return cuts; }, get pend() { return pendingCut; }, clutch: () => clutch(), render: () => renderScene() };
   async function clutch() {
     if (!combat || combat.over || VIEW !== 'front') return;
     const P = combat.e.parts, cut = ['armR', 'armL'].find(a => P[a] && P[a].state === 'severed' && !(combat._clutch || {})[a]);
@@ -832,6 +833,53 @@
   }
 
   // 角色頭上冒出的字：閃避、格擋、暴擊、擒住
+  // 怪物頭上的傷害數字：越痛越大；爆擊（完美一刀）金色、帶「完美一刀！」，畫面頓一下
+  function dmgPop(n, crit, part) {
+    popText('e', String(n), crit ? '#ffd24a' : '#f2e8d4', part || 'torso', crit || n >= 15);
+    if (crit) { setTimeout(() => popText('e', '完美一刀！', '#ffd24a', 'head', true), 120); $('scene').classList.remove('wflash'); void $('scene').offsetWidth; $('scene').classList.add('wflash'); }
+  }
+  // 攔腰斬斷：沿著刀痕把整隻怪物切成兩截，下半身留在原地、慢慢軟倒；上半身順著切面滑下來、翻落地面（同一套剛體物理）
+  function cleaveAnim() {
+    const mo = $('mo'), line = cleaveLine; cleaveLine = null;
+    if (!mo || !line) return Promise.resolve();
+    const inv = mo.getScreenCTM().inverse(), q = ([x, y]) => { const p = new DOMPoint(x, y).matrixTransform(inv); return [p.x, p.y]; };
+    const A = q(line[0]), B = q(line[1]), M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    let nx = -(B[1] - A[1]), ny = B[0] - A[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    if (ny > 0) { nx = -nx; ny = -ny; } // n 朝上（上半身那側）
+    const c = { x: M[0], y: M[1], dx: nx, dy: ny }, html = cleaveHtml || mo.innerHTML, id = 'cv' + Math.random().toString(36).slice(2, 7);
+    mo.innerHTML = `<clipPath id="${id}a"><polygon points="${ART.halfPlane(c, 1)}"/></clipPath><clipPath id="${id}b"><polygon points="${ART.halfPlane(c, -1)}"/></clipPath>
+      <g class="low" clip-path="url(#${id}a)">${html}</g><g class="up"><g clip-path="url(#${id}b)">${html}</g></g>`;
+    const up = mo.querySelector('.up'), low = mo.querySelector('.low');
+    SFX.sever(); setTimeout(() => SFX.sever(), 90); lensBlood(6, true);
+    const sp = spot('e', 'torso'); spray(sp, 1, 40, true); [250, 550, 900, 1300].forEach((ms, i) => setTimeout(() => spray(sp, i % 2 ? -1 : 1, 26 - i * 4, true, false), ms));
+    // 上半身：剛體，接觸點取切面兩端與頭頂
+    const top = [M[0], Math.min(A[1], B[1]) - 120];
+    let x = M[0], y = M[1], a = 0, side = Math.sign(B[0] - A[0]) * (B[1] > A[1] ? 1 : -1) || 1;
+    let vx = side * 60, vy = -40, av = side * 140;
+    const GROUND = -4, world = P => { const r = a * Math.PI / 180, dx = P[0] - M[0], dy = P[1] - M[1]; return [x + dx * Math.cos(r) - dy * Math.sin(r), y + dx * Math.sin(r) + dy * Math.cos(r)]; };
+    const place = () => up.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(1)}) translate(${-M[0]} ${-M[1]})`);
+    return new Promise(done => {
+      let last = performance.now(), T = 0, calm = 0, thud = false;
+      const step = now_ => {
+        const dt = Math.min(0.033, (now_ - last) / 1000); last = now_; T += dt;
+        // 下半身：頓一下之後膝蓋一軟，往下坐、往後倒
+        if (T > 0.35) low.setAttribute('transform', `translate(0 ${Math.min(30, (T - 0.35) * 60).toFixed(1)}) rotate(${(-side * Math.min(8, (T - 0.35) * 16)).toFixed(1)} ${M[0]} 0)`);
+        vy += 1300 * dt; x += vx * dt; y += vy * dt; a += av * dt;
+        const pts = [A, B, top].map(world), pen = Math.max(...pts.map(p => p[1] - GROUND));
+        if (pen > 0) {
+          y -= pen; if (!thud) { SFX.thud(); thud = true; }
+          vy = vy > 150 ? -vy * 0.25 : 0; vx *= 0.8; av *= 0.55;
+          const lowp = pts.reduce((m_, p) => p[1] > m_[1] ? p : m_), oth = pts.filter(p => p !== lowp).sort((p, q2) => q2[1] - p[1])[0];
+          if (oth && oth[1] < GROUND - 2) av += Math.sign(oth[0] - lowp[0]) * 900 * dt;
+        }
+        place();
+        calm = pen > -1 && Math.abs(vx) < 6 && Math.abs(vy) < 6 && Math.abs(av) < 10 ? calm + 1 : 0;
+        if (calm > 12 || T > 3.5) { cleaveSnap = mo.innerHTML; return done(); }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
   function popText(who, text, color, part = 'head', big = false) {
     const at = spot(who, part);
     const t = mk('text', { x: at.x, y: at.y - (part === 'head' ? 44 : 20), 'text-anchor': 'middle', fill: color, stroke: '#000', 'stroke-width': 5, 'paint-order': 'stroke', 'font-size': big ? 34 : 24, 'font-weight': 900, 'font-family': '"Noto Serif TC",serif' });
@@ -1253,7 +1301,9 @@
           hurt(def);
           if (sev) SFX.sever(); else { SFX.flesh(ev.power); if (crit || hits.some(x => x.kind === 'broken')) SFX.crack(); }
           if (def === 'p' && !sev) SFX.grunt();
-          if (crit) popText(def, '暴擊！', '#ffcf4a', part, true);
+          if (def === 'e') { const n = hits.reduce((t, x) => t + (x.n || 0), 0); if (n > 0) dmgPop(n, crit, part); }
+          else if (crit) popText(def, '暴擊！', '#ffcf4a', part, true);
+          if (def === 'e' && rest.some(x => x.kind === 'cleave')) pending.push(cleaveAnim());
           // 怪物被砍：舊的噴血、鏡頭血漬都取消，改由劃砍的刀口表現（只留斷肢的斷口噴血）
           if (def === 'p') lensBlood(ev.power || crit ? 5 : 2, ev.power || crit);
           if (sev) {
@@ -1382,9 +1432,15 @@
   });
   // 一刀能砍多深（怪物身上的長度，換成螢幕像素）：刀是從側面砍進一個立體的身體，砍進去就停住，不會一刀把整隻劈開。
   // 看武器（基礎傷害、重量、雙手）與力量：長劍大約砍穿手臂再進身體一點，雙手巨劍能砍進半個身體。
+  let depthLocal = 40;
+  // 完美一刀：劃得夠快又夠直（弦長／路徑 ≥ 0.93、≥ 1.4 px/ms）——必爆擊、深度 ×1.7
+  const perfectOf = pts => { if (pts.length < 3) return false; let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const a = pts[0], b = pts[pts.length - 1], ch = Math.hypot(b[0] - a[0], b[1] - a[1]), sp = len / Math.max(1, b[2] - a[2]); return len > 60 && ch / len >= 0.93 && sp >= 1.4; };
   function cutDepth() {
     const w = WEAPONS[drawEq(gear).weapon] || {}, str = combat.p.attrs.str || 10;
-    const local = Math.max(14, 10 + (w.base || 6) * 2.5 + (w.weight || 1) * 6 + (str - 10) * 1.5 + (w.hands === 2 ? 12 : 0));
+    const lv = (run && run.lvl) || 1;
+    const local = Math.max(14, 10 + (w.base || 6) * 2.5 + (w.weight || 1) * 6 + (str - 10) * 1.5 + (w.hands === 2 ? 12 : 0) + (lv - 1) * 6); // 每升一級多砍深 6
+    depthLocal = local;
     const m = document.getElementById('mob') && document.getElementById('mob').getScreenCTM();
     return local * (m ? Math.hypot(m.a, m.b) : 1);
   }
@@ -1401,14 +1457,14 @@
     const [x, y] = s.pts[s.pts.length - 1], [px, py] = s.pts[s.pts.length - 2];
     if (onMon(x, y)) { s.touched = true; s.over = (s.over || 0) + Math.hypot(x - px, y - py); }
     else if (s.touched) return cutNow();
-    if (s.over >= s.budget) cutNow(); // 刀砍到底、卡住了：當下出手
+    if (s.over >= s.budget * (perfectOf(s.pts) ? 1.7 : 1)) cutNow(); // 刀砍到底、卡住了：當下出手
   });
-  function cutNow() { const s = slash; slash = null; fadeTrail(s.pts); if (!strikeSlash(s.pts, s.budget)) back(); }
+  function cutNow() { const s = slash; slash = null; fadeTrail(s.pts); if (!strikeSlash(s.pts, s.budget * (perfectOf(s.pts) ? 1.7 : 1))) back(); }
   window.addEventListener('pointerup', () => {
     const s = slash; slash = null;
     if (!s) return;
     fadeTrail(s.pts);
-    if (!strikeSlash(s.pts, s.budget)) { SFX.swing(false); back(); } // 放開時還沒碰到怪物：揮空
+    if (!strikeSlash(s.pts, s.budget * (perfectOf(s.pts) ? 1.7 : 1))) { SFX.swing(false); back(); } // 放開時還沒碰到怪物：揮空
   });
   function strikeSlash(pts, budget = 1e9) {
     if (pts.length < 2 || !canSlash()) return false;
@@ -1429,12 +1485,19 @@
       if (used >= budget) { cut = i + 1; break; }
     }
     samples.length = cut; stack = stack.slice(0, cut);
+    let tIn = -1, tOut = -1;
+    for (let i = 1; i < stack.length; i++) { const a0 = stack[i - 1].includes('torso'), a1 = stack[i].includes('torso'); if (!a0 && a1 && tIn < 0) tIn = i; if (a0 && !a1 && tIn >= 0) { tOut = i - 1; break; } }
+    const tb = document.querySelector('#mob [data-part="torso"]'), tw = tb ? tb.getBoundingClientRect().width : 1e9;
+    const cleave = tIn >= 0 && tOut > tIn && Math.hypot(samples[tOut][0] - samples[tIn][0], samples[tOut][1] - samples[tIn][1]) >= tw * 0.6 ? [samples[tIn], samples[tOut]] : null;
     stack.forEach(ids => { if (ids[0]) count[ids[0]] = (count[ids[0]] || 0) + 1; });
     const ids = Object.keys(count).filter(id => combat.e.parts[id] && combat.e.parts[id].state !== 'severed');
     if (!ids.length) return false; // 沒砍到怪物，不算出手
-    const part = first >= 0 && ids.includes(stack[first][0]) ? stack[first][0] : ids.sort((a, b) => count[b] - count[a])[0]; // 砍中的是刀最先碰到的部位
+    const part = cleave ? 'torso' : first >= 0 && ids.includes(stack[first][0]) ? stack[first][0] : ids.sort((a, b) => count[b] - count[a])[0]; // 砍中的是刀最先碰到的部位
     const speed = len / Math.max(60, pts[pts.length - 1][2] - pts[0][2]); // px/ms
     combat.p._slash = Math.max(0.85, Math.min(1.2, 0.85 + speed * 0.18));
+    const perfect = perfectOf(pts);
+    combat.p._depthK = Math.max(0.7, Math.min(3, depthLocal * (perfect ? 1.7 : 1) / 40)); // 砍得越深越痛：深度 40 = ×1
+    combat.p._perfect = perfect; combat.p._cleave = !!cleave; cleaveLine = cleave; cleaveHtml = cleave && $('mo') ? $('mo').innerHTML : null;
     // 換成每個部位自己的座標，命中時刻在皮上；砍手腳時順便算出刀落在肢體哪一段
     const def = FRONT_MON[combat.monsterId] && FRONT_MON[combat.monsterId](mEq());
     pendingCut = {};
