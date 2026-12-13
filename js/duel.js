@@ -10,6 +10,7 @@
   if (!activeMode) { location.replace('duel.html'); return; }
   activeMode.setAttribute('aria-current','page');
   const hpOnly = mode==='hp';
+  el('framing').hidden=mode!=='ink';
   el('view').hidden = mode!=='mesh';
   el('note').textContent = {
     ink:'點選食屍鬼的頭、軀幹或關節，再按重擊測試部位破壞。切換版本會重開戰鬥。',
@@ -90,6 +91,7 @@
 
   function lock(value) {
     busy = value;
+    el('camera').disabled=value;
     el('aim').hidden=true;
     el('stage').style.cursor='';
     for (const node of document.querySelectorAll('nav, #gear, .tools:not(:has(#speed)), .tools input'))

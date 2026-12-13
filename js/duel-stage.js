@@ -2,6 +2,7 @@
 function duelStage(canvas, worn, speed, mode) {
   const ctx = canvas.getContext('2d');
   const ink=mode==='ink';
+  const camera=document.getElementById('camera');
   const procedural = mode==='ink' || mode==='mesh';
   if(procedural){ canvas.width=1134;canvas.height=621; }
   let model, health=1, fpsStart=0, frames=0;
@@ -60,6 +61,7 @@ function duelStage(canvas, worn, speed, mode) {
     head:'M995 0H1310L1250 108 1193 214 1270 409H995Z'
   };
   const missing = new Set(), marks = [], fallen = [], drops = [];
+  if(ink)camera.addEventListener('change',()=>{drops.length=0;});
   let dead = '', lowered = 0, collapse = 0, clock = 0, current, last = 0, flash = 0;
   function knight(wind, strike, lunge, recoil, dodge, guard, aim, breath) {
     const skin = worn.body ? 0 : 1;
@@ -191,13 +193,13 @@ function duelStage(canvas, worn, speed, mode) {
       }
       for(let i=0;i<(reduced.matches?0:sever?135:crit?89:44);i++) {
         const v = Math.random()*(sever?1.66:1.15);
-        drops.push({x,y,vx:(Math.random()-.4)*v*(enemy?1:-1),vy:-Math.random()*v,
+        drops.push({x,y,floor:ink && enemy ? model.floor() : 1060,vx:(Math.random()-.4)*v*(enemy?1:-1),vy:-Math.random()*v,
           r:2+Math.random()*(blocked?3:8), spark:blocked, start:clock});
       }
     } else if(result==='dodge') SFX.dodge();
     if(sever && enemy && !missing.has(part)) {
       missing.add(part);
-      fallen.push({part,start:clock,x,y});
+      fallen.push({part,start:clock,x,y,local:ink?model.ground(x,y):null});
     }
     move.label = blocked?'格擋':result==='dodge'?'閃避':hit?(crit?'暴擊 ':'')+(n?'−'+n:'命中'):'';
     move.x=x; move.y=y;
@@ -261,7 +263,9 @@ function duelStage(canvas, worn, speed, mode) {
     if (!canvas.dataset.ready) canvas.dataset.ready="true";
     flash *= Math.exp(-dt/75);
     if(!reduced.matches)ctx.translate(flash*Math.sin(clock*.09),flash*Math.cos(clock*.11));
-    oval(530,1047,395,43,'#0009'); oval(1530,1047,396,43,'#0009');
+    if(!ink || camera.value==='side'){
+      oval(530,1047,395,43,'#0009'); oval(1530,1047,396,43,'#0009');
+    }
     ctx.save();
     ctx.beginPath();ctx.rect(0,0,2100,1084);ctx.clip();
     const drawPlayer=()=>knight(...args('p'),m?.result==='block'&&m.who==='e'?lunge:0,
@@ -272,7 +276,11 @@ function duelStage(canvas, worn, speed, mode) {
     ctx.restore();
     if (m?.swing && m.who==='e' && m.limb!=='head' && t>.35 && t<.62 && !reduced.matches) {
       ctx.save();
-      if(ink && m.contact)ctx.translate(m.contact[0]-570,m.contact[1]-515);
+      if(ink && m.contact){
+        ctx.translate(...m.contact);
+        if(camera.value!=='side')ctx.scale(.65,.65);
+        ctx.translate(-800,-492);
+      }
       ctx.globalAlpha = Math.sin((t-.35)/.27*Math.PI);
       for(let i=0;i<3;i++) {
         ctx.beginPath();
@@ -298,8 +306,8 @@ function duelStage(canvas, worn, speed, mode) {
     for(let i=drops.length-1;i>=0;i--) {
       const d=drops[i], age=clock-d.start;
       if(age> (d.spark?360:7500)){drops.splice(i,1);continue;}
-      if(d.y<1060){d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=dt*.0027;}
-      const floorHit=d.y>=1060;
+      if(d.y<d.floor){d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=dt*.0027;}
+      const floorHit=d.y>=d.floor;
       if(ink && !floorHit){
         ctx.beginPath();
         ctx.moveTo(d.x,d.y);
@@ -308,7 +316,7 @@ function duelStage(canvas, worn, speed, mode) {
         ctx.strokeStyle=d.spark?'#ffbc45':i%3?'#74090b':'#eb331d';
         ctx.stroke();
       }
-      oval(d.x,floorHit?1050+d.r*3:d.y,d.r*(floorHit?2.4:1),d.r*(floorHit?.53:1.45),
+      oval(d.x,floorHit?d.floor-10+d.r*3:d.y,d.r*(floorHit?2.4:1),d.r*(floorHit?.53:1.45),
         d.spark?'#ffda78':floorHit?'#670609bf':i%3?'#880909':'#ce2014');
     }
     if(m?.label && t<.98) {

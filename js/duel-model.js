@@ -353,6 +353,24 @@ function duelModel(ctx, worn, solid) {
       ball(add(head,44,-3,42),10,5,'black');
       rod(add(head,48,-8,15),add(head,79,21,15),13,7,'skin');
     }
+    if(state.rear){
+      // 從近側肩甲下垂的披風與盔後護頸。
+      detail(neck,()=>{
+        ctx.rotate(.22*u+.06*breath);
+        shape('M-112 18 Q-57 -24 50 20 L28 176 L-29 455 L-66 426 L-115 507 L-128 462 L-201 526 L-175 412 L-252 464 Q-119 244 -112 18Z',
+          grad(190,'#200810','#821818','#380810','#a3281d','#250910'),'#bd8245',4);
+        for(let i=0;i<5;i++){
+          const x=-101+i*32;
+          shape('M'+x+' 39 q-10 235 -111 392 q78 -237 111 -392Z','#15061675',null);
+        }
+        ctx.rotate(.24);
+        shape('M-49 93L-24 93L-31 137L9 132L9 157L-31 152L-36 285L-46 152L-82 157L-82 132L-45 137Z','#d2a15b','#66331e');
+      });
+      if(worn.head)detail(head,()=>{
+        shape('M-87 24 Q-103 -85 -17 -89 Q52 -95 56 -14 L31 49 L-93 72Z',grad(87,'#15151b','#85776a','#353238','#13151a','#a68b60'),'#b59969');
+        for(let i=0;i<3;i++)shape('M-85 '+(23+i*17)+' q76 8 122 -27 l-5 19 q-55 31 -126 26Z','#292631','#b99762',3);
+      });
+    }
     arm(1);
     rod(along(-112),along(74),13,12,'cloth');
     ball(along(-105),23,23,'gold');
@@ -417,7 +435,13 @@ function duelModel(ctx, worn, solid) {
       const drop=fallen.find(f=>f.part===id);
       if(!drop)return;
       const t=Math.min(1,(clock-drop.start)/515);
-      if(!solid && drop.landed) return draw(...drop.landed);
+      if(!solid && drop.landed){
+        ctx.save();
+        if(state.shift)ctx.translate(-state.shift[0]/views.e.scale,-state.shift[1]/views.e.scale);
+        draw(...drop.landed);
+        ctx.restore();
+        return;
+      }
       if(!drop.pose)drop.pose=[base,middle,end];
       const [a,b,c]=drop.pose;
       const dir=id.endsWith('L')?1:-1;
@@ -562,7 +586,8 @@ function duelModel(ctx, worn, solid) {
       const item=fallen.find(f=>f.part==='head');
       if(item){
         const t=Math.min(1,(clock-item.start)/530);
-        const p=[item.x-250*t,item.y+(955-item.y)*t*t,160];
+        const [x,y]=item.local || [item.x,item.y];
+        const p=[x-250*t,y+(955-y)*t*t,160];
         ball(p,76,86,flesh);
         ball(add(p,-29,23,47),48,46,'wound');
         face(p,3);
@@ -595,8 +620,41 @@ function duelModel(ctx, worn, solid) {
         guard:id==='p'&&m?.result==='block'?lunge:0,death:dead===id?collapse:0,
         aim:({head:-58,armR:110,armL:65,legL:272,legR:261}[m?.part]??-22)+lowered*.68};
     }
-    const drawHero=()=>knight(pose('p')), drawFoe=()=>ghoul(pose('e'));
-    if(m?.who==='p'){drawFoe();drawHero();}else{drawHero();drawFoe();}
+    const rear=!solid && framing.value!=='side';
+    const giant=rear && framing.value==='giant';
+    views=rear ? {
+      p:{scale:giant ? .43:.54,x:635,y:1070,origin:510},
+      e:{scale:giant ? .88:.73,x:1400,y:giant?1000:970,origin:1594}
+    } : null;
+    function actor(id,draw){
+      const state=pose(id);
+      if(!rear)return draw(state);
+      const v=views[id], advance=state.lunge;
+      if(m?.contact && m.who===id){
+        const [x,y]=m.contact;
+        if(id==='p'){
+          const high=Math.max(0,Math.min(1,(590-y)/180));
+          v.x+=advance*(x-v.scale*(930-158*high)-v.x);
+          v.y-=advance*Math.min(giant?220:136,Math.max(55,v.y-y-v.scale*735));
+        }else{
+          state.shift=[advance*(x+v.scale*800-v.x),advance*42];
+          v.x+=state.shift[0];
+          v.y+=state.shift[1];
+        }
+        state.m={...m,contact:local(v,x,y)};
+      }
+
+      state.rear=true;
+      ctx.save();
+      ctx.translate(v.x,v.y);
+      ctx.scale(v.scale,v.scale);
+      ctx.translate(-v.origin,-1047);
+      shadow([v.origin,1047],1047,id==='p'?340:430);
+      draw(state);
+      ctx.restore();
+    }
+    const drawHero=()=>actor('p',knight), drawFoe=()=>actor('e',ghoul);
+    if(rear || m?.who==='p'){drawFoe();drawHero();}else{drawHero();drawFoe();}
     if(!solid){
       ctx.save();ctx.globalCompositeOperation='source-atop';
       ctx.globalAlpha=.47;ctx.fillStyle=patina;ctx.fillRect(0,0,2100,1150);
@@ -612,7 +670,13 @@ function duelModel(ctx, worn, solid) {
       ctx.drawImage(renderer.domElement,0,0,2100,1150);
     }
   };
+  const framing=document.getElementById('camera');
+  let views;
+  const local=(v,x,y)=>[v.origin+(x-v.x)/v.scale,1047+(y-v.y)/v.scale];
+  drawFrame.floor = ()=>views ? views.e.y+13 : 1060;
+  drawFrame.ground = (x,y)=>views ? local(views.e,x,y) : [x,y];
   drawFrame.pick = (x,y,ids) => {
+    if(views)[x,y]=local(views.e,x,y);
     let nearest, radius=148;
     for(const id of ids){
       const point=joints.e[id];
@@ -624,8 +688,10 @@ function duelModel(ctx, worn, solid) {
   };
   drawFrame.contact = m => {
     const body=m.who==='p'?joints.e:joints.p;
-    if(m.result==='block' && m.who==='e')return [765,409];
-    return (body[m.part]||body.torso)?.slice();
+    const point=m.result==='block' && m.who==='e'?[765,409]:body[m.part]||body.torso;
+    if(!point || !views)return point?.slice();
+    const v=views[m.who==='p'?'e':'p'];
+    return [v.x+(point[0]-v.origin)*v.scale,v.y+(point[1]-1047)*v.scale];
   };
   return drawFrame;
 }

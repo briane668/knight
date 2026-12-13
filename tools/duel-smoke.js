@@ -13,9 +13,12 @@ const assert=require('node:assert/strict');
     const act=id=>click('[data-act='+id+']'),part=id=>click('[data-part='+id+']');
     await p.waitForSelector("canvas[data-ready]");
     const box=await p.locator('#stage').boundingBox();
-    await p.mouse.click(box.x+box.width*.57,box.y+box.height*.35);
-    assert.equal(await p.inputValue('#target'),'head');
-    await p.selectOption('#target','torso');
+    for(const [view,x,y] of [['side',.57,.35],['giant',.52,.37],['rear',.545,.43]]){
+      await p.selectOption('#camera',view);
+      await p.mouse.click(box.x+box.width*x,box.y+box.height*y);
+      assert.equal(await p.inputValue('#target'),'head',view);
+      await p.selectOption('#target','torso');
+    }
     for(const [i,id] of ['','head','body','head','legs','head','body','head'].entries()){
       if(id)await click('[data-piece='+id+']');
       await click('[data-demo=attack]');
