@@ -617,10 +617,16 @@ const ART = (() => {
         let skin = p.alt && id === 'armL' && states.armR === 'severed' ? p.alt : p.svg;
         const cs = clickable && def.inner && CUTS[id];
         if (cs && cs.length) {
-          // 劃砍：刀痕的地方皮被挖開，露出底下的肌肉；深的一刀中間露一條骨頭
-          const mid = 'cut' + (++cutSeq), big = 'x="-3000" y="-3000" width="6000" height="6000"';
-          skin = `<mask id="${mid}" maskUnits="userSpaceOnUse" ${big}><rect ${big} fill="#fff"/>${cs.map(c => `<path d="${c.d}" stroke="#000" stroke-width="${c.w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`).join('')}</mask>`
-            + def.inner[id]() + `<g mask="url(#${mid})">${skin}</g>`;
+          // 一刀砍下去，肉被砍掉一塊：
+          //  1. 輪廓邊緣的進刀、出刀處整塊身體缺一個 V 形口（皮、肉都沒了，透出後面）
+          //  2. 刀走過的地方皮被剖開，露出底下的解剖層
+          //  3. 刀口正中是砍進去的深溝：暗紅到近黑，只畫在身體輪廓裡面（用內層圖的 alpha 當遮罩）
+          const n = ++cutSeq, big = 'x="-3000" y="-3000" width="6000" height="6000"', inner = def.inner[id]();
+          const notches = cs.flatMap(c => c.notch || []);
+          skin = `<mask id="sk${n}" maskUnits="userSpaceOnUse" ${big}><rect ${big} fill="#fff"/>${cs.map(c => `<path d="${c.d}" stroke="#000" stroke-width="${c.w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`).join('')}</mask>`
+            + `<mask id="si${n}" maskUnits="userSpaceOnUse" ${big} style="mask-type:alpha">${inner}</mask>`
+            + `<mask id="no${n}" maskUnits="userSpaceOnUse" ${big}><rect ${big} fill="#fff"/>${notches.map(q => `<polygon points="${q}" fill="#000"/>`).join('')}</mask>`
+            + `<g mask="url(#no${n})">${inner}<g mask="url(#si${n})">${cs.map(c => `<path d="${c.d}" stroke="#4a0605" stroke-width="${(c.w * 0.72).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${c.d}" stroke="#0e0101" stroke-width="${(c.w * 0.44).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`).join('')}</g><g mask="url(#sk${n})">${skin}</g></g>`;
         }
         out += `<g${attrs}><g class="sw">${skin}${(wounds[id] || []).map(wound).join('')}</g></g>`;
       }

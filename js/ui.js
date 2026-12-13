@@ -780,6 +780,7 @@
 
   // 在被砍中的部位留下傷口：換算成部位自己的座標，之後重畫也會留著
   function addWound(who, part, at, power) {
+    if (who === 'e') return; // 怪物身上改用劃砍的刀口（整塊肉被砍掉），舊的血傷口取消
     const b = bodyOf(who), g = b && b.querySelector(`[data-part="${part}"] > .sw`);
     if (!g || combat[who].parts[part]?.state === 'severed') return;
     const fx = $('fx');
@@ -1253,7 +1254,7 @@
           if (sev) SFX.sever(); else { SFX.flesh(ev.power); if (crit || hits.some(x => x.kind === 'broken')) SFX.crack(); }
           if (def === 'p' && !sev) SFX.grunt();
           if (crit) popText(def, '暴擊！', '#ffcf4a', part, true);
-          if (ev.who === 'p' && (sev || crit || ev.power)) lensBlood(sev ? 7 : crit ? 4 : 2, sev);
+          // 怪物被砍：舊的噴血、鏡頭血漬都取消，改由劃砍的刀口表現（只留斷肢的斷口噴血）
           if (def === 'p') lensBlood(ev.power || crit ? 5 : 2, ev.power || crit);
           if (sev) {
             spray(at, dir, 34, true);
@@ -1265,13 +1266,13 @@
             return;
           }
           // 沒斷：刃卡在肉裡，拔出來時血跟著刃噴回攻擊者那邊
-          spray(at, dir, ev.power ? 14 : 9, !!ev.power, true);
+          if (def === 'p') spray(at, dir, ev.power ? 14 : 9, !!ev.power, true);
           addWound(def, part, at, ev.power);
           // 卡住的時候，被砍的部位被刃拖著輕輕抖
           const g = bodyOf(def)?.querySelector(`[data-part="${part}"] > .sw`);
           return {
             stuck: ev.who === 'p', // 只有騎士的刀會卡進肉裡
-            yank: () => { spray(spot(def, part), -dir, ev.power ? 22 : 14, ev.power, false); if (g) g.style.transform = ''; },
+            yank: () => { if (def === 'p') spray(spot(def, part), -dir, ev.power ? 22 : 14, ev.power, false); if (g) g.style.transform = ''; },
             after: () => { if (ev.who !== 'p') spray(spot(def, part), dir, ev.power ? 16 : 10, ev.power, false); react(def, part, ev.power, false, false); cracks(); },
           };
         } else if (blocked) { SFX.clang(); sparks(at, dir); react(def, 'armL', false, true); popText(def, '格擋', '#c9d4dc'); }
@@ -1379,7 +1380,7 @@
     aimTo(e.clientX, e.clientY);
     trail.innerHTML = `<polyline points="${slash.pts.slice(-10).map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
   });
-  // 刀劃過怪物就砍下去：刀痕碰到怪物之後，離開牠身上、或在牠身上劃過 70px，當下就出手（不用等放開）
+  // 刀劃過怪物就砍下去：刀痕穿過怪物、從另一邊出來的當下就出手（不用等放開）；停在牠身上放開也算砍
   const fadeTrail = pts => {
     trail.innerHTML = `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
     requestAnimationFrame(() => trail.firstChild && trail.firstChild.classList.add('fade'));
@@ -1392,14 +1393,13 @@
     const [x, y] = s.pts[s.pts.length - 1], [px, py] = s.pts[s.pts.length - 2];
     if (onMon(x, y)) { s.touched = true; s.over = (s.over || 0) + Math.hypot(x - px, y - py); }
     else if (s.touched) return cutNow();
-    if ((s.over || 0) >= 70) cutNow();
   });
   function cutNow() { const s = slash; slash = null; fadeTrail(s.pts); if (!strikeSlash(s.pts)) back(); }
   window.addEventListener('pointerup', () => {
     const s = slash; slash = null;
     if (!s) return;
     fadeTrail(s.pts);
-    if (!strikeSlash(s.pts)) { SFX.swing(false); back(); } // 放開時還沒砍到：揮空
+    if (!strikeSlash(s.pts)) { SFX.swing(false); back(); } // 放開時還沒碰到怪物：揮空
   });
   function strikeSlash(pts) {
     if (pts.length < 2 || !canSlash()) return false;
@@ -1411,10 +1411,9 @@
       const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5));
       for (let k = 0; k <= n; k++) samples.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]);
     }
-    for (const [x, y] of samples) {
-      const g = document.elementsFromPoint(x, y).map(el => el.closest && el.closest('#mo [data-part]')).find(Boolean);
-      if (g) count[g.dataset.part] = (count[g.dataset.part] || 0) + 1;
-    }
+    // 每個取樣點：最上層是哪個部位（算砍哪裡），以及底下疊著哪些部位（算每個部位自己的輪廓進出點）
+    const stack = samples.map(([x, y]) => [...new Set(document.elementsFromPoint(x, y).map(el => el.closest && el.closest('#mo [data-part]')).filter(Boolean).map(g => g.dataset.part))]);
+    stack.forEach(ids => { if (ids[0]) count[ids[0]] = (count[ids[0]] || 0) + 1; });
     const ids = Object.keys(count).filter(id => combat.e.parts[id] && combat.e.parts[id].state !== 'severed');
     if (!ids.length) return false; // 沒砍到怪物，不算出手
     const part = count.head >= 3 && ids.includes('head') ? 'head' : ids.sort((a, b) => count[b] - count[a])[0];
@@ -1428,7 +1427,19 @@
       if (!m) continue;
       const inv = m.inverse(), pt = trail.createSVGPoint();
       const loc = samples.map(([x, y]) => { pt.x = x; pt.y = y; const q = pt.matrixTransform(inv); return [q.x, q.y]; });
-      pendingCut[id] = { d: 'M' + loc.filter((_, i) => i % 2 === 0).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'), w: 7 + combat.p._slash * 4 };
+      const w = 7 + combat.p._slash * 4;
+      // 刀進出輪廓的地方：整塊肉被削掉，留一個往裡面縮的 V 形缺口
+      const notch = [];
+      for (let i = 1; i < loc.length; i++) {
+        const a0 = stack[i - 1].includes(id), a1 = stack[i].includes(id);
+        if (a0 === a1) continue;
+        const P0 = loc[a1 ? i : i - 1], Q = loc[Math.min(loc.length - 1, i + 1)], R0 = loc[Math.max(0, i - 2)];
+        let dx = Q[0] - R0[0], dy = Q[1] - R0[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        const sg = a1 ? 1 : -1, ix = dx * sg, iy = dy * sg, nx = -dy, ny = dx, half = w * 1.1, depth = w * 2.4;
+        notch.push([[P0[0] - ix * 4 + nx * half, P0[1] - iy * 4 + ny * half], [P0[0] - ix * 4 - nx * half, P0[1] - iy * 4 - ny * half], [P0[0] + ix * depth, P0[1] + iy * depth]]
+          .map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '));
+      }
+      pendingCut[id] = { d: 'M' + loc.filter((_, i) => i % 2 === 0).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'), w, notch };
       const ax = id === part && def && ART.limbAxis(def, id);
       if (ax) {
         const ts = [];
