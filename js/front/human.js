@@ -114,14 +114,30 @@ FRONT.human = (() => {
     const wR = cfg.weaponR ? weaponSvg(G, -1, cfg.weaponR) : '', wL = cfg.weaponL ? weaponSvg(G, 1, cfg.weaponL) : '';
     const xR = cfg.svgR ? cfg.svgR(G) : '', xL = cfg.svgL ? cfg.svgL(G) : '';
     // 痛苦的臉：平常藏著，被砍中、重傷時浮出來——嘴巴張開、眉頭往中間皺（cfg.pain = { mouth: [dx, dy], brow: dy, w } 或 false）
+    // 怪物的臉：發光的眼睛＋滿嘴尖牙（cfg.face = { eye: [dx, dy], gap, mouth: [dx, dy], w, eyeColor } 或 false）。
+    // 平常是齜牙低吼；被砍中、重傷時換成張到最大的血盆大口（.pain）。
+    const fangs = (x0, x1, y, h, dir, n) => {
+      let d = '';
+      const step = (x1 - x0) / n;
+      for (let k = 0; k < n; k++) { const a = x0 + k * step, hh = h * (k % 2 ? 0.65 : 1) * (k === 0 || k === n - 1 ? 1.25 : 1); d += `M${a.toFixed(1)} ${y}L${(a + step / 2).toFixed(1)} ${(y + dir * hh).toFixed(1)}L${(a + step).toFixed(1)} ${y}Z`; }
+      return `<path d="${d}" fill="#e8e0c8" stroke="#1a1008" stroke-width=".5"/>`;
+    };
     const painFace = () => {
-      if (cfg.pain === false) return '';
-      const [hx, hy] = G.head, P = cfg.pain || {}, [mx, my] = P.mouth || [0, 11], by = P.brow ?? -6, mw = P.w || 1;
-      const x = hx + mx, y = hy + my;
-      return `<g class="pain" shape-rendering="crispEdges" pointer-events="none">
-        <rect x="${x - 5 * mw}" y="${y - 3}" width="${10 * mw}" height="8" fill="#0a0202"/><rect x="${x - 3 * mw}" y="${y + 1}" width="${6 * mw}" height="4" fill="#5a0a06"/>
-        <rect x="${x - 5 * mw}" y="${y - 3}" width="${10 * mw}" height="2" fill="#d8ccb0"/>
-        ${[-1, 1].map(s => `<path d="M${hx + s * 10} ${hy + by + 1}L${hx + s * 3} ${hy + by - 3}" stroke="#0a0604" stroke-width="2.4" fill="none"/>`).join('')}</g>`;
+      if (cfg.pain === false || cfg.face === false) return '';
+      const [hx, hy] = G.head, [rw, rh] = G.headR, F = { ...(cfg.pain || {}), ...(cfg.face || {}) };
+      const [ex, ey] = F.eye || [0, -2], gap = F.gap ?? rw * 0.42, [mx, my] = F.mouth || [0, 10], mw = (F.w || 1) * rw * 0.62;
+      const ec = F.eyeColor || '#fff6d0', x = hx + mx, y = hy + my;
+      const eyes = [-1, 1].map(s => { const cx = hx + ex + s * gap, cy = hy + ey;
+        return `<ellipse cx="${cx}" cy="${cy}" rx="5" ry="4" fill="${ec}" opacity=".35" class="glow"/><path d="M${cx - 3 * s} ${cy - 1.6}L${cx + 2.6 * s} ${cy - 0.4}L${cx + 2 * s} ${cy + 1.4}L${cx - 2.6 * s} ${cy + 0.8}Z" fill="${ec}"/>
+          <path d="M${cx + 5 * s} ${cy - 3.6}L${cx - 3 * s} ${cy - 2.4}" stroke="#0a0604" stroke-width="2"/>`; }).join('');
+      const snarl = `<path d="M${x - mw} ${y - 1}Q${x} ${y - 4} ${x + mw} ${y - 1}L${x + mw * 0.8} ${y + 4}Q${x} ${y + 7} ${x - mw * 0.8} ${y + 4}Z" fill="#160404"/>
+        ${fangs(x - mw * 0.9, x + mw * 0.9, y - 2.2, 4.2, 1, 7)}${fangs(x - mw * 0.75, x + mw * 0.75, y + 5, 3.4, -1, 6)}`;
+      const H = 13 * (F.w || 1), W = mw * 1.15;
+      const roar = `<path d="M${x - W} ${y - 3}Q${x} ${y - 7} ${x + W} ${y - 3}L${x + W * 0.7} ${y + H}Q${x} ${y + H + 4} ${x - W * 0.7} ${y + H}Z" fill="#0a0202"/>
+        <ellipse cx="${x}" cy="${y + H * 0.55}" rx="${W * 0.5}" ry="${H * 0.3}" fill="#5a0a06"/>
+        ${fangs(x - W * 0.95, x + W * 0.95, y - 4, 6.5, 1, 8)}${fangs(x - W * 0.7, x + W * 0.7, y + H + 1, 5.5, -1, 6)}
+        <path d="M${x - W * 0.4} ${y + 2}L${x - W * 0.42} ${y + H * 0.8}M${x + W * 0.35} ${y + 3}L${x + W * 0.33} ${y + H * 0.7}" stroke="#a01010" stroke-width="1" opacity=".8"/>`;
+      return `<g class="face" pointer-events="none">${eyes}<g class="snarl">${snarl}</g><g class="pain">${roar}</g></g>`;
     };
     const lay = { armR: [-60, -95], armL: [60, 95], legR: [-60, -85], legL: [60, 85], head: [50, 160], ...(cfg.lay || {}) };
     const part = (id, pre = '', post = '') => ({ svg: pre + px(id, false) + post, px: d => pre + px(id, !!d) + post, pivot: specs[id].pivot, droop: id.startsWith('arm') ? (id === 'armR' ? 30 : -30) : 0, lay: lay[id] });
