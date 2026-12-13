@@ -23,16 +23,18 @@ button[aria-pressed=true]{color:#ffdda2;border-color:#bd925a;background:#422c19}
 #actions button:first-child{background:linear-gradient(#892f20,#450e0a);border-color:#cd734d}
 #arena{position:relative;aspect-ratio:1.85;isolation:isolate;overflow:hidden;background:#090808}
 #arena:before{content:"";position:absolute;inset:0;background:linear-gradient(#030204eb,transparent 45%,#09060633 76%,#080606),url(art/gates.png) center/cover;filter:saturate(.48) brightness(.65);z-index:-1}
-.figure{position:absolute;bottom:5%;height:74%;aspect-ratio:1;filter:drop-shadow(0 7px 5px #000)}
-.figure img{position:absolute;width:200%;height:100%;left:0;pointer-events:none}
-#hero{left:10%;overflow:hidden;width:auto}
-#hero img{max-width:none;clip-path:polygon(0 0,46.4% 0,46.4% 100%,0 100%)}
-#hero .head{clip-path:polygon(0 0,29% 0,29% 20%,24% 20%,21% 16%,16% 12%,0 12%)}
-#hero .body{clip-path:polygon(0 11.9%,16% 11.9%,21% 15.9%,24% 19.9%,28.9% 19.9%,28.9% 0,46.4% 0,46.4% 51%,26% 51%,20% 47%,14% 43%,0 43%)}
-#hero .legs{clip-path:polygon(0 42.9%,14% 42.9%,20% 46.9%,26% 50.9%,46.4% 50.9%,46.4% 100%,0 100%)}
-#enemy{right:9%;height:72%}
-#enemy img{left:-100%;clip-path:inset(0 0 0 46.6%)}
-.dead{opacity:.25;filter:grayscale(1)}
+canvas{position:absolute;width:100%;height:100%;inset:0}
+#loading{position:absolute;inset:45% 0 auto;text-align:center;background:#100c09c9;padding:12px}
+canvas[data-ready]+#loading{display:none}
+[inert]{opacity:.62}
+details{background:#17120f;border-top:1px solid #614a32;padding:10px 14px}
+summary{cursor:pointer;color:#ebc788;letter-spacing:.1em}
+.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:14px}
+.tools button,.tools select,#mute{padding:4px 9px}
+.tools label{white-space:nowrap}
+input{accent-color:#a04427}
+#status{color:#ef9878;margin:0 10px 8px;text-align:center;font-size:14px}
+#status:empty{display:none}
 .hud{position:absolute;top:4%;width:36%;font-weight:bold;text-shadow:0 2px 4px black}
 #player{left:4%}#monster{right:4%}
 progress{display:block;width:100%;height:10px;appearance:none;background:#251915;border:1px solid #94724e}
@@ -52,23 +54,39 @@ nav>*{flex:auto}
 #resources{text-align:center;padding-bottom:12px;color:#ccb994}
 @media(max-width:850px){
 article{grid-template-columns:1fr}#gear{grid-template-columns:repeat(3,1fr)}
-#arena{aspect-ratio:1.65}.figure{height:69%}#enemy{height:67%}
+#arena{aspect-ratio:1.65}
 body,#stats,button,select{font-size:14px}button,select{padding:8px 6px}
 #gear button{text-align:center}aside{gap:8px;padding:10px}#stats{min-height:0}
 }
 </style>
 <main>
-<header><div><small>黑暗地牢騎士　／　戰鬥試煉</small><h1>墓園地窖</h1></div><a href="index.html">返回主遊戲</a></header>
+<header><div><small>黑暗地牢騎士　／　戰鬥試煉</small><h1>墓園地窖</h1></div><button id="mute" aria-label="音效切換"></button><a href="index.html">返回主遊戲</a></header>
 <article>
 <section>
 <div id="arena">
-<div class="figure" id="hero"><img class="head" alt=""><img class="body" alt=""><img class="legs" alt=""></div>
-<div class="figure" id="enemy"><img src="art/duel.png" alt="食屍鬼"></div>
+<canvas id="stage" width="1680" height="920" aria-label="騎士與食屍鬼的戰鬥"></canvas><div id="loading">點燃火把，走入地窖……</div>
 <div class="hud" id="player"></div><div id="round"></div><div class="hud" id="monster"></div>
 </div>
 <p id="intent" role="status"></p>
 <nav><select id="target" aria-label="攻擊部位"></select><span id="actions" style="display:contents"></span></nav>
 <p id="resources"></p>
+<p id="status"></p>
+<details open>
+<summary>戰鬥實驗室</summary>
+<div class="tools"><label>播放速度 <select id="speed"><option value=".25">¼ 倍</option><option value=".5">½ 倍</option><option value="1" selected>正常</option><option value="2">２倍</option></select></label>
+<label><input id="safe" type="checkbox">騎士無敵</label>
+<label><input id="endless" type="checkbox">怪物不死</label>
+<label><input id="sure" type="checkbox">必中</label>
+<label><input id="critical" type="checkbox">必暴擊</label>
+<label><input id="pause" type="checkbox">暫停怪物</label></div>
+<div class="tools" id="injuries">狀態
+<button data-part="armL">斷左臂</button><button data-part="armR">斷右臂</button>
+<button data-part="legL">斷左腿</button><button data-part="legR">斷右腿</button>
+<button data-part="crawl">爬行</button><button data-part="dead">死亡</button><button data-part="restore">復原怪物</button></div>
+<div class="tools" id="demo">預演
+<button data-demo="attack">揮砍</button><button data-demo="power">重擊</button><button data-demo="block">格擋</button><button data-demo="dodge">閃避</button><button data-demo="hit">騎士受擊</button><button data-demo="claw">爪擊</button><button data-demo="bite">撕咬</button>
+</div><small>預演不扣血。狀態按鈕會改變本場戰鬥，指定死亡優先於不死。</small>
+</details>
 </section>
 <aside>
 <div class="line"><h2>哥德式板甲</h2><button id="reset">重開戰鬥</button></div>
@@ -80,5 +98,7 @@ body,#stats,button,select{font-size:14px}button,select{padding:8px 6px}
 </main>
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/duel-stage.js"></script>
 <script src="js/duel.js"></script>
 </html>

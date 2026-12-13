@@ -4,13 +4,89 @@
   const pieces = { head: '頭盔', body: '胸甲與臂甲', legs: '腿甲' };
   const worn = { head: true, body: true, legs: true };
   let fight;
+  const checked = id => el(id).checked;
+  const stage = duelStage(el('stage'), worn, () => Number(el('speed').value));
+  let busy = false;
+
+  // 試驗開關只套用在這個子類別，不會影響主線戰鬥。
+  class Trial extends Combat {
+    attack(a,d,kind,part,atk,aimed,opt={}) {
+      if (a.isPlayer) {
+        const crit = checked('critical') || opt.crit;
+        opt = { ...opt, crit, sure: crit || checked('sure') || opt.sure };
+      }
+      const start = this.events.length;
+      super.attack(a,d,kind,part,atk,aimed,opt);
+      this.events[start].limb = atk?.part?.[0];
+    }
+    takeIntent() {
+      return checked('pause') ? {type:'paused'} : super.takeIntent();
+    }
+    intentInfo() {
+      return checked('pause') ? {title:'食屍鬼暫停行動'} : super.intentInfo();
+    }
+    finish(f,head) {
+      if (!f.isPlayer && checked('endless')) {
+        f.hp = derive(f).maxHP;
+        if (head) {
+          Object.assign(f.parts.head,{state:'ok',hp:f.parts.head.max});
+          this.events = this.events.filter(ev=>ev.kind!=='severed'||ev.part!=='head');
+        }
+        this.say('試煉：食屍鬼恢復生命。');
+      } else if (f.isPlayer && checked('safe')) f.hp=derive(f).maxHP;
+      else super.finish(f,head);
+    }
+    protect() {
+      if (checked('safe')) this.p.hp = derive(this.p).maxHP;
+      if (checked('endless')) this.e.hp = derive(this.e).maxHP;
+    }
+  }
+
+  function lock(value) {
+    busy = value;
+    for (const node of document.querySelectorAll('nav, #gear, .tools:not(:has(#speed)), .tools input'))
+      node.inert = value;
+    el('arena').setAttribute('aria-busy',value);
+  }
+  async function play(moves) {
+    const active = fight;
+    lock(true);
+    try {
+      for(const move of moves) {
+        el('intent').textContent = move.death && !move.swing ? '倒地' :
+          move.who==='p' ? (move.power?'騎士重擊':'騎士揮砍') : (move.limb==='head'?'食屍鬼撕咬':'食屍鬼撲擊');
+        await stage.play(move);
+        if (fight !== active) return;
+      }
+    } finally {
+      if (active===fight) { lock(false);render(); }
+    }
+  }
+  // 依實際先攻順序組合每次出手與隨後的結果。
+  function movesFor(events) {
+    const moves=[];
+    let move;
+    for (const ev of events) {
+      if (ev.kind==='swing') {
+        move={...ev,swing:true};
+        moves.push(move);
+      } else if (ev.kind==='dead') {
+        if(move && move.who!==ev.who) move.death=ev.who;
+        else moves.push({death:ev.who});
+      } else if (move && ev.kind==='severed') move.sever=true;
+      else if (move && ['hit','dodge','block'].includes(ev.kind)) {
+        Object.assign(move,{result:ev.kind,part:ev.part||move.part,n:ev.n,crit:ev.crit});
+      }
+    }
+    return moves;
+  }
 
   function reset() {
-    for (const actor of [el("hero"), el("enemy")]) actor.getAnimations().forEach(a => a.cancel());
+    stage.clear(); lock(false);
     const eq = { ...DEFAULT_BUILD.eq, coat: 'none', head: worn.head ? 'sallet' : 'none',
       torso: worn.body ? 'gothic' : 'none', arms: worn.body ? 'gothic' : 'none',
       legs: worn.legs ? 'gothic' : 'none' };
-    fight = new Combat({ attrs: DEFAULT_BUILD.attrs, eq }, 'ghoul');
+    fight = new Trial({ attrs: DEFAULT_BUILD.attrs, eq }, 'ghoul');
     el('target').replaceChildren();
     render();
   }
@@ -24,17 +100,14 @@
   function render() {
     const { p, e, round, grab, moment, over } = fight;
     const d = derive(p);
+    el("status").textContent = Object.values(e.parts).filter(t=>t.state!=="ok").map(t=>t.name+(t.state==="severed"?"已失去":"受損")).join(" · ");
+    for(const b of document.querySelectorAll("#demo button, #injuries button")) b.disabled = b.dataset.part!=="restore" && (!!over || e.parts[b.dataset.part]?.state==="severed");
     hud('player', '騎士', p);
     hud('monster', e.name, e);
     el('round').textContent = over ? '終局' : '回合 ' + (round + 1);
-    el('hero').classList.toggle('dead', over === 'lose');
-    el('enemy').classList.toggle('dead', over === 'win');
     el('resources').textContent = `耐力 ${Math.round(p.sta)}/${d.maxSTA}　理智 ${p.san}/${p.maxSan}　出血 ${p.bleed}　繃帶 ${p.bandages}`;
     el('stats').textContent = `負重 ${d.weight.toFixed(1)} / ${d.carry} kg　攻擊耗耐 ${attackCost(p, 'attack').toFixed(1)}　${hasEra(p, 'gothic') ? '全套加成生效' : '未集齊全套'}`;
     el('gear').innerHTML = Object.entries(pieces).map(([id, name]) => {
-      const img = document.querySelector('#hero .' + id);
-      const src = worn[id] ? 'art/duel.png' : 'art/padded.png';
-      if (img.getAttribute('src') !== src) img.src = src;
       return `<button data-piece="${id}" aria-pressed="${worn[id]}" ${round ? 'disabled' : ''}>${worn[id] ? '◆' : '◇'} ${name}</button>`;
     }).join('');
     const target = el('target'), previous = target.value || 'torso';
@@ -82,20 +155,54 @@
   };
   el('actions').onclick = event => {
     const type = event.target.dataset.act;
-    if (!type) return;
-    if (type === 'reset') return reset();
-    const { p, e } = fight;
-    const before = [p.hp, e.hp];
+    if (!type || busy) return;
+    if (type==='reset') return reset();
+    fight.protect();
     if (fight.grab) fight.doGrab(type);
     else if (fight.moment) fight.doMoment(type);
-    else fight.doRound({ type, part: el('target').value });
-    render();
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      [p, e].forEach((f, i) => {
-        if (f.hp < before[i]) el(i ? 'enemy' : 'hero').animate(
-          [{filter:'brightness(2) sepia(1)'}, {filter:'brightness(1)'}], 320);
-      });
-    }
+    else fight.doRound({type,part:el('target').value});
+    fight.protect();
+    const moves=movesFor(fight.events.splice(0));
+    if(!moves.length) SFX.click();
+    play(moves);
   };
+  el('demo').onclick = event => {
+    const mode = event.target.dataset.demo;
+    if(!mode || busy || fight.over) return;
+    const player = ['attack','power'].includes(mode);
+    const limb = mode==='bite' ? 'head' : ['armL','armR'].find(id=>ok(fight.e,id)) || 'head';
+    play([{preview:true,who:player?'p':'e', swing:mode!=='hit', limb, power:mode==='power',
+      result:['block','dodge'].includes(mode)?mode:'hit', part:player?el('target').value:'torso'}]);
+  };
+  el('injuries').onclick = event => {
+    const id=event.target.dataset.part;
+    if(!id || busy) return;
+    if(id==='restore') {
+      if(fight.over==='lose') return reset();
+      fight.e=makeFighter(MONSTERS.ghoul,false);
+      fight.grab=fight.moment=fight.over=null;
+      fight.intent=fight.enemyAction();
+      stage.clear();
+      fight.say('試煉：食屍鬼已復原。');
+      return render();
+    }
+    if(fight.over) return;
+    if(id==='dead') {
+      Combat.prototype.finish.call(fight,fight.e);
+      return play(movesFor(fight.events.splice(0)));
+    }
+    fight.moment=fight.grab=null;
+    const moves=[];
+    for(const part of id==='crawl'?['legR','legL']:[id]) {
+      if(fight.e.parts[part].state==='severed') continue;
+      fight.e.parts[part].hp=0;
+      fight.cripple(fight.p,fight.e,part,'slash',fight.p.weapon);
+      moves.push({who:'p',swing:true,power:true,part,result:'hit',sever:true});
+    }
+    fight.events.length=0;
+    fight.intent=fight.enemyAction();
+    play(moves);
+  };
+  el('pause').onchange=render;
   reset();
 })();
