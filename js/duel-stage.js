@@ -1,7 +1,10 @@
 // 原畫座標 1774 × 887。切片保留原點，關節變換從軀幹向外傳遞。
-function duelStage(canvas, worn, speed) {
+function duelStage(canvas, worn, speed, mode) {
   const ctx = canvas.getContext('2d');
-  const images = ['duel','padded','rig','liner'].map(name => {
+  const procedural = mode==='ink' || mode==='mesh';
+  if(procedural){ canvas.width=1134;canvas.height=621; }
+  let model, health=1, fpsStart=0, frames=0;
+  const images = procedural ? [] : ['duel','padded','rig','liner'].map(name => {
     const img = new Image();
     img.src = 'art/' + name + '.png';
     return img;
@@ -151,6 +154,13 @@ function duelStage(canvas, worn, speed) {
       ctx.restore();
     }
     claw('armL',1364,166,-18);
+    if (mode==='hp') {
+      for(let i=0;i<3;i++) if (health <= .75-i*.25) {
+        const [x,y]=[[1400,165],[1120,113],[1460,265]][i];
+        wound(x,y,26+i*5);
+        for(let k=0;k<6;k++) oval(x+k*6,y+15+k*5,3,12+k*6,'#750608bf');
+      }
+    }
     for(const id of missing) {
       const at = {armL:[1360,164],armR:[1240,268],legL:[1605,400],legR:[1384,447],head:[1240,152]}[id];
       if(at) wound(...at,38);
@@ -160,9 +170,14 @@ function duelStage(canvas, worn, speed) {
   }
   function impact(move) {
     const {result,part,who,crit,n,sever,power} = move;
+    if(move.health!=null) health=move.health;
     const enemy = who === 'p';
     const [px,py] = points[part] || points.torso;
-    const x = enemy ? px+160 : 570, y = enemy ? Math.min(990,py+207+lowered) : 515;
+    const anchors={head:[1245,390],torso:[1400,401],armL:[1435,522],armR:[1170,577],legL:[1600,769],legR:[1350,751]};
+    const [ax,ay] = procedural ? (anchors[part]||anchors.torso) : [px+160,py+207];
+    const angle=mode==='mesh'?Number(document.getElementById('angle').value)*Math.PI/180:0;
+    const x=1050+((enemy?ax:570)-1050)*Math.cos(angle);
+    const y=enemy ? Math.min(990,ay+lowered*.87) : 515;
     const blocked = result==='block', hit = result==='hit';
     if (hit || blocked) {
       flash = crit || sever ? 20 : power ? 12 : 6;
@@ -171,10 +186,10 @@ function duelStage(canvas, worn, speed) {
         SFX.flesh(power); SFX.scream(enemy?'e':'p');
         if(crit) SFX.crack();
         if(sever) SFX.sever();
-        if(enemy && !move.preview && !marks.includes(part)) marks.push(part);
+        if(mode!=='hp' && enemy && !move.preview && !marks.includes(part)) marks.push(part);
       }
-      for(let i=0;i<(reduced.matches?0:sever?95:44);i++) {
-        const v = Math.random()*1.15;
+      for(let i=0;i<(reduced.matches?0:sever?135:crit?89:44);i++) {
+        const v = Math.random()*(sever?1.66:1.15);
         drops.push({x,y,vx:(Math.random()-.4)*v*(enemy?1:-1),vy:-Math.random()*v,
           r:2+Math.random()*(blocked?3:8), spark:blocked, start:clock});
       }
@@ -188,12 +203,26 @@ function duelStage(canvas, worn, speed) {
   }
 
   function frame(now) {
+    if(procedural && !model) {
+      try { model=duelModel(ctx,worn,mode==='mesh'); }
+      catch(error) {
+        document.getElementById('loading').textContent='無法啟動立體顯示，請確認 WebGL 可用，或切換至方案二。';
+        document.querySelector('article').inert=true;
+        console.warn(error);return;
+      }
+    }
+    frames++;
+    if(now-fpsStart>=1000){
+      document.getElementById('fps').textContent=Math.round(1000*frames/(now-fpsStart))+' FPS';
+      frames=0;fpsStart=now;
+    }
     const delta = Math.min(60,now-last)*speed();
     const dt = current?.freeze > 0 ? 0 : delta;
     if (current?.freeze > 0) current.freeze-=delta;
     last=now; clock+=dt;
     const m = current;
     const t = m ? (clock-m.start)/m.duration : 0;
+
     if(m && !m.swung && t>=.3) {
       m.swung=true;
       if(m.swing) SFX.swing(m.power);
@@ -219,7 +248,7 @@ function duelStage(canvas, worn, speed) {
       const outcome=m && m.who!==who ? m.result : '';
       return [acting?wind:0,acting?strike:0,acting?lunge:0,outcome==='hit'?recoil:0,outcome==='dodge'?lunge:0];
     };
-    ctx.setTransform(.8,0,0,.8,0,0);
+    ctx.setTransform(canvas.width/2100,0,0,canvas.height/1150,0,0);
     ctx.clearRect(0,0,2100,1150);
     if (!canvas.dataset.ready) canvas.dataset.ready="true";
     flash *= Math.exp(-dt/75);
@@ -230,7 +259,8 @@ function duelStage(canvas, worn, speed) {
     const drawPlayer=()=>knight(...args('p'),m?.result==='block'&&m.who==='e'?lunge:0,
       ({head:-25,legL:18,legR:23,armR:-3,armL:-6}[m?.part]??-15)+lowered*.061,breath);
     const drawEnemy=()=>ghoul(...args('e'),breath*1.35,m?.limb);
-    if(m?.who==='p'){drawEnemy();drawPlayer();}else{drawPlayer();drawEnemy();}
+    if(model) model({clock,m,breath,dead,collapse,lowered,missing,marks,fallen,args,lunge});
+    else if(m?.who==='p'){drawEnemy();drawPlayer();}else{drawPlayer();drawEnemy();}
     ctx.restore();
     if (m?.swing && m.who==='e' && m.limb!=='head' && t>.35 && t<.62 && !reduced.matches) {
       ctx.save();
@@ -244,7 +274,7 @@ function duelStage(canvas, worn, speed) {
       }
       ctx.restore();
     }
-    for(const item of fallen) {
+    if(!model) for(const item of fallen) {
       const {part,x,y,start}=item;
       const u=clamp((clock-start)/500);
       const [cx,cy]=points[part];
@@ -273,12 +303,14 @@ function duelStage(canvas, worn, speed) {
     if(m && t>=1) {current=null;m.done();}
     requestAnimationFrame(frame);
   }
-  ready.then(()=>requestAnimationFrame(frame)).catch(()=>{
+  ready.then(()=>{if(mode!=='mesh') requestAnimationFrame(frame);}).catch(()=>{
     document.getElementById('loading').textContent='素材載入失敗，請解壓縮完整的 art 資料夾。';
   });
   return {
+    start3D(){requestAnimationFrame(frame);},
+    setHealth(value){health=value;},
     clear() {
-      current?.done(); current=null; dead=''; lowered=collapse=flash=0;
+      current?.done(); current=null; health=1; dead=''; lowered=collapse=flash=0;
       missing.clear(); marks.length=fallen.length=drops.length=0;
     },
     play(move) {

@@ -5,25 +5,52 @@
   const worn = { head: true, body: true, legs: true };
   let fight;
   const checked = id => el(id).checked;
-  const stage = duelStage(el('stage'), worn, () => Number(el('speed').value));
+  const mode = new URLSearchParams(location.search).get('mode') || 'ink';
+  const activeMode = [...document.querySelectorAll('[data-mode]')].find(a=>a.dataset.mode===mode);
+  if (!activeMode) { location.replace('duel.html'); return; }
+  activeMode.setAttribute('aria-current','page');
+  const hpOnly = mode==='hp';
+  el('view').hidden = mode!=='mesh';
+  el('note').textContent = {
+    ink:'逐幀繪製的全身角色 · 以重擊測試部位破壞。切換版本會重開戰鬥。',
+    mesh:'立體關節模型 · 拖動視角觀察裝備與動作。背景固定，切換版本會重開戰鬥。',
+    hp:'只看總生命，不指定部位。低於四分之三、二分之一、四分之一時傷勢加重。',
+    oil:'原版油畫分層動畫 · 保留部位判定，供比較。'
+  }[mode];
+  if (hpOnly) for (const b of el('injuries').querySelectorAll('button'))
+    b.hidden = !['restore','dead'].includes(b.dataset.part);
+  const stage = duelStage(el('stage'), worn, () => Number(el('speed').value), mode);
   let busy = false;
 
   // 試驗開關只套用在這個子類別，不會影響主線戰鬥。
   class Trial extends Combat {
     attack(a,d,kind,part,atk,aimed,opt={}) {
+      if (hpOnly) {
+        part='torso';
+        aimed=false;
+      }
       if (a.isPlayer) {
         const crit = checked('critical') || opt.crit;
         opt = { ...opt, crit, sure: crit || checked('sure') || opt.sure };
       }
       const start = this.events.length;
       super.attack(a,d,kind,part,atk,aimed,opt);
+      if (hpOnly && !d.isPlayer) this.events[start].health = Math.max(0,d.hp/derive(d).maxHP);
       this.events[start].limb = atk?.part?.[0];
+    }
+    tryGrab(a,d,atk) {
+      if (!hpOnly) super.tryGrab(a,d,atk);
     }
     takeIntent() {
       return checked('pause') ? {type:'paused'} : super.takeIntent();
     }
     intentInfo() {
-      return checked('pause') ? {title:'食屍鬼暫停行動'} : super.intentInfo();
+      if (checked('pause')) return {title:'食屍鬼暫停行動'};
+      const info=super.intentInfo();
+      if(hpOnly && this.intent?.atk && !this.e.stunned) {
+        info.title='食屍鬼'+(this.intent.type==='power'?'蓄力':'準備')+'「'+this.intent.atk.name+'」';
+      }
+      return info;
     }
     finish(f,head) {
       if (!f.isPlayer && checked('endless')) {
@@ -99,6 +126,7 @@
 
   function render() {
     const { p, e, round, grab, moment, over } = fight;
+    if (hpOnly) stage.setHealth(e.hp/derive(e).maxHP);
     const d = derive(p);
     el("status").textContent = Object.values(e.parts).filter(t=>t.state!=="ok").map(t=>t.name+(t.state==="severed"?"已失去":"受損")).join(" · ");
     for(const b of document.querySelectorAll("#demo button, #injuries button")) b.disabled = b.dataset.part!=="restore" && (!!over || e.parts[b.dataset.part]?.state==="severed");
@@ -114,7 +142,7 @@
     target.replaceChildren(...Object.values(e.parts).filter(t => ok(e, t.id)).map(t =>
       new Option(t.name + (t.max ? ' · ' + Math.ceil(t.hp) : ''), t.id)));
     target.value = ok(e, previous) ? previous : 'torso';
-    target.hidden = !!(grab || moment || over);
+    target.hidden = hpOnly || !!(grab || moment || over);
 
     let message, actions;
     if (over) {
@@ -204,5 +232,12 @@
     play(moves);
   };
   el('pause').onchange=render;
-  reset();
+  if (mode==='mesh') {
+    lock(true);
+    const lib=document.createElement('script');
+    lib.src='vendor/three.min.js';
+    lib.onload=()=>{reset();stage.start3D();};
+    lib.onerror=()=>{el('loading').textContent='缺少 vendor/three.min.js，請解壓完整專案。';};
+    document.head.append(lib);
+  } else reset();
 })();

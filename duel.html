@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>墓園地窖 · 戰鬥試煉</title>
 <style>
@@ -58,9 +59,26 @@ article{grid-template-columns:1fr}#gear{grid-template-columns:repeat(3,1fr)}
 body,#stats,button,select{font-size:14px}button,select{padding:8px 6px}
 #gear button{text-align:center}aside{gap:8px;padding:10px}#stats{min-height:0}
 }
+
+.modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.modes a{padding:6px 12px;text-decoration:none;border:1px solid #51412d;background:#15110e}
+.modes a:hover,.modes a[aria-current]{border-color:#e6bf7d;color:#ffe0a4;background:#432917}
+#view{margin-left:auto;align-self:center}
+#view input{vertical-align:middle}
+#fps{color:#a69583;font:12px monospace;align-self:center}
+#note{font-size:14px;color:#ccba9f;margin-bottom:10px}
+[hidden]{display:none!important}
 </style>
 <main>
 <header><div><small>黑暗地牢騎士　／　戰鬥試煉</small><h1>墓園地窖</h1></div><button id="mute" aria-label="音效切換"></button><a href="index.html">返回主遊戲</a></header>
+<div class="modes">
+<a href="?mode=ink" data-mode="ink">Ⅱ　程式繪圖</a>
+<a href="?mode=mesh" data-mode="mesh">Ⅲ　立體模型</a>
+<a href="?mode=hp" data-mode="hp">Ⅳ　油畫・生命制</a>
+<a href="?mode=oil" data-mode="oil">原油畫版</a>
+<label id="view" hidden>視角 <input type="range" min="-48" max="48" value="0" id="angle"></label>
+<span id="fps"></span></div>
+<p id="note"></p>
 <article>
 <section>
 <div id="arena">
@@ -99,6 +117,7 @@ body,#stats,button,select{font-size:14px}button,select{padding:8px 6px}
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/sfx.js"></script>
+<script src="js/duel-model.js"></script>
 <script src="js/duel-stage.js"></script>
 <script src="js/duel.js"></script>
 </html>
