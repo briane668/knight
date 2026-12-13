@@ -228,6 +228,8 @@ function attackCost(f, kind, atk) { return derive(f, weaponFor(f, atk)).atkCost 
 const GRAB_ON = false, BIND_ON = false;
 // 理智系統已取消：sanity() 不再有作用，理智永遠是滿的
 const SAN_ON = false;
+// 舊系統總開關：倒地／補刀／處決（跪下、斬首）、拆法效果、招式削弱與打斷、隨機斷肢。現在只做「紙娃娃身體＋一刀一刀砍斷」，全部關掉
+const OLD_ON = false;
 
 function hitChance(a, d, kind, partId, atk, aimed = true) {
   const wp = weaponFor(a, atk);
@@ -418,7 +420,7 @@ class Combat {
     }
     this.extraAction(pAct, eAct);
     if (!this.over) this.endRound();
-    if (!this.over && !this.grab && this.e.hp > 0 && mods(this.e).legs === 0 && (!this.moment || this.moment.type === 'down')) this.moment = { type: 'execute' };
+    if (OLD_ON && !this.over && !this.grab && this.e.hp > 0 && mods(this.e).legs === 0 && (!this.moment || this.moment.type === 'down')) this.moment = { type: 'execute' };
     if (!this.over) this.intent = this.enemyAction();
   }
 
@@ -530,7 +532,7 @@ class Combat {
       if (!this.over && !e.traits.undead) { e.sta = Math.max(0, e.sta - derive(e).maxSTA * 0.5); this.say(`${e.name}撞得喘不過氣。（耐力大減）`, 'good'); }
       if (!this.over && !this.moment) { this.say(`${e.name}從牆上滑下來，倒在地上。`, 'good'); this.moment = { type: 'down' }; this.fx(e, 'down'); }
     }
-    if (!this.over && !this.grab && this.e.hp > 0 && mods(this.e).legs === 0 && (!this.moment || this.moment.type === 'down')) this.moment = { type: 'execute' };
+    if (OLD_ON && !this.over && !this.grab && this.e.hp > 0 && mods(this.e).legs === 0 && (!this.moment || this.moment.type === 'down')) this.moment = { type: 'execute' };
     if (!this.over) this.intent = this.takeIntent();
   }
 
@@ -798,7 +800,8 @@ class Combat {
     }
 
     const P = d.parts[partId];
-    if (a.isPlayer && this.intent && this.intent.type === 'power' && (partId === 'head' || (this.intent.atk && this.intent.atk.part.includes(partId)))) this.interrupted = true;
+    if (!OLD_ON) {}
+    else if (a.isPlayer && this.intent && this.intent.type === 'power' && (partId === 'head' || (this.intent.atk && this.intent.atk.part.includes(partId)))) this.interrupted = true;
     else if (a.isPlayer && this.intent && this.intent.atk && this.intent.atk.part.includes(partId)) this.weakened = partId; // 砍中牠準備出招的肢體：這招變弱
     const bodyDmg = Math.round(dmg * partDef(partId).body);
     d.hp -= bodyDmg;
@@ -824,7 +827,7 @@ class Combat {
     if (segCut && P.state !== 'severed') this.cripple(a, d, partId, 'slash', wp);
     else if (P.max && P.hp <= 0 && P.state !== 'severed') { if (P.cutT == null) P.cutT = P.lastT ?? 0.3; this.cripple(a, d, partId, type, wp); }
     if (this.over) return;
-    if (a.isPlayer && !d.isPlayer && partId === 'torso' && d.hp > 0 && !fromSlash) this.dismember(a, d, dmg, crit, wp);
+    if (OLD_ON && a.isPlayer && !d.isPlayer && partId === 'torso' && d.hp > 0 && !fromSlash) this.dismember(a, d, dmg, crit, wp);
     if (this.over) return;
     if (d.hp <= 0) return this.finish(d);
     this.enrage(d);
@@ -892,7 +895,7 @@ class Combat {
     this.fx(d, P.state, { part: id });
 
     if (kind === 'head' && P.vital) return this.finish(d, true);
-    const rip = !d.isPlayer && !wasBroken && (d.rip || {})[id];
+    const rip = OLD_ON && !d.isPlayer && !wasBroken && (d.rip || {})[id];
     if (rip) {
       if (rip.fx === 'fatal') { this.say(`${d.name}的頭碎了。牠整個垮了下來。`, 'gore'); return this.finish(d, true); }
       if (rip.fx === 'stun') { d.stunned = true; this.say(`${d.name}重重摔倒，一時爬不起來！`, 'good'); this.fx(d, 'ripstun'); }
@@ -909,7 +912,7 @@ class Combat {
     if (wasBroken) return; // 已經廢掉的部位被斬下，不再重複後果
     const m = mods(d);
     if (kind === 'leg') this.say(m.downed ? `${nm(d)}倒在地上，只能用手拖著身體爬行。` : `${nm(d)}只剩一條腿，搖搖晃晃。`, d.isPlayer ? 'bad' : 'good');
-    if (kind === 'leg' && !d.isPlayer && !this.grab && d.hp > 0) {
+    if (OLD_ON && kind === 'leg' && !d.isPlayer && !this.grab && d.hp > 0) {
       if (m.legs === 0) { this.say(`${d.name}再也站不起來了。牠在你腳邊爬著，等你決定牠怎麼死。`, 'good'); this.moment = { type: 'execute' }; this.fx(d, 'down'); }
       else if (!this.moment) { this.say(`${d.name}摔倒在地！`, 'good'); this.moment = { type: 'down' }; this.fx(d, 'down'); }
     }
@@ -976,7 +979,7 @@ class Combat {
   finish(dead, beheaded) {
     dead.hp = Math.min(dead.hp, 0);
     // 怪物生命歸零：先不死，半跪在地上等你處決（頭被砍掉、或已經在處決中就直接死）
-    if (!dead.isPlayer && !beheaded && !this.executed) {
+    if (OLD_ON && !dead.isPlayer && !beheaded && !this.executed) {
       if (this.moment && this.moment.type === 'execute') return;
       this.moment = { type: 'execute', kneel: true };
       this.say(`${dead.name}撐不住了，雙膝一軟跪倒在你面前，喘著血沫抬頭看你。`, 'good');

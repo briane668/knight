@@ -333,8 +333,8 @@
     document.querySelectorAll('#mo .threat').forEach(g => g.classList.remove('threat'));
     const mo = $('mo'), hr = e.hp / derive(e).maxHP; // 傷越重，喘得越厲害、站不穩
     if (mo) { mo.classList.toggle('w2', hr < 0.6 && hr >= 0.3 && e.hp > 0); mo.classList.toggle('w3', hr < 0.3 && e.hp > 0); }
-    for (const id of combat.over ? [] : combat.threatParts()) document.querySelectorAll(`#mo [data-part="${id}"]`).forEach(g => g.classList.add('threat'));
-    if (!combat.over) document.querySelectorAll('#mo [data-part]').forEach(g => { g.dataset.tip = partTips[g.dataset.part] || ''; });
+    // 紅光提示已取消（舊系統）
+    document.querySelectorAll('#mo [data-part]').forEach(g => { delete g.dataset.tip; }); // 滑過部位的說明已取消（舊系統）
     renderLog();
     const ib = (icon, attrs, tip, k, c = '', label = '') =>
       `<button class="ib${label ? ' wide' : ''}" ${attrs} data-tip="${esc(tip)}" aria-label="${esc(tip.replace(/<[^>]+>/g, ' '))}">${k ? `<span class="k">${k}</span>` : ''}${ICONS.img(icon)}${label ? `<small>${esc(label)}</small>` : (m => m ? `<span class="lb">${m[1]}</span>` : '')(tip.match(/<b>(.*?)<\/b>/))}${c !== '' ? `<span class="c">${c}</span>` : ''}</button>`;
