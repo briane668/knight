@@ -179,7 +179,7 @@ th{color:var(--mute);font-weight:600}
 .jolt{animation:jolt .22s}
 /* 打擊感：怪物被砍中往後縮、重擊踉蹌；畫面閃白 */
 /* 痛苦的臉：被砍中、重傷時張嘴皺眉（human.js 的 .pain） */
-#mo .pain{opacity:0;transition:opacity .25s}#mo .face .glow{filter:blur(2px);animation:eyeg 2.2s ease-in-out infinite}@keyframes eyeg{50%{opacity:.6}}#mo #mob.flinch .face>path,#mo #mob.reel .face>path,#mo.w3 .face>path,#mob.clutch .face>path,#mo #mob.flinch .face>ellipse,#mo #mob.reel .face>ellipse,#mo.w3 .face>ellipse,#mob.clutch .face>ellipse{visibility:hidden}#mo #mob.flinch .snarl,#mo #mob.reel .snarl,#mo.w3 .snarl,#mob.clutch .snarl{opacity:0}
+#mo .pain{opacity:0;transition:opacity .25s}#mo .face .glow{filter:blur(2px);animation:eyeg 2.2s ease-in-out infinite}@keyframes eyeg{50%{opacity:.6}}#mo #mob.flinch .snarl,#mo #mob.reel .snarl,#mo.w3 .snarl,#mob.clutch .snarl{opacity:0}
 #mo #mob.flinch .pain,#mo #mob.reel .pain,#mo.w3 .pain,#mob.clutch .pain{opacity:1;transition:none}
 #mo[class] #mob.flinch{transform-box:fill-box;transform-origin:50% 100%;animation:flinch .3s ease-out}
 #mo[class] #mob.reel{transform-box:fill-box;transform-origin:50% 100%;animation:reel .62s cubic-bezier(.2,.7,.3,1)}

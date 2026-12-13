@@ -133,8 +133,7 @@ FRONT.human = (() => {
         ${fangs(x - mw * 0.9, x + mw * 0.9, y - 2.2, 4.2, 1, 7)}${fangs(x - mw * 0.75, x + mw * 0.75, y + 5, 3.4, -1, 6)}`;
       // 被砍時：不是哀號，是暴怒的吼叫——嘴往兩側咧開、露出牙齦與整排獠牙，眉頭壓成深 V，眼睛燒成紅白色
       const H = 8 * (F.w || 1), W = mw * 1.4;
-      const fury = [-1, 1].map(s => { const cx = hx + ex + s * gap, cy = hy + ey;
-        return `<ellipse cx="${cx}" cy="${cy}" rx="7" ry="5" fill="#ff3a1a" opacity=".55" class="glow"/><ellipse cx="${cx}" cy="${cy}" rx="2.8" ry="2.4" fill="#fffbe8"/>`; }).join('');
+      const fury = ''; // 眼睛永遠是同一雙無神的發光眼，被砍也不變色
       const roar = `${fury}<path d="M${x - W} ${y - 1}L${x - W * 0.55} ${y - 5}L${x} ${y - 3.5}L${x + W * 0.55} ${y - 5}L${x + W} ${y - 1}L${x + W * 0.75} ${y + H}L${x} ${y + H + 1.5}L${x - W * 0.75} ${y + H}Z" fill="#0a0202"/>
         <path d="M${x - W * 0.9} ${y - 1.5}L${x - W * 0.5} ${y - 4.3}L${x} ${y - 2.8}L${x + W * 0.5} ${y - 4.3}L${x + W * 0.9} ${y - 1.5}" stroke="#6a1410" stroke-width="1.6" fill="none"/>
         <ellipse cx="${x}" cy="${y + H * 0.6}" rx="${W * 0.45}" ry="${H * 0.25}" fill="#4a0806"/>
