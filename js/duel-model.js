@@ -210,15 +210,69 @@ function duelModel(ctx, worn, solid) {
   }
   const patina=ctx.createPattern(grain,'repeat');
 
+  // 二維試煉每幀的接觸點與關節共用座標；命中瞬間凍結座標，避免追著後仰的對手移動。
+  const joints = {p:{}, e:{}};
+  const blend = (a,b,t)=>a+(b-a)*t;
+  const smooth = t => .5-.5*Math.cos(Math.PI*Math.max(0,Math.min(1,t)));
+  function footing(x, y, z, phase, distance, lift) {
+    const t=smooth(phase);
+    return [x+distance*t,y-lift*Math.sin(t*Math.PI),z];
+  }
+  function shadow(p,ground,width) {
+    if(solid)return;
+    ctx.save();
+    ctx.globalAlpha=Math.max(.1,1-Math.abs(p[1]-ground)/105);
+    const g=ctx.createRadialGradient(0,0,0,0,0,width);
+    g.addColorStop(0,'#050307ee');g.addColorStop(1,'#05030700');
+    ctx.translate(p[0],ground+55);ctx.scale(1,.16);
+    ctx.fillStyle=g;ctx.fillRect(-width,-width,width*2,width*2);ctx.restore();
+  }
+  function swordPose(state) {
+    const {wind:w,lunge:u,strike:s,recoil:h,dodge:d,guard,breath,death,m,t}=state;
+    const target=m?.contact || joints.e[m?.part] || joints.e.torso || [1410,405];
+    const reach=Math.min(1,Math.max(.16,(target[0]-1100)/450));
+    const step=u*reach;
+    const deep=Math.max(0,(target[1]-550)/400)*step;
+    const hip=[510+step*250-w*48-d*103-h*34,605+step*66+w*37+deep*92+death*326,0];
+    const neck=add(hip,46-w*77+u*96-h*103-d*64-death*311,-269+breath*7+u*30+deep*74+death*283);
+    const head=add(neck,23,-76+death*85);
+    const hands=add(neck,165+u*74-w*30-guard*23,211-w*126-guard*123,52);
+    const follow=smooth((t-.49)/.115)*smooth((.88-t)/.24);
+    hands[1]+=s*Math.max(-185,Math.min(65,target[1]-hands[1]))+follow*58;
+    const angle=Math.atan2(target[1]-hands[1],target[0]-hands[0]);
+    const ang=blend(-.78-w*1.23-guard*.58,angle,s)+follow*(m?.power ? .64 : .38)*s+death*1.27;
+    Object.assign(joints.p,{head,torso:add(neck,18,108),armL:add(neck,79,121),
+      armR:add(neck,-14,97),legL:add(hip,131,143),legR:add(hip,-65,165)});
+    return {hip,neck,head,hands,ang,reach};
+  }
+  function grip(p,angle,metal) {
+    detail(p,()=>{
+      ctx.rotate(angle);
+      const g=metal?grad(41,'#21191a','#b39876','#4d4847','#29252b','#d7c098'):
+        grad(37,'#140a0a','#623922','#39231a');
+      shape('M-32 -16L-19 -31L18 -32L32 -18L30 19L11 33L-30 28Z',g);
+      for(let i=-2;i<=1;i++)shape('M'+(i*14)+' -21l12 -2 3 17 -3 29 -10 1 -4 -22Z',g);
+      shape('M-27 -25L22 -31L31 -20L-3 -8Z',g);
+    });
+  }
   function knight(state) {
     const {wind:w,lunge:u,strike:s,recoil:h,dodge:d,guard,breath,aim,death}=state;
     const steel=worn.body?'steel':'cloth', leg=worn.legs?'steel':'cloth';
-    const hip=[510+u*325-w*48-d*115-h*53,605+u*48+w*18+death*290,0];
-    const neck=add(hip,46-w*87+u*103-h*98-d*70-death*299,-269+breath*6+u*34+death*348);
-    const head=add(neck,23,-76+death*87);
-    const hands=add(neck,165+u*55-w*18-guard*26,211-w*183-guard*105+s*(aim-205),52);
-    const ang=-.81-w*.94+s*(.84+aim*.0016)-guard*.54+death*1.9;
-    const along=(dist,offset=0)=>add(hands,Math.cos(ang)*dist-Math.sin(ang)*offset,Math.sin(ang)*dist+Math.cos(ang)*offset);
+    let hip,neck,head,hands,ang,reach;
+    if(!solid) ({hip,neck,head,hands,ang,reach}=swordPose(state));
+    else {
+      hip=[510+u*325-w*48-d*115-h*53,605+u*48+w*18+death*290,0];
+      neck=add(hip,46-w*87+u*103-h*98-d*70-death*299,-269+breath*6+u*34+death*348);
+      head=add(neck,23,-76+death*87);
+      hands=add(neck,165+u*55-w*18-guard*26,211-w*183-guard*105+s*(aim-205),52);
+      ang=-.81-w*.94+s*(.84+aim*.0016)-guard*.54+death*1.9;
+    }
+    // 舉劍時讓劍身朝景深方向傾斜，保留握柄與護手的長度。
+    const projected=solid ? 534 : Math.min(534,(hands[1]-122)/Math.max(.01,-Math.sin(ang)));
+    const along=(dist,offset=0)=>{
+      if(dist>74)dist=74+(dist-74)*(projected-74)/460;
+      return add(hands,Math.cos(ang)*dist-Math.sin(ang)*offset,Math.sin(ang)*dist+Math.cos(ang)*offset);
+    };
     function arm(side){
       const a=add(neck,-side*35,46,side*116),b=along(side===1?-48:28);
       const elbow=hinge(a,b,156,1);
@@ -241,7 +295,15 @@ function duelModel(ctx, worn, solid) {
     }
     for(const side of [-1,1]){
       const thigh=add(hip,-side*38,0,side*65);
-      const ankle=[512-side*187+u*(side===1?246:324)-d*116,988+side*19-89*Math.sin(u*Math.PI)*(side===-1?1:0),side*90];
+      const ankle=solid?[512-side*187+u*(side===1?246:324)-d*116,988+side*19-89*Math.sin(u*Math.PI)*(side===-1?1:0),side*90]:
+        footing(512-side*187,988+side*19,side*90,side===1?(u-.46)/.54:u/.85,
+          (side===1?155:302)*reach,side===1?30:78);
+      if(!solid){
+        ankle[0]-=d*(side===1?158:45);
+        ankle[1]-=Math.sin(d*Math.PI)*41;
+        if(death) ankle[0]+=death*(side===1?397:213);
+        shadow(ankle,988+side*19,169);
+      }
       const knee=hinge(thigh,ankle,226,-1);
       plate(thigh,knee,63,leg,worn.legs);
       plate(knee,ankle,49,leg,worn.legs);
@@ -305,16 +367,38 @@ function duelModel(ctx, worn, solid) {
         rod(add(p,-10,-17),add(p,8,16),9,8,steel);
       }
     }
-    if(s>.06 && u>.5){
-      trail(hands,ang,534);
+    if(!solid)for(const pos of [-48,25])grip(along(pos),ang,worn.body);
+    if(s>.06 && u>.5 && (solid || state.t<.62)){
+      ctx.save();
+      if(!solid)ctx.globalAlpha=smooth((.62-state.t)/.12);
+      trail(hands,ang,projected);
+      ctx.restore();
     }
   }
   function ghoul(state){
     const {wind:w,lunge:u,strike:s,recoil:h,dodge:d,breath,limb,death,missing,marks,lowered,fallen,clock}=state;
     const crouch=lowered*(1-death);
+    const swing=state.m?.who==='e' && state.m.swing;
+    const target=state.m?.contact || joints.p[state.m?.part] || joints.p.torso || [574,449];
     const hip=[1594-360*u+73*w+95*d+80*h,578+crouch*.74+death*311,0];
     const shoulder=add(hip,-200-126*u+110*w+95*h,-240-36*w+breath*13+u*84+death*184+crouch*.12);
     const skull=add(shoulder,-149-(limb==='head'?u*158:0),52+breath*9+h*47);
+    if(!solid){
+      const crawl=crouch/449, drag=Math.sin(clock*.005)*crawl;
+      hip[0]+=drag*22;
+      shoulder[1]+=crawl*35+drag*12;
+      skull[1]+=crawl*44+drag*21;
+      if(limb==='head' && swing){
+        const x=(target[0]+60-skull[0])*s, y=(target[1]-25-skull[1])*s;
+        skull[0]+=x;skull[1]+=y;
+        shoulder[0]+=x*.64;shoulder[1]+=y*.58;
+      }
+      for(const [v,x,y] of [[hip,1550,963],[shoulder,1197,922],[skull,1031,969]]){
+        v[0]=blend(v[0],x,death);v[1]=blend(v[1],y,death);
+      }
+      joints.e.head=skull;
+      joints.e.torso=add(shoulder,38,45);
+    }
     const flesh='hide';
     function scar(id,p,r) {
       if(!marks.includes(id)&&!missing.has(id))return;
@@ -333,19 +417,38 @@ function duelModel(ctx, worn, solid) {
       const drop=fallen.find(f=>f.part===id);
       if(!drop)return;
       const t=Math.min(1,(clock-drop.start)/515);
+      if(!solid && drop.landed) return draw(...drop.landed);
       if(!drop.pose)drop.pose=[base,middle,end];
       const [a,b,c]=drop.pose;
       const dir=id.endsWith('L')?1:-1;
       const x=b[0]+dir*196*t;
       const y=b[1]+(1015-b[1])*t*t-89*Math.sin(t*Math.PI);
       const land=(p,dx,dy)=>[x+(p[0]-b[0])*(1-t)+dx*t,y+(p[1]-b[1])*(1-t)+dy*t,p[2]];
-      draw(land(a,dir*141,-15),land(b,0,0),land(c,-dir*133,-17));
+      const pose=[land(a,dir*141,-15),land(b,0,0),land(c,-dir*133,-17)];
+      if(!solid){
+        const bounce=26*Math.abs(Math.sin(t*4*Math.PI))*(1-t);
+        for(const p of pose)p[1]-=bounce;
+        if(t===1)drop.landed=pose;
+      }
+      draw(...pose);
     }
     function leg(side){
       const id=side===1?'legL':'legR';
       const a=add(hip,side*46,0,side*75);
       const f=[1590+side*190-u*244+d*99,981+22*side,side*92];
+      if(!solid){
+        const foot=footing(1590+side*190,981+22*side,side*92,
+          side===1?(u-.43)/.57:u/.82,side===1?-192:-346,side===1?39:68);
+        f[0]=blend(foot[0]+d*99,side===1?1930:1828,death);
+        f[1]=foot[1];
+        if(!missing.has(id))shadow(f,981+22*side,176);
+      }
       const k=hinge(a,f,250,1);
+      if(!solid){
+        k[0]=blend(k[0],side===1?1740:1660,death);
+        k[1]=blend(k[1],side===1?921:844,death);
+        joints.e[id]=k;
+      }
       limbPose(id,a,k,f,(a,k,f)=>{
         rod(a,k,74,42,flesh);
         ball(mix(a,k,.42),68,86,flesh);
@@ -362,7 +465,19 @@ function duelModel(ctx, worn, solid) {
       const id=side===1?'armL':'armR', active=limb===id;
       const a=add(shoulder,side*25,47,side*102);
       const f=add(a,-312+side*112-(active?245*s:0),Math.min(937-a[1],307+side*109+18*breath-(active?350*w+235*s:0)),side*23);
+      if(!solid){
+        if(active && swing){
+          f[0]=blend(f[0],target[0]+94,s);
+          f[1]=blend(f[1],target[1]-44,s);
+        }
+        f[0]=blend(f[0],side===1?932:1390,death);
+        f[1]=blend(f[1],976,death);
+      }
       const k=hinge(a,f,255,-1);
+      if(!solid){
+        k[1]=blend(k[1],976,death);
+        joints.e[id]=k;
+      }
       k[1]=Math.min(k[1],960);
       limbPose(id,a,k,f,(a,k,f)=>{
         ball(a,81,84,flesh);
@@ -470,7 +585,7 @@ function duelModel(ctx, worn, solid) {
     ctx.beginPath();ctx.arc(0,0,r,-1.29,0);ctx.arc(0,0,r-36,0,-1.29,true);ctx.fill();
     ctx.restore();
   }
-  return (input)=>{
+  function drawFrame(input){
     const {clock,m,breath,dead,collapse,lowered,args,lunge}=input;
     shine=.074*Math.sin(clock*.004);
     if(solid)for(const obj of set.values())obj.count=0;
@@ -497,4 +612,20 @@ function duelModel(ctx, worn, solid) {
       ctx.drawImage(renderer.domElement,0,0,2100,1150);
     }
   };
+  drawFrame.pick = (x,y,ids) => {
+    let nearest, radius=148;
+    for(const id of ids){
+      const point=joints.e[id];
+      if(!point)continue;
+      const distance=Math.hypot(point[0]-x,point[1]-y);
+      if(distance<radius){nearest=id;radius=distance;}
+    }
+    return nearest;
+  };
+  drawFrame.contact = m => {
+    const body=m.who==='p'?joints.e:joints.p;
+    if(m.result==='block' && m.who==='e')return [765,409];
+    return (body[m.part]||body.torso)?.slice();
+  };
+  return drawFrame;
 }

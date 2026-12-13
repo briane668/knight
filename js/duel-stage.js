@@ -1,6 +1,7 @@
 // 原畫座標 1774 × 887。切片保留原點，關節變換從軀幹向外傳遞。
 function duelStage(canvas, worn, speed, mode) {
   const ctx = canvas.getContext('2d');
+  const ink=mode==='ink';
   const procedural = mode==='ink' || mode==='mesh';
   if(procedural){ canvas.width=1134;canvas.height=621; }
   let model, health=1, fpsStart=0, frames=0;
@@ -176,8 +177,8 @@ function duelStage(canvas, worn, speed, mode) {
     const anchors={head:[1245,390],torso:[1400,401],armL:[1435,522],armR:[1170,577],legL:[1600,769],legR:[1350,751]};
     const [ax,ay] = procedural ? (anchors[part]||anchors.torso) : [px+160,py+207];
     const angle=mode==='mesh'?Number(document.getElementById('angle').value)*Math.PI/180:0;
-    const x=1050+((enemy?ax:570)-1050)*Math.cos(angle);
-    const y=enemy ? Math.min(990,ay+lowered*.87) : 515;
+    const x=move.contact?.[0] ?? 1050+((enemy?ax:570)-1050)*Math.cos(angle);
+    const y=move.contact?.[1] ?? (enemy ? Math.min(990,ay+lowered*.87) : 515);
     const blocked = result==='block', hit = result==='hit';
     if (hit || blocked) {
       flash = crit || sever ? 20 : power ? 12 : 6;
@@ -217,7 +218,13 @@ function duelStage(canvas, worn, speed, mode) {
       frames=0;fpsStart=now;
     }
     const delta = Math.min(60,now-last)*speed();
-    const dt = current?.freeze > 0 ? 0 : delta;
+    let dt = current?.freeze > 0 ? 0 : delta;
+    // 即使幀率低也必須畫出接觸那一幀。
+    if(ink && current && !current.impacted){
+      const remaining=current.start+current.duration*.49-clock;
+      dt=Math.min(dt,Math.max(0,remaining));
+      if(!current.contact)current.contact=model.contact(current);
+    }
     if (current?.freeze > 0) current.freeze-=delta;
     last=now; clock+=dt;
     const m = current;
@@ -227,12 +234,13 @@ function duelStage(canvas, worn, speed, mode) {
       m.swung=true;
       if(m.swing) SFX.swing(m.power);
     }
-    if(m && !m.impacted && t>=.49) {
+    if(m && !m.impacted && t>=.489999) {
       m.impacted=true;
       impact(m);
-      if (m.result==='hit') m.freeze = m.power || m.sever ? 92 : 47;
+      if (m.result==='hit') m.freeze = m.power || m.sever ? (ink?112:92) : 47;
       if(m.death) { dead=m.death; SFX.thud(); }
     }
+    if (ink && m?.freeze>0) dt=0;
     const legs = Number(missing.has('legL'))+Number(missing.has('legR'));
     const floor = [0,167,449][legs];
     lowered += (floor-lowered)*Math.min(1,dt/100);
@@ -240,8 +248,8 @@ function duelStage(canvas, worn, speed, mode) {
     const back=1-ease((t-.65)/.34);
     const wind=ease(t/.3)*(1-ease((t-.3)/.18))*(m?.power?1:.67);
     const lunge=ease((t-.27)/.21)*back;
-    const strike=ease((t-.35)/.19)*back;
-    const recoil=ease((t-.5)/.11)*back;
+    const strike=ink?ease((t-.32)/.17)*ease((.94-t)/.30):ease((t-.35)/.19)*back;
+    const recoil=ink?ease((t-.49)/.085)*ease((.94-t)/.355):ease((t-.5)/.11)*back;
     const breath=reduced.matches?0:Math.sin(clock*.0027);
     const args = who => {
       const acting=m?.who===who && m.swing;
@@ -259,11 +267,12 @@ function duelStage(canvas, worn, speed, mode) {
     const drawPlayer=()=>knight(...args('p'),m?.result==='block'&&m.who==='e'?lunge:0,
       ({head:-25,legL:18,legR:23,armR:-3,armL:-6}[m?.part]??-15)+lowered*.061,breath);
     const drawEnemy=()=>ghoul(...args('e'),breath*1.35,m?.limb);
-    if(model) model({clock,m,breath,dead,collapse,lowered,missing,marks,fallen,args,lunge});
+    if(model) model({clock,t,m,breath,dead,collapse,lowered,missing,marks,fallen,args,lunge});
     else if(m?.who==='p'){drawEnemy();drawPlayer();}else{drawPlayer();drawEnemy();}
     ctx.restore();
     if (m?.swing && m.who==='e' && m.limb!=='head' && t>.35 && t<.62 && !reduced.matches) {
       ctx.save();
+      if(ink && m.contact)ctx.translate(m.contact[0]-570,m.contact[1]-515);
       ctx.globalAlpha = Math.sin((t-.35)/.27*Math.PI);
       for(let i=0;i<3;i++) {
         ctx.beginPath();
@@ -291,13 +300,21 @@ function duelStage(canvas, worn, speed, mode) {
       if(age> (d.spark?360:7500)){drops.splice(i,1);continue;}
       if(d.y<1060){d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=dt*.0027;}
       const floorHit=d.y>=1060;
+      if(ink && !floorHit){
+        ctx.beginPath();
+        ctx.moveTo(d.x,d.y);
+        ctx.lineTo(d.x-d.vx*23,d.y-d.vy*23);
+        ctx.lineWidth=d.r*.87;
+        ctx.strokeStyle=d.spark?'#ffbc45':i%3?'#74090b':'#eb331d';
+        ctx.stroke();
+      }
       oval(d.x,floorHit?1050+d.r*3:d.y,d.r*(floorHit?2.4:1),d.r*(floorHit?.53:1.45),
         d.spark?'#ffda78':floorHit?'#670609bf':i%3?'#880909':'#ce2014');
     }
     if(m?.label && t<.98) {
       ctx.font='bold 64px serif';ctx.textAlign='center';ctx.lineWidth=9;
       ctx.strokeStyle='#1a0909';ctx.fillStyle=m.crit?'#ffbd4a':'#fff1d4';
-      const y=Math.max(180,m.y-35-200*(t-.49));
+      const y=Math.max(180,m.y-(ink?106:35)-200*(t-.49));
       ctx.strokeText(m.label,m.x,y);ctx.fillText(m.label,m.x,y);
     }
     if(m && t>=1) {current=null;m.done();}
@@ -307,6 +324,11 @@ function duelStage(canvas, worn, speed, mode) {
     document.getElementById('loading').textContent='素材載入失敗，請解壓縮完整的 art 資料夾。';
   });
   return {
+    pick(event,ids){
+      const rect=canvas.getBoundingClientRect();
+      return model?.pick((event.clientX-rect.left)*2100/rect.width,
+        (event.clientY-rect.top)*1150/rect.height,ids);
+    },
     start3D(){requestAnimationFrame(frame);},
     setHealth(value){health=value;},
     clear() {
@@ -315,7 +337,7 @@ function duelStage(canvas, worn, speed, mode) {
     },
     play(move) {
       return new Promise(done=>{
-        current={...move,start:clock,duration:move.power?1310:move.swing?960:700,done};
+        current={...move,start:clock,duration:ink?(move.power?1110:move.swing?760:580):(move.power?1310:move.swing?960:700),done};
       });
     }
   };

@@ -12,7 +12,7 @@
   const hpOnly = mode==='hp';
   el('view').hidden = mode!=='mesh';
   el('note').textContent = {
-    ink:'逐幀繪製的全身角色 · 以重擊測試部位破壞。切換版本會重開戰鬥。',
+    ink:'點選食屍鬼的頭、軀幹或關節，再按重擊測試部位破壞。切換版本會重開戰鬥。',
     mesh:'立體關節模型 · 拖動視角觀察裝備與動作。背景固定，切換版本會重開戰鬥。',
     hp:'只看總生命，不指定部位。低於四分之三、二分之一、四分之一時傷勢加重。',
     oil:'原版油畫分層動畫 · 保留部位判定，供比較。'
@@ -21,6 +21,25 @@
     b.hidden = !['restore','dead'].includes(b.dataset.part);
   const stage = duelStage(el('stage'), worn, () => Number(el('speed').value), mode);
   let busy = false;
+  if(mode==='ink'){
+    const canvas=el('stage'), target=el('target'), hint=el('aim');
+    const clear=()=>{hint.hidden=true;canvas.style.cursor='';};
+    function aim(event){
+      if(busy || target.hidden)return clear();
+      const id=stage.pick(event,Array.from(target.options,o=>o.value));
+      if(!id)return clear();
+      if(event.type==='click')target.value=id;
+      canvas.style.cursor='crosshair';
+      hint.textContent=(target.value===id?'◆ ':'◇ ')+target.querySelector('[value="'+id+'"]').text;
+      hint.style.left=Math.max(65,Math.min(canvas.clientWidth-65,event.offsetX))+'px';
+      hint.style.top=Math.max(48,event.offsetY)+'px';
+      hint.hidden=false;
+    }
+    canvas.addEventListener('pointermove',aim);
+    canvas.addEventListener('pointerleave',clear);
+    canvas.addEventListener('click',aim);
+    target.addEventListener('change',clear);
+  }
 
   // 試驗開關只套用在這個子類別，不會影響主線戰鬥。
   class Trial extends Combat {
@@ -71,6 +90,8 @@
 
   function lock(value) {
     busy = value;
+    el('aim').hidden=true;
+    el('stage').style.cursor='';
     for (const node of document.querySelectorAll('nav, #gear, .tools:not(:has(#speed)), .tools input'))
       node.inert = value;
     el('arena').setAttribute('aria-busy',value);

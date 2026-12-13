@@ -12,6 +12,10 @@ const assert=require('node:assert/strict');
     const click=async sel=>{await p.click(sel);await p.waitForSelector('#arena[aria-busy=false]')};
     const act=id=>click('[data-act='+id+']'),part=id=>click('[data-part='+id+']');
     await p.waitForSelector("canvas[data-ready]");
+    const box=await p.locator('#stage').boundingBox();
+    await p.mouse.click(box.x+box.width*.57,box.y+box.height*.35);
+    assert.equal(await p.inputValue('#target'),'head');
+    await p.selectOption('#target','torso');
     for(const [i,id] of ['','head','body','head','legs','head','body','head'].entries()){
       if(id)await click('[data-piece='+id+']');
       await click('[data-demo=attack]');
