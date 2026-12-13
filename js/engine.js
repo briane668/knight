@@ -98,7 +98,7 @@ function makeFighter(src, isPlayer, carry = null) {
   f.hp = d.maxHP; f.sta = d.maxSTA;
   for (const p of PARTS) {
     const o = (src.parts || {})[p.id] || {};
-    const max = p.id === 'torso' ? 0 : Math.round(d.maxHP * (o.hp ?? p.hp));
+    const max = p.id === 'torso' ? (isPlayer || OLD_ON ? 0 : d.maxHP) : Math.round(d.maxHP * (o.hp ?? p.hp));
     f.parts[p.id] = { id: p.id, name: o.name || p.name, max, hp: max, state: 'ok', vital: o.vital ?? p.id === 'head' };
   }
   if (isPlayer) { f.parts.armR.name = '右臂（武器）'; f.parts.armL.name = '左臂'; }
@@ -804,8 +804,11 @@ class Combat {
     else if (a.isPlayer && this.intent && this.intent.type === 'power' && (partId === 'head' || (this.intent.atk && this.intent.atk.part.includes(partId)))) this.interrupted = true;
     else if (a.isPlayer && this.intent && this.intent.atk && this.intent.atk.part.includes(partId)) this.weakened = partId; // 砍中牠準備出招的肢體：這招變弱
     const bodyDmg = Math.round(dmg * partDef(partId).body);
-    d.hp -= bodyDmg;
+    // 每個部位有自己的血：怪物的傷只算在砍到的那塊；怪物的生命就是軀幹的血
+    const perPart = !d.isPlayer && !OLD_ON;
+    if (!perPart) d.hp -= bodyDmg;
     if (P.max) P.hp = Math.max(0, P.hp - dmg);
+    if (perPart) d.hp = d.parts.torso.hp;
     // 分段斷肢：同一段反覆砍，傷累積到門檻就從那裡斷（越末端越細、越容易斷：上臂／大腿 100%、前臂／小腿 70%、手腕／腳踝 45% 部位血量）
     let segCut = false;
     if (P.max && !d.isPlayer && slashT != null && partId !== 'torso' && partId !== 'head' && P.state === 'ok') {
@@ -828,8 +831,12 @@ class Combat {
       d.hp = 0; this.say(`你這一刀從${d.name}的身體中間斜斜穿過去——牠的上半身慢慢滑了下來。`, 'gore'); this.fx(d, 'cleave');
       return this.finish(d, true);
     }
+    if (perPart && partId === 'torso' && P.hp <= 0) { // 軀幹被砍爛就死
+      this.say(`${d.name}的身體被砍開了，牠撐不住、垮了下去。`, 'gore');
+      return this.finish(d, true);
+    }
     if (segCut && P.state !== 'severed') this.cripple(a, d, partId, 'slash', wp);
-    else if (P.max && P.hp <= 0 && P.state !== 'severed') { if (P.cutT == null) P.cutT = P.lastT ?? 0.3; this.cripple(a, d, partId, type, wp); }
+    else if (P.max && P.hp <= 0 && P.state !== 'severed' && partId !== 'torso') { if (P.cutT == null) P.cutT = P.lastT ?? 0.3; this.cripple(a, d, partId, type, wp); }
     if (this.over) return;
     if (OLD_ON && a.isPlayer && !d.isPlayer && partId === 'torso' && d.hp > 0 && !fromSlash) this.dismember(a, d, dmg, crit, wp);
     if (this.over) return;
@@ -962,6 +969,7 @@ class Combat {
       if (f.bleed > 0 && f.talents && f.talents.has('cold')) f.bleed = Math.max(0, f.bleed - 1); // 冷血
       if (f.bleed > 0) {
         f.hp -= f.bleed;
+        if (!f.isPlayer && !OLD_ON) f.hp = f.parts.torso.hp = Math.max(0, f.parts.torso.hp - f.bleed);
         this.say(`${f.name}流血不止（-${f.bleed}）`, f.isPlayer ? 'bad' : 'dim');
         this.fx(f, 'bleed', { n: f.bleed });
         if (f.hp <= 0) return this.finish(f);
