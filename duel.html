@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>墓園地窖 · 戰鬥試煉</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#241c16,#090908 80%);color:#e7d9bd;font:16px/1.5 "Noto Serif TC","Songti TC",serif;min-height:100vh}
+main{width:min(1200px,96%);margin:auto;padding:2vh 0}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin-bottom:14px}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,3vw,34px);letter-spacing:.12em}
+h2{font-size:18px;letter-spacing:.1em;color:#eac584}
+small,a,#stats{color:#bba47f;font-size:14px}
+article{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:12px}
+aside,section{background:#110f0d;border:1px solid #614a32;min-width:0}
+aside{padding:16px;display:flex;flex-direction:column;gap:12px}
+button,select{font:inherit;color:inherit;background:linear-gradient(#2c241d,#18130f);border:1px solid #6d5538;padding:8px 12px;cursor:pointer}
+option{background:#191513}
+button:hover:enabled,select:hover{border-color:#fad78c;color:white}
+button:disabled,select:disabled{opacity:.48;cursor:default}
+button[aria-pressed=true]{color:#ffdda2;border-color:#bd925a;background:#422c19}
+#actions button:first-child{background:linear-gradient(#892f20,#450e0a);border-color:#cd734d}
+#arena{position:relative;aspect-ratio:1.85;isolation:isolate;overflow:hidden;background:#090808}
+#arena:before{content:"";position:absolute;inset:0;background:linear-gradient(#030204eb,transparent 45%,#09060633 76%,#080606),url(art/gates.png) center/cover;filter:saturate(.48) brightness(.65);z-index:-1}
+.figure{position:absolute;bottom:5%;height:74%;aspect-ratio:1;filter:drop-shadow(0 7px 5px #000)}
+.figure img{position:absolute;width:200%;height:100%;left:0;pointer-events:none}
+#hero{left:10%;overflow:hidden;width:auto}
+#hero img{max-width:none;clip-path:polygon(0 0,46.4% 0,46.4% 100%,0 100%)}
+#hero .head{clip-path:polygon(0 0,29% 0,29% 20%,24% 20%,21% 16%,16% 12%,0 12%)}
+#hero .body{clip-path:polygon(0 11.9%,16% 11.9%,21% 15.9%,24% 19.9%,28.9% 19.9%,28.9% 0,46.4% 0,46.4% 51%,26% 51%,20% 47%,14% 43%,0 43%)}
+#hero .legs{clip-path:polygon(0 42.9%,14% 42.9%,20% 46.9%,26% 50.9%,46.4% 50.9%,46.4% 100%,0 100%)}
+#enemy{right:9%;height:72%}
+#enemy img{left:-100%;clip-path:inset(0 0 0 46.6%)}
+.dead{opacity:.25;filter:grayscale(1)}
+.hud{position:absolute;top:4%;width:36%;font-weight:bold;text-shadow:0 2px 4px black}
+#player{left:4%}#monster{right:4%}
+progress{display:block;width:100%;height:10px;appearance:none;background:#251915;border:1px solid #94724e}
+progress::-webkit-progress-bar{background:#251915}
+progress::-webkit-progress-value{background:linear-gradient(#dd5235,#761810)}
+#round{position:absolute;top:4%;left:41%;width:18%;text-align:center;color:#f4cd8a}
+#intent{text-align:center;color:#ffd897;border-block:1px solid #493421;background:#241911;padding:9px}
+nav{padding:12px;flex-wrap:wrap}
+nav>*{flex:auto}
+#gear{display:grid;gap:7px}
+#gear button{text-align:left}
+#stats{min-height:42px}
+#log{height:190px;overflow:auto;flex:auto;max-height:300px;font-size:14px;border-top:1px solid #463629;padding-top:8px;color:#c2b59e}
+#log .round{color:#eec37c;margin-top:8px}
+#log .bad{color:#ea9181}
+#log .good{color:#adcca5}
+#resources{text-align:center;padding-bottom:12px;color:#ccb994}
+@media(max-width:850px){
+article{grid-template-columns:1fr}#gear{grid-template-columns:repeat(3,1fr)}
+#arena{aspect-ratio:1.65}.figure{height:69%}#enemy{height:67%}
+body,#stats,button,select{font-size:14px}button,select{padding:8px 6px}
+#gear button{text-align:center}aside{gap:8px;padding:10px}#stats{min-height:0}
+}
+</style>
+<main>
+<header><div><small>黑暗地牢騎士　／　戰鬥試煉</small><h1>墓園地窖</h1></div><a href="index.html">返回主遊戲</a></header>
+<article>
+<section>
+<div id="arena">
+<div class="figure" id="hero"><img class="head" alt=""><img class="body" alt=""><img class="legs" alt=""></div>
+<div class="figure" id="enemy"><img src="art/duel.png" alt="食屍鬼"></div>
+<div class="hud" id="player"></div><div id="round"></div><div class="hud" id="monster"></div>
+</div>
+<p id="intent" role="status"></p>
+<nav><select id="target" aria-label="攻擊部位"></select><span id="actions" style="display:contents"></span></nav>
+<p id="resources"></p>
+</section>
+<aside>
+<div class="line"><h2>哥德式板甲</h2><button id="reset">重開戰鬥</button></div>
+<div id="gear"></div><small>開戰前可自由換裝。試煉不讀寫存檔。</small>
+<div id="stats"></div>
+<h2>戰鬥紀錄</h2><div id="log" role="log"></div>
+</aside>
+</article>
+</main>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/duel.js"></script>
+</html>

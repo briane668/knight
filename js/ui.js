@@ -1172,6 +1172,7 @@
     $('intro').innerHTML = `<div class="title"><h1>黑暗地牢騎士</h1><p class="tagline">灰燼鎮需要一個騎士。只來了你一個。</p>
       ${saved ? `<button class="go" id="t-cont">繼續（第 ${saved.day} 天・等級 ${saved.hero.lvl}）</button>` : ''}
       <button class="go ${saved ? 'alt' : ''}" id="t-new">新的騎士</button>
+      <a href="duel.html" style="color:#e6c493;text-shadow:0 1px 4px #000">戰鬥試煉 · 哥德式板甲</a>
       ${saved ? '<p class="small">「新的騎士」會蓋掉現在的存檔。</p>' : ''}</div>`;
   }
   let storyAt = 0;
