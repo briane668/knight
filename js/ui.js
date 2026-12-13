@@ -1326,7 +1326,7 @@
       if (!m) continue;
       const inv = m.inverse(), pt = trail.createSVGPoint ? trail.createSVGPoint() : new DOMPoint();
       const loc = samples.filter((_, i) => i % 2 === 0).map(([x, y]) => { pt.x = x; pt.y = y; const q = pt.matrixTransform(inv); return q.x.toFixed(1) + ' ' + q.y.toFixed(1); });
-      pendingCut[id] = { d: 'M' + loc.join('L'), w: 5 + combat.p._slash * 3 };
+      pendingCut[id] = { d: 'M' + loc.join('L'), w: 7 + combat.p._slash * 4 };
     }
     act({ type: 'attack', part });
   });

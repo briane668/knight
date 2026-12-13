@@ -95,11 +95,57 @@ FRONT.human = (() => {
     };
     specs.head.pivot = specs.head.pivot || [0, G.neck];
     const cache = {};
-    // 內層（劃砍原型）：cfg.inner 時，每個部位多一張「剝掉皮之後」的肌肉圖，刀痕的地方用遮罩把皮挖開露出來
+    // 內層（劃砍原型）：cfg.inner 時，每個部位多一張「剝掉皮之後」的解剖圖，刀痕的地方用遮罩把皮挖開露出來。
+    // 形狀全部裁在原本部位的輪廓裡：軀幹是胸肌、肋骨、胸骨、肋間的暗紅肺、肚子裡盤著的腸子；
+    // 手腳是順著肢體的肌肉纖維，中間一根骨頭、關節有骨節；頭是頭骨、眼窩、鼻腔、整排牙。
     const MUSCLE = ['#1e0303', '#3a0605', '#5a0a07', '#7a120a', '#962012', '#b0341e', '#c4502e'];
-    const fiber = (i, j) => ((i * 2 + j) % 5 === 0 ? -2 : (i + j * 3) % 7 === 0 ? 1 : 0);
-    const inner = cfg.inner ? Object.fromEntries(Object.keys(specs).map(id => [id, () => cache['in' + id] ||= render({ ...specs[id], hurt: undefined, detail: undefined,
-      layers: specs[id].layers.map(l => ({ ...l, ramp: MUSCLE, pattern: fiber, bias: 0 })) })])) : null;
+    const DEEP = ['#0e0101', '#1e0303', '#320605', '#4a0a07', '#5e0e09'];
+    const BONE = ['#4a4234', '#7a705c', '#a89c82', '#d0c6aa', '#ece4cc'];
+    const GUT = ['#2a0606', '#5a1410', '#86281e', '#a84434', '#c46a56', '#d88c76'];
+    const fib = (ax, ay) => { const l = Math.hypot(ax, ay) || 1, kx = -ay / l, ky = ax / l; return (i, j) => (Math.floor(i * kx * 1.6 + j * ky * 1.6) % 3 === 0 ? -2 : 0); };
+    const anatomy = (id, spec) => {
+      const base = union(...spec.layers.map(l => l.shape)), clip = f => (x, y) => base(x, y) && f(x, y);
+      const L = (shape, ramp, o = {}) => ({ shape: clip(shape), ramp, ...o });
+      const out = [];
+      if (id === 'torso') {
+        const cy = G.chestY, hw = G.x(30);
+        out.push(L(base, DEEP)); // 胸腔深處
+        // 肺：肋骨後面兩團暗紅
+        out.push(L(union(E(-hw * 0.45, cy + 2, hw * 0.42, 22), E(hw * 0.45, cy + 2, hw * 0.42, 22)), ['#2a0405', '#4a0a0a', '#6a1612', '#7e2018']));
+        // 胸肌：上胸兩片，纖維斜向肩膀
+        [-1, 1].forEach(sx => out.push(L(E(sx * hw * 0.5, cy - 20, hw * 0.55, 11, sx * 0.25), MUSCLE, { pattern: fib(sx, -0.5) })));
+        // 肋骨：從胸骨往兩側、往下彎
+        const ribs = [];
+        for (let k = 0; k < 6; k++) { const y0 = cy - 10 + k * 8.5, w = hw * (0.82 - k * 0.04);
+          [-1, 1].forEach(sx => ribs.push(C(sx * 4, y0, sx * w * 0.6, y0 + 3, 2.4, 2.4), C(sx * w * 0.6, y0 + 3, sx * w, y0 + 9 + k, 2.4, 2)));
+        }
+        out.push(L(union(...ribs, C(0, cy - 22, 0, cy + 34, 3.6, 2.6)), BONE)); // 肋骨＋胸骨
+        // 肚子：肋骨下面盤在一起的腸子
+        // 腸子：一條蛇行盤繞的粗管，每圈之間留暗縫，管上有一節一節的皺褶
+        const gut = [], gw = hw * 0.78;
+        for (let r = 0; r < 4; r++) { const y0 = cy + 40 + r * 9.5, dir = r % 2 ? -1 : 1;
+          gut.push(C(-gw * dir, y0, gw * dir, y0 + 1.5, 4.6, 4.6));
+          if (r < 3) gut.push(E(gw * dir, y0 + 5, 4.6, 6.6)); }
+        out.push(L(union(...gut), GUT, { pattern: (i, j) => (i % 4 === 0 ? -2 : 0) }));
+      } else if (id === 'head') {
+        const [hx, hy] = G.head, [rw, rh] = G.headR;
+        out.push(L(base, MUSCLE, { pattern: fib(0, 1) }));
+        out.push(L(E(hx, hy - 2, rw * 0.9, rh * 0.85), BONE)); // 頭骨
+        out.push(L(union(E(hx - rw * 0.42, hy - 3, 4.6, 4), E(hx + rw * 0.42, hy - 3, 4.6, 4), P([[hx - 2, hy + 1], [hx + 2, hy + 1], [hx, hy + 6]])), DEEP)); // 眼窩、鼻腔
+        const teeth = []; for (let k = -3; k <= 3; k++) teeth.push(C(hx + k * 3, hy + 9, hx + k * 3, hy + 13, 1.2, 1));
+        out.push(L(E(hx, hy + 11, rw * 0.62, 4), DEEP), L(union(...teeth), BONE));
+      } else {
+        const sx = id.endsWith('R') ? -1 : 1, arm = id.startsWith('arm');
+        const a = arm ? G.sh(sx) : G.hip(sx), m = arm ? G.el(sx) : G.knee(sx), b = arm ? G.wr(sx) : G.ankle(sx);
+        out.push(L(base, MUSCLE, { pattern: fib(b[0] - a[0], b[1] - a[1]) }));
+        // 肌肉之間的筋膜縫：兩條暗線
+        out.push(L(union(C(a[0] + 4, a[1] + 6, m[0] + 3, m[1], 0.9), C(m[0] - 3, m[1] + 4, b[0] - 2, b[1], 0.9)), DEEP));
+        const rb = arm ? 2.2 : 2.9;
+        out.push(L(union(C(a[0], a[1] + 3, m[0], m[1], rb, rb * 0.8), E(m[0], m[1], rb * 1.5, rb * 1.3), C(m[0], m[1], b[0], b[1], rb * 0.8, rb * 0.7), E(b[0], b[1], rb * 1.2, rb)), BONE)); // 骨頭與骨節
+      }
+      return { ...spec, hurt: undefined, detail: undefined, layers: out };
+    };
+    const inner = cfg.inner ? Object.fromEntries(Object.keys(specs).map(id => [id, () => cache['in' + id] ||= render(anatomy(id, specs[id]))])) : null;
     // 圖片部位：cfg.img = { 部位: { src, x, y, w, h } }（角色座標，地面 y = 0、面朝 +x）。
     // 有給圖的部位改用圖片，關節、動畫、斷肢照舊；受傷時在 hurt 位置疊一個血洞
     const imgs = typeof cfg.img === 'function' ? cfg.img(G) : (cfg.img || {});
