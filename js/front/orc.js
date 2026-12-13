@@ -50,7 +50,7 @@ FRONT.orcBody = (() => {
 // 獸人：插畫版（img/orc/，見 picture.js）。程式畫的版本留著：FRONT_MON.orcPx
 FRONT_MON.orcPx = (() => {
   const B = FRONT.orcBody;
-  return FRONT.human({ H: 1.12, W: 1.35, scale: 1.0, head: G => B.head(G, 'cap'), torso: B.torso, arm: B.arm, leg: B.leg, weaponR: { key: 'axe', rot: 18, sc: 1.3 } });
+  return FRONT.human({ inner: true, H: 1.12, W: 1.35, scale: 1.0, head: G => B.head(G, 'cap'), torso: B.torso, arm: B.arm, leg: B.leg, weaponR: { key: 'axe', rot: 18, sc: 1.3 } });
 })();
 // 跟插畫同畫風的斧頭：粗黑邊、平塗兩三階、整塊的黑影（握把在 0, 0，刃在上面）
 FRONT.inkAxe = `<g stroke="#0a0806" stroke-width="3.2" stroke-linejoin="round">

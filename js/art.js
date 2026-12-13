@@ -542,6 +542,7 @@ const ART = (() => {
       <path d="M${s * .2} 1.5q-1 ${d * .5} .5 ${d}" stroke="#7d0f0a" stroke-width="1.8" fill="none" stroke-linecap="round" transform="rotate(${-r} ${s * .2} 1.5)"/></g>`;
   }
 
+  let CUTS = {}, cutSeq = 0; // 劃砍原型：怪物身上的刀痕（部位座標），ui.js 用 setCuts 交進來
   function body(def, states = {}, clickable = false, wounds = {}) {
     let out = '', floor = '';
     for (const id of def.order) {
@@ -588,7 +589,18 @@ const ART = (() => {
         out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw"><g style="filter:brightness(.62)">${p.svg}</g>${(wounds[id] || []).map(wound).join('')}${PIX.blocks([[px - 3, py - 3, '#5a0a06', 2, 2]])}</g></g>`;
       } else if (st === 'broken') {
         out += `<g${attrs} transform="rotate(${p.droop} ${px} ${py})"><g class="sw">${p.svg}${(wounds[id] || []).map(wound).join('')}<g opacity=".35">${p.svg.replace(/fill="[^"]*"/g, 'fill="#000"')}</g><circle cx="${px}" cy="${py}" r="7" fill="url(#wound)" stroke="${INK}"/></g></g>`;
-      } else out += `<g${attrs}><g class="sw">${p.alt && id === 'armL' && states.armR === 'severed' ? p.alt : p.svg}${(wounds[id] || []).map(wound).join('')}</g></g>`;
+      } else {
+        let skin = p.alt && id === 'armL' && states.armR === 'severed' ? p.alt : p.svg;
+        const cs = clickable && def.inner && CUTS[id];
+        if (cs && cs.length) {
+          // 劃砍：刀痕的地方皮被挖開，露出底下的肌肉；深的一刀中間露一條骨頭
+          const mid = 'cut' + (++cutSeq), big = 'x="-3000" y="-3000" width="6000" height="6000"';
+          skin = `<mask id="${mid}" maskUnits="userSpaceOnUse" ${big}><rect ${big} fill="#fff"/>${cs.map(c => `<path d="${c.d}" stroke="#000" stroke-width="${c.w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`).join('')}</mask>`
+            + def.inner[id]() + `<g mask="url(#${mid})">${skin}</g>`
+            + cs.map(c => `${c.bone ? `<path d="${c.d}" stroke="#e8dfc8" stroke-width="1.3" stroke-dasharray="5 3" fill="none" opacity=".9"/>` : ''}`).join('');
+        }
+        out += `<g${attrs}><g class="sw">${skin}${(wounds[id] || []).map(wound).join('')}</g></g>`;
+      }
     }
     return { out, floor };
   }
@@ -855,5 +867,5 @@ const ART = (() => {
   }
   // 怪物某個部位的關節與斷肢落點（處決動畫用）
   const monPart = (id, part) => { const p = MON[id]().parts[part]; return p && { pivot: p.pivot || [0, -130], lay: p.lay || [60, 90] }; };
-  return { STAGE, monPart, itemIcon, scene, sceneFront, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
+  return { setCuts: c => { CUTS = c; }, STAGE, monPart, itemIcon, scene, sceneFront, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
 })();

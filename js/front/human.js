@@ -95,6 +95,11 @@ FRONT.human = (() => {
     };
     specs.head.pivot = specs.head.pivot || [0, G.neck];
     const cache = {};
+    // 內層（劃砍原型）：cfg.inner 時，每個部位多一張「剝掉皮之後」的肌肉圖，刀痕的地方用遮罩把皮挖開露出來
+    const MUSCLE = ['#1e0303', '#3a0605', '#5a0a07', '#7a120a', '#962012', '#b0341e', '#c4502e'];
+    const fiber = (i, j) => ((i * 2 + j) % 5 === 0 ? -2 : (i + j * 3) % 7 === 0 ? 1 : 0);
+    const inner = cfg.inner ? Object.fromEntries(Object.keys(specs).map(id => [id, () => cache['in' + id] ||= render({ ...specs[id], hurt: undefined, detail: undefined,
+      layers: specs[id].layers.map(l => ({ ...l, ramp: MUSCLE, pattern: fiber, bias: 0 })) })])) : null;
     // 圖片部位：cfg.img = { 部位: { src, x, y, w, h } }（角色座標，地面 y = 0、面朝 +x）。
     // 有給圖的部位改用圖片，關節、動畫、斷肢照舊；受傷時在 hurt 位置疊一個血洞
     const imgs = typeof cfg.img === 'function' ? cfg.img(G) : (cfg.img || {});
@@ -144,7 +149,7 @@ FRONT.human = (() => {
     const lay = { armR: [-60, -95], armL: [60, 95], legR: [-60, -85], legL: [60, 85], head: [50, 160], ...(cfg.lay || {}) };
     const part = (id, pre = '', post = '') => ({ svg: pre + px(id, false) + post, px: d => pre + px(id, !!d) + post, pivot: specs[id].pivot, droop: id.startsWith('arm') ? (id === 'armR' ? 30 : -30) : 0, lay: lay[id] });
     const def = {
-      pixel: true, front: true, scale: cfg.scale || 1, geo: G, specs, // geo／specs 給對位工具用（tools/img-parts.js）
+      pixel: true, front: true, scale: cfg.scale || 1, geo: G, specs, inner, // geo／specs 給對位工具用（tools/img-parts.js）
       order: cfg.order || ['legR', 'legL', 'torso', 'armR', 'armL', 'head'],
       parts: {
         legR: part('legR'), legL: part('legL'), torso: { svg: px('torso', false), px: d => px('torso', !!d) },

@@ -7,7 +7,7 @@
 
   // 暫時只開放有血肉的對手；墮落騎士、骷髏衛兵的資料保留，之後要開再加回來
   const OPEN_FOES = ['ghoul', 'goblin', 'zombie', 'orc', 'cultist', 'butcher', 'bishop', 'skeleton', 'hound', 'doctor', 'ringer', 'gargoyle', 'warorc'];
-  let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} };
+  let build, foe = 'ghoul', town = null, tab = 'board', run = null, gear = null, room = null, combat = null, power = false, shownLog = 0, blood = [], hover = null, wounds = { p: {}, e: {} }, cuts = {}, pendingCut = null;
 
   function loadBuild(saved) {
     const b = JSON.parse(JSON.stringify(DEFAULT_BUILD));
@@ -158,7 +158,7 @@
     combat = new Combat({ attrs: run.attrs, eq: drawEq(gear) }, id, mon, run);
     combat.node = node;
     $('scene').dataset.arena = node.arena || '';
-    power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} }; if ($('lens')) $('lens').innerHTML = '';
+    power = false; shownLog = 0; blood = []; hover = null; wounds = { p: {}, e: {} }; cuts = {}; pendingCut = null; ART.setCuts(cuts); if ($('lens')) $('lens').innerHTML = '';
     only('fight'); // 兩個 SVG 共用 pattern id，隱藏的那份必須移除
     $('where').textContent = `${REGIONS[run.region].name}・第 ${run.row + 1}/${RUN_ROWS} 間・${ROOMS[node.type].name}${node.arena ? '・' + ARENAS[node.arena].name : ''}`;
     $('log').innerHTML = '';
@@ -291,6 +291,7 @@
         const low = pt.id === 'torso' ? f.hp < derive(f).maxHP * 0.5 : pt.state === 'fractured' || (pt.state === 'ok' && pt.hp < pt.max * 0.5);
         const g = b.querySelector(`[data-part="${pt.id}"] > .sw`);
         if (!low || !g || g.querySelector('.crk') || g.dataset.notched) return;
+        if (who === 'e' && (cuts[pt.id] || []).length) return; // 有刀痕的部位：皮已經被剖開，不再換成破口圖
         if (who === 'p' || ART.isPixel(combat.monsterId)) { // 像素角色：重畫成有破口的像素圖
           g.innerHTML = (who === 'p' ? ART.knightPartSvg(pEq(), pt.id, true) : ART.partSvg(combat.monsterId, pt.id, true, mEq())) + (wounds[who][pt.id] || []).map(ART.wound).join('');
           g.dataset.notched = '1';
@@ -542,7 +543,7 @@
   }
   // 手臂剛被砍斷：另一隻手摀住斷口、臉痛到扭曲，過一會兒才放開（每條斷臂只演一次）
   // 測試用：tools 可以直接摸到戰鬥狀態與幾個畫面函式
-  window._dbg = { get combat() { return combat; }, clutch: () => clutch(), render: () => renderScene() };
+  window._dbg = { get combat() { return combat; }, get cuts() { return cuts; }, get pend() { return pendingCut; }, clutch: () => clutch(), render: () => renderScene() };
   async function clutch() {
     if (!combat || combat.over || VIEW !== 'front') return;
     const P = combat.e.parts, cut = ['armR', 'armL'].find(a => P[a] && P[a].state === 'severed' && !(combat._clutch || {})[a]);
@@ -1177,6 +1178,11 @@
         } };
         function land() {
         if (arm) armorFx(def, arm, spot(def, arm.part), dir, ev.power);
+        if (def === 'e' && pendingCut && hits.length) {
+          for (const [id, c] of Object.entries(pendingCut)) (cuts[id] ||= []).push({ ...c, bone: crit || sevNow });
+          pendingCut = null;
+          if (!hits.some(x => /severed|broken/.test(x.kind))) renderScene();
+        }
         const cut = sevNow && grabLimb(def, (hits.find(x => x.kind === 'severed') || {}).part || part);
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         if (cut) pending.push(dropLimb(def, cut));
@@ -1270,10 +1276,65 @@
     act({ type: power ? 'power' : 'attack' }); // 不選部位：引擎依武器自動挑
   }
 
+  // ── 劃砍：滑鼠（或手指）在怪物身上劃一刀 ─────────────────
+  // 劃過哪個部位就砍哪裡（頭優先，其次劃過最多的部位）；劃得越快越重（×0.85–1.2）。
+  // 命中時，劃過的每個部位都在皮上留下刀痕（ART 的 CUTS，部位座標）。
+  let slash = null;
+  const trail = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  trail.id = 'slash'; document.body.appendChild(trail);
+  const canSlash = () => combat && !combat.over && !busy && !combat.grab && !combat.moment && document.getElementById('mob');
+  $('fight').addEventListener('pointerdown', e => {
+    if (e.button || e.target.closest('button, .dock, .hud, #log') || !canSlash()) return;
+    slash = { pts: [[e.clientX, e.clientY, performance.now()]] };
+    e.preventDefault();
+  });
+  window.addEventListener('pointermove', e => {
+    if (!slash) return;
+    const l = slash.pts[slash.pts.length - 1];
+    if (Math.hypot(e.clientX - l[0], e.clientY - l[1]) < 4) return;
+    slash.pts.push([e.clientX, e.clientY, performance.now()]);
+    trail.innerHTML = `<polyline points="${slash.pts.slice(-14).map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
+  });
+  window.addEventListener('pointerup', () => {
+    const s = slash; slash = null;
+    if (!s) return;
+    trail.innerHTML = `<polyline points="${s.pts.map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
+    requestAnimationFrame(() => trail.firstChild && trail.firstChild.classList.add('fade'));
+    setTimeout(() => { if (!slash) trail.innerHTML = ''; }, 260);
+    const pts = s.pts; if (pts.length < 2 || !canSlash()) return;
+    let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (len < 40) return;
+    // 沿著刀痕取樣，看劃過哪些部位
+    const count = {}, samples = [];
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5));
+      for (let k = 0; k <= n; k++) samples.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]);
+    }
+    for (const [x, y] of samples) {
+      const g = document.elementsFromPoint(x, y).map(el => el.closest && el.closest('#mo [data-part]')).find(Boolean);
+      if (g) count[g.dataset.part] = (count[g.dataset.part] || 0) + 1;
+    }
+    const ids = Object.keys(count).filter(id => combat.e.parts[id] && combat.e.parts[id].state !== 'severed');
+    if (!ids.length) return; // 沒劃到怪物：不算出手
+    const part = count.head >= 3 && ids.includes('head') ? 'head' : ids.sort((a, b) => count[b] - count[a])[0];
+    const speed = len / Math.max(60, pts[pts.length - 1][2] - pts[0][2]); // px/ms
+    combat.p._slash = Math.max(0.85, Math.min(1.2, 0.85 + speed * 0.18));
+    // 換成每個部位自己的座標，命中時刻在皮上
+    pendingCut = {};
+    for (const id of ids) {
+      const sw = document.querySelector(`#mob [data-part="${id}"] > .sw`), m = sw && sw.getScreenCTM();
+      if (!m) continue;
+      const inv = m.inverse(), pt = trail.createSVGPoint ? trail.createSVGPoint() : new DOMPoint();
+      const loc = samples.filter((_, i) => i % 2 === 0).map(([x, y]) => { pt.x = x; pt.y = y; const q = pt.matrixTransform(inv); return q.x.toFixed(1) + ' ' + q.y.toFixed(1); });
+      pendingCut[id] = { d: 'M' + loc.join('L'), w: 5 + combat.p._slash * 3 };
+    }
+    act({ type: 'attack', part });
+  });
+
   $('fight').addEventListener('click', e => {
     const b = e.target.closest('button');
     const g = e.target.closest('#mo [data-part]');
-    if (g && !b) return strike(g.dataset.part);
+    if (g && !b) { if (combat && combat.moment && combat.moment.type === 'execute') strike(g.dataset.part); return; }
     if (!b || b.disabled) return;
     if (b.dataset.tgt) strike(b.dataset.tgt);
     else if (b.dataset.atk) strike();

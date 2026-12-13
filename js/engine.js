@@ -710,6 +710,7 @@ class Combat {
 
   // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
   attack(a, d, kind, partId, atk, aimed, opt = {}) {
+    const slashK = a._slash || 1; a._slash = null; // 劃砍原型：劃得越快越重
     // 沒指定部位就自動挑（排除已經斷掉的）；主角依武器偏好部位
     if (!partId || !d.parts[partId] || d.parts[partId].state === 'severed') {
       aimed = false;
@@ -774,7 +775,7 @@ class Combat {
       * (a.talents.has('martyrdom') && a.hp < derive(a).maxHP * 0.3 ? 1.3 : 1) * (evilD && a.talents.has('cls_inq') ? 1.15 : 1) * (rev ? 1.5 : 1);
     const ar = ARENAS[a.arena] || {};
     const arMult = (!a.isPlayer && ar.dmg || 1) * (!a.isPlayer && ar.holy && (a.traits.undead || a.traits.unholy) ? ar.holy : 1);
-    const raw = (a.ripRage ? 1.3 : 1) * (a.ripWeak ? 0.6 : 1) * arMult * spMult * (a.relics && a.relics.has('holywater') && d.traits.undead ? 1 + 3 / Math.max(4, A.dmg) : 1) * (a.talents.has('limbs') && limbHit ? 1.2 : 1) * A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
+    const raw = slashK * (a.ripRage ? 1.3 : 1) * (a.ripWeak ? 0.6 : 1) * arMult * spMult * (a.relics && a.relics.has('holywater') && d.traits.undead ? 1 + 3 / Math.max(4, A.dmg) : 1) * (a.talents.has('limbs') && limbHit ? 1.2 : 1) * A.dmg * rnd(0.8, 1.2) * pw * (exhausted ? 0.6 : 1) * ma.dmgMult * (opt.mult || 1) * (crit ? 1.5 : 1);
     if (block > 0 && roll(block)) {
       this.say(fill(pick(T.block), a, d, partId, wp), 'dim');
       if (!d.traits.undead) d.sta = Math.max(0, d.sta - raw * 0.4);
