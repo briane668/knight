@@ -710,7 +710,7 @@ class Combat {
 
   // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
   attack(a, d, kind, partId, atk, aimed, opt = {}) {
-    const slashK = a._slash || 1; a._slash = null; // 劃砍原型：劃得越快越重
+    const slashK = a._slash || 1, fromSlash = !!a._slash, slashT = a._slashT; a._slash = null; a._slashT = null; // 劃砍：劃得越快越重；slashT 是刀落在肢體哪一段（0 肩／髖 → 3 手／腳尖）
     // 沒指定部位就自動挑（排除已經斷掉的）；主角依武器偏好部位
     if (!partId || !d.parts[partId] || d.parts[partId].state === 'severed') {
       aimed = false;
@@ -803,6 +803,15 @@ class Combat {
     const bodyDmg = Math.round(dmg * partDef(partId).body);
     d.hp -= bodyDmg;
     if (P.max) P.hp = Math.max(0, P.hp - dmg);
+    // 分段斷肢：同一段反覆砍，傷累積到門檻就從那裡斷（越末端越細、越容易斷：上臂／大腿 100%、前臂／小腿 70%、手腕／腳踝 45% 部位血量）
+    let segCut = false;
+    if (P.max && !d.isPlayer && slashT != null && partId !== 'torso' && partId !== 'head' && P.state === 'ok') {
+      const seg = Math.max(0, Math.min(2, Math.floor(slashT)));
+      P.segs = P.segs || [0, 0, 0];
+      P.segs[seg] += dmg;
+      P.lastT = slashT;
+      if (P.segs[seg] >= P.max * [1, 0.7, 0.45][seg]) { P.cutT = slashT; segCut = true; }
+    }
     let line = fill(atk && atk.hit ? atk.hit : pick(T[type]), a, d, partId, wp) + (crit ? '，正中護甲縫隙！' : '。');
     line += d.isPlayer ? ` ${severity(dmg, D.maxHP)}（-${dmg}）` : ` ${severity(dmg, D.maxHP)}`; // 你看不到怪物的數字，只看得到傷
     this.say(line, d.isPlayer ? 'hurt' : 'hit');
@@ -812,9 +821,10 @@ class Combat {
     if (d.isPlayer && dmg >= D.maxHP * 0.15) this.sanity(d, -4, pick(['你感覺到溫熱的血流進盔甲裡。', '痛楚讓你眼前發白。']));
     if (d.isPlayer && partId === 'head') this.sanity(d, -4, '你的耳朵嗡嗡作響。');
 
-    if (P.max && P.hp <= 0 && P.state !== 'severed') this.cripple(a, d, partId, type, wp);
+    if (segCut && P.state !== 'severed') this.cripple(a, d, partId, 'slash', wp);
+    else if (P.max && P.hp <= 0 && P.state !== 'severed') { if (P.cutT == null) P.cutT = P.lastT ?? 0.3; this.cripple(a, d, partId, type, wp); }
     if (this.over) return;
-    if (a.isPlayer && !d.isPlayer && partId === 'torso' && d.hp > 0) this.dismember(a, d, dmg, crit, wp);
+    if (a.isPlayer && !d.isPlayer && partId === 'torso' && d.hp > 0 && !fromSlash) this.dismember(a, d, dmg, crit, wp);
     if (this.over) return;
     if (d.hp <= 0) return this.finish(d);
     this.enrage(d);
@@ -867,7 +877,7 @@ class Combat {
     const pool = ['armR', 'armL', 'legR', 'legL'].filter(id => d.parts[id] && d.parts[id].max && d.parts[id].state === 'ok');
     if (!pool.length) return;
     const id = pick(pool);
-    d.parts[id].hp = 0;
+    d.parts[id].hp = 0; d.parts[id].cutT = 0.3 + Math.random() * 2.4;
     this.cripple(a, d, id, 'slash', wp);
   }
   cripple(a, d, id, type, wp) {

@@ -542,6 +542,20 @@ const ART = (() => {
       <path d="M${s * .2} 1.5q-1 ${d * .5} .5 ${d}" stroke="#7d0f0a" stroke-width="1.8" fill="none" stroke-linecap="round" transform="rotate(${-r} ${s * .2} 1.5)"/></g>`;
   }
 
+  let SEV = {}, REST = {}; // 分段斷肢：SEV[部位] = 斷在肢體哪裡（0–3）；REST[部位] = 物理模擬停下來的位置 { x, y, a }
+  // 肢體的軸線（部位座標）：手是 肩→肘→腕→手掌尖，腳是 髖→膝→踝→腳底
+  const limbAxis = (def, id) => {
+    const G = def.geo; if (!G || !/^(arm|leg)/.test(id)) return null;
+    const s = id.endsWith('R') ? -1 : 1;
+    if (id.startsWith('arm')) { const w = G.wr(s), h = G.hand(s); return [G.sh(s), G.el(s), w, [h[0] + (h[0] - w[0]) * 1.2, h[1] + (h[1] - w[1]) * 1.2]]; }
+    const k = G.ankle(s); return [G.hip(s), G.knee(s), k, [k[0] + s * 4, k[1] + 12]];
+  };
+  // 軸線上第 t 段的位置與方向
+  const axisAt = (ax, t) => { const i = Math.max(0, Math.min(2, Math.floor(t))), f = Math.max(0, Math.min(1, t - i)), A = ax[i], B = ax[i + 1];
+    const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1; return { x: A[0] + dx * f, y: A[1] + dy * f, dx: dx / l, dy: dy / l }; };
+  // 切面：side = 1 留靠身體那半，-1 留斷下來那半
+  const halfPlane = (c, side) => { const nx = -c.dy * 500, ny = c.dx * 500, bx = -c.dx * 500 * side, by = -c.dy * 500 * side;
+    return `${c.x + nx},${c.y + ny} ${c.x - nx},${c.y - ny} ${c.x - nx + bx},${c.y - ny + by} ${c.x + nx + bx},${c.y + ny + by}`; };
   let CUTS = {}, cutSeq = 0; // 劃砍原型：怪物身上的刀痕（部位座標），ui.js 用 setCuts 交進來
   function body(def, states = {}, clickable = false, wounds = {}) {
     let out = '', floor = '';
@@ -570,6 +584,16 @@ const ART = (() => {
         floor += `<g class="limb" data-limb="${id}" data-lx="${px + dx}" data-lr="${rot}"><ellipse cx="${px + dx}" cy="-3" rx="30" ry="7" fill="#3a0806" opacity=".95"/>
           <g class="lb" transform="translate(${px + dx} -8) rotate(${rot}) translate(${-px} ${-py})">${p.svg}${def.stump ? def.stump(px, py, rr + 180) : pxStump}</g></g>`;
         out += `<g${attrs}><g class="sw">${def.hole && def.hole[id] || ''}${stump}${def.pixel ? '' : `<path d="M${px} ${py + 6}q-3 14 0 28M${px + 5} ${py + 5}q5 18 2 40" stroke="#7d0f0a" stroke-width="3" fill="none" stroke-linecap="round"/>`}</g></g>`;
+      } else if (st === 'severed' && def.pixel && limbAxis(def, id)) {
+        // 分段斷肢：從刀落下的地方切開，身上留靠近身體的那截，斷下來那截躺在地上（物理模擬停下的位置）
+        const ax = limbAxis(def, id), c = axisAt(ax, SEV[id] ?? 0), P = PIX.PX, X = PIX.snap(c.x), Y = PIX.snap(c.y);
+        const k1 = 'sv' + (++cutSeq), k2 = 'sv' + (++cutSeq), end = ax[3];
+        const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - P, '#8e170c', 2, 2], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1], [X, Y + 2 * P, '#7d0f0a', 1, 3]]);
+        const r = REST[id] || { x: c.x + (p.lay ? p.lay[0] : 60) * 0.7, y: -6, a: (p.lay ? p.lay[1] : 90) };
+        floor += `<g class="limb" data-limb="${id}">${PIX.blocks([[r.x - 24, -6, '#3a0806', 16, 2], [r.x - 12, -9, '#5a0a06', 8, 1]])}
+          <g class="lb" transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)}) rotate(${r.a.toFixed(1)}) translate(${-c.x} ${-c.y})"><clipPath id="${k2}"><polygon points="${halfPlane(c, -1)}"/></clipPath><g clip-path="url(#${k2})">${p.svg}</g>${stump}</g></g>`;
+        const gush = [0, 1, 2, 3].map(i => `<rect class="gush" x="${X + (i - 1.5) * P}" y="${Y}" width="${P}" height="${P}" fill="${i % 2 ? '#b0160c' : '#8a0e08'}" style="animation-delay:-${i * 230}ms;--gx:${((i - 1.5) * 9).toFixed(0)}px"/>`).join('');
+        out += `<g${attrs}><g class="sw"><clipPath id="${k1}"><polygon points="${halfPlane(c, 1)}"/></clipPath><g clip-path="url(#${k1})">${p.svg}</g>${stump}${gush}</g></g>`;
       } else if (st === 'severed' && def.pixel) {
         const [dx, rot] = p.lay, P = PIX.PX, X = PIX.snap(px), Y = PIX.snap(py);
         const stump = PIX.blocks([[X - 2 * P, Y - P, '#2a0402', 4, 3], [X - P, Y - 2 * P, '#2a0402', 2, 5], [X - P, Y - P, '#8e170c', 2, 3], [X - 2 * P, Y, '#5a0a06', 1, 1], [X, Y - P, '#e8dfc8', 1, 1], [X - P, Y, '#e8dfc8', 1, 1],
@@ -596,8 +620,7 @@ const ART = (() => {
           // 劃砍：刀痕的地方皮被挖開，露出底下的肌肉；深的一刀中間露一條骨頭
           const mid = 'cut' + (++cutSeq), big = 'x="-3000" y="-3000" width="6000" height="6000"';
           skin = `<mask id="${mid}" maskUnits="userSpaceOnUse" ${big}><rect ${big} fill="#fff"/>${cs.map(c => `<path d="${c.d}" stroke="#000" stroke-width="${c.w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`).join('')}</mask>`
-            + def.inner[id]() + `<g mask="url(#${mid})">${skin}</g>`
-            + cs.map(c => `${c.bone ? `<path d="${c.d}" stroke="#e8dfc8" stroke-width="1.3" stroke-dasharray="5 3" fill="none" opacity=".9"/>` : ''}`).join('');
+            + def.inner[id]() + `<g mask="url(#${mid})">${skin}</g>`;
         }
         out += `<g${attrs}><g class="sw">${skin}${(wounds[id] || []).map(wound).join('')}</g></g>`;
       }
@@ -867,5 +890,5 @@ const ART = (() => {
   }
   // 怪物某個部位的關節與斷肢落點（處決動畫用）
   const monPart = (id, part) => { const p = MON[id]().parts[part]; return p && { pivot: p.pivot || [0, -130], lay: p.lay || [60, 90] }; };
-  return { setCuts: c => { CUTS = c; }, STAGE, monPart, itemIcon, scene, sceneFront, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
+  return { setCuts: c => { CUTS = c; }, setSev: (v, r) => { SEV = v; REST = r; }, limbAxis, axisAt, halfPlane, STAGE, monPart, itemIcon, scene, sceneFront, doll, wound, crack, notch, isPixel, partSvg, knightPartSvg };
 })();
