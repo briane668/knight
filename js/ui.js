@@ -1368,7 +1368,7 @@
   }
   $('fight').addEventListener('pointerdown', e => {
     if (e.button || e.target.closest('button, .dock, .hud, #log') || !canSlash() || !ready) return;
-    slash = { pts: [[e.clientX, e.clientY, performance.now()]] };
+    slash = { pts: [[e.clientX, e.clientY, performance.now()]], budget: cutDepth() };
     aimTo(e.clientX, e.clientY);
     e.preventDefault();
   });
@@ -1380,6 +1380,14 @@
     aimTo(e.clientX, e.clientY);
     trail.innerHTML = `<polyline points="${slash.pts.slice(-10).map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
   });
+  // 一刀能砍多深（怪物身上的長度，換成螢幕像素）：刀是從側面砍進一個立體的身體，砍進去就停住，不會一刀把整隻劈開。
+  // 看武器（基礎傷害、重量、雙手）與力量：長劍大約砍穿手臂再進身體一點，雙手巨劍能砍進半個身體。
+  function cutDepth() {
+    const w = WEAPONS[drawEq(gear).weapon] || {}, str = combat.p.attrs.str || 10;
+    const local = Math.max(14, 10 + (w.base || 6) * 2.5 + (w.weight || 1) * 6 + (str - 10) * 1.5 + (w.hands === 2 ? 12 : 0));
+    const m = document.getElementById('mob') && document.getElementById('mob').getScreenCTM();
+    return local * (m ? Math.hypot(m.a, m.b) : 1);
+  }
   // 刀劃過怪物就砍下去：刀痕穿過怪物、從另一邊出來的當下就出手（不用等放開）；停在牠身上放開也算砍
   const fadeTrail = pts => {
     trail.innerHTML = `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
@@ -1393,15 +1401,16 @@
     const [x, y] = s.pts[s.pts.length - 1], [px, py] = s.pts[s.pts.length - 2];
     if (onMon(x, y)) { s.touched = true; s.over = (s.over || 0) + Math.hypot(x - px, y - py); }
     else if (s.touched) return cutNow();
+    if (s.over >= s.budget) cutNow(); // 刀砍到底、卡住了：當下出手
   });
-  function cutNow() { const s = slash; slash = null; fadeTrail(s.pts); if (!strikeSlash(s.pts)) back(); }
+  function cutNow() { const s = slash; slash = null; fadeTrail(s.pts); if (!strikeSlash(s.pts, s.budget)) back(); }
   window.addEventListener('pointerup', () => {
     const s = slash; slash = null;
     if (!s) return;
     fadeTrail(s.pts);
-    if (!strikeSlash(s.pts)) { SFX.swing(false); back(); } // 放開時還沒碰到怪物：揮空
+    if (!strikeSlash(s.pts, s.budget)) { SFX.swing(false); back(); } // 放開時還沒碰到怪物：揮空
   });
-  function strikeSlash(pts) {
+  function strikeSlash(pts, budget = 1e9) {
     if (pts.length < 2 || !canSlash()) return false;
     let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     if (len < 30) return false;
@@ -1412,11 +1421,18 @@
       for (let k = 0; k <= n; k++) samples.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]);
     }
     // 每個取樣點：最上層是哪個部位（算砍哪裡），以及底下疊著哪些部位（算每個部位自己的輪廓進出點）
-    const stack = samples.map(([x, y]) => [...new Set(document.elementsFromPoint(x, y).map(el => el.closest && el.closest('#mo [data-part]')).filter(Boolean).map(g => g.dataset.part))]);
+    let stack = samples.map(([x, y]) => [...new Set(document.elementsFromPoint(x, y).map(el => el.closest && el.closest('#mo [data-part]')).filter(Boolean).map(g => g.dataset.part))]);
+    // 刀砍進去就停：從碰到怪物那一點開始，在牠身上走滿 budget 就截斷，後面的刀痕不算
+    let first = stack.findIndex(ids => ids.length), used = 0, cut = samples.length;
+    for (let i = Math.max(1, first + 1); first >= 0 && i < samples.length; i++) {
+      if (stack[i].length || stack[i - 1].length) used += Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]);
+      if (used >= budget) { cut = i + 1; break; }
+    }
+    samples.length = cut; stack = stack.slice(0, cut);
     stack.forEach(ids => { if (ids[0]) count[ids[0]] = (count[ids[0]] || 0) + 1; });
     const ids = Object.keys(count).filter(id => combat.e.parts[id] && combat.e.parts[id].state !== 'severed');
     if (!ids.length) return false; // 沒砍到怪物，不算出手
-    const part = count.head >= 3 && ids.includes('head') ? 'head' : ids.sort((a, b) => count[b] - count[a])[0];
+    const part = first >= 0 && ids.includes(stack[first][0]) ? stack[first][0] : ids.sort((a, b) => count[b] - count[a])[0]; // 砍中的是刀最先碰到的部位
     const speed = len / Math.max(60, pts[pts.length - 1][2] - pts[0][2]); // px/ms
     combat.p._slash = Math.max(0.85, Math.min(1.2, 0.85 + speed * 0.18));
     // 換成每個部位自己的座標，命中時刻在皮上；砍手腳時順便算出刀落在肢體哪一段
