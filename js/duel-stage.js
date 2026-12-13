@@ -1,12 +1,13 @@
 // 原畫座標 1774 × 887。切片保留原點，關節變換從軀幹向外傳遞。
 function duelStage(canvas, worn, speed, mode) {
   const ctx = canvas.getContext('2d');
+  const chapter=mode==='chapter';
   const ink=mode==='ink'||mode==='front';
   const camera=document.getElementById('camera');
   const procedural = ink || mode==='mesh';
   if(procedural){ canvas.width=1134;canvas.height=621; }
   let model, health=1, fpsStart=0, frames=0;
-  const images = procedural ? [] : ['duel','padded','rig','liner'].map(name => {
+  const images = procedural ? [] : ['duel','padded','rig','liner',...(chapter?['cantor','ossuary']:[])].map(name => {
     const img = new Image();
     img.src = 'art/' + name + '.png';
     return img;
@@ -157,7 +158,7 @@ function duelStage(canvas, worn, speed, mode) {
       ctx.restore();
     }
     claw('armL',1364,166,-18);
-    if (mode==='hp') {
+    if (mode==='hp'||chapter) {
       for(let i=0;i<3;i++) if (health <= .75-i*.25) {
         const [x,y]=[[1400,165],[1120,113],[1460,265]][i];
         wound(x,y,26+i*5);
@@ -267,7 +268,28 @@ function duelStage(canvas, worn, speed, mode) {
     if (!canvas.dataset.ready) canvas.dataset.ready="true";
     flash *= Math.exp(-dt/75);
     if(!reduced.matches)ctx.translate(flash*Math.sin(clock*.09),flash*Math.cos(clock*.11));
-    if(!ink || camera.value==='side'){
+    if(chapter){
+      const [wind,strike,advance,hurt]=args('e');
+      const fade=dead==='e'?1-collapse:1;
+      if(!worn.camp && worn.room===2){
+        ctx.save();
+        ctx.globalAlpha=fade;
+        const zoom=1.045+.19*advance+.005*breath+.018*hurt;
+        ctx.translate(1310-144*advance+38*hurt,735+42*strike);
+        ctx.scale(zoom,zoom);
+        ctx.drawImage(images[5],-1310,-735,2100,1150);
+        ctx.restore();
+      }
+      if(!worn.camp && worn.room===1){
+        ctx.save();
+        ctx.globalAlpha=fade;
+        ctx.translate(1440-490*advance+83*hurt+51*wind,1020+5*breath);
+        ctx.rotate(.06*wind-.21*strike+.12*hurt);
+        oval(0,0,330,42,'#000a');
+        ctx.drawImage(images[4],-426,-996,830,996);
+        ctx.restore();
+      }
+    }else if(!ink || camera.value==='side'){
       oval(530,1047,395,43,'#0009'); oval(1530,1047,396,43,'#0009');
     }
     ctx.save();
@@ -275,11 +297,21 @@ function duelStage(canvas, worn, speed, mode) {
     const drawPlayer=()=>knight(...args('p'),m?.result==='block'&&m.who==='e'?lunge:0,
       ({head:-25,legL:18,legR:23,armR:-3,armL:-6}[m?.part]??-15)+lowered*.061,breath);
     const drawEnemy=()=>ghoul(...args('e'),breath*1.35,m?.limb);
-    if(model) model({clock,t,m,breath,dead,collapse,lowered,missing,marks,fallen,args,lunge});
+    if(chapter){
+      if(!worn.camp && worn.room===0)drawEnemy();
+      const step=args('p')[2];
+      ctx.save();
+      ctx.translate(106+380*step,303-145*step);
+      ctx.scale(.72,.72);
+      oval(530+390*step,1047,395,43,'#0009');
+      drawPlayer();
+      ctx.restore();
+    }else if(model) model({clock,t,m,breath,dead,collapse,lowered,missing,marks,fallen,args,lunge});
     else if(m?.who==='p'){drawEnemy();drawPlayer();}else{drawPlayer();drawEnemy();}
     ctx.restore();
     if (m?.swing && m.who==='e' && m.limb!=='head' && t>.35 && t<.62 && !reduced.matches) {
       ctx.save();
+      if(chapter)ctx.translate(-322,176);
       if(ink && m.contact){
         ctx.translate(...m.contact);
         if(camera.value!=='side')ctx.scale(.65,.65);
@@ -336,6 +368,7 @@ function duelStage(canvas, worn, speed, mode) {
     document.getElementById('loading').textContent='素材載入失敗，請解壓縮完整的 art 資料夾。';
   });
   return {
+    ready,
     pick(event,ids){
       const rect=canvas.getBoundingClientRect();
       return model?.pick((event.clientX-rect.left)*2100/rect.width,
@@ -349,7 +382,8 @@ function duelStage(canvas, worn, speed, mode) {
     },
     play(move) {
       return new Promise(done=>{
-        current={...move,start:clock,duration:ink?(move.power?1110:move.swing?760:580):(move.power?1310:move.swing?960:700),done};
+        if(chapter)move.contact=move.who==='p'?[1360,495]:[480,679];
+        current={...move,start:clock,duration:(ink||chapter)?(move.power?1110:move.swing?760:580):(move.power?1310:move.swing?960:700),done};
       });
     }
   };

@@ -5,9 +5,9 @@
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const OUT = '/tmp/knight-smoke'; fs.mkdirSync(OUT, { recursive: true });
-const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const URL = process.env.CLASSIC_URL || 'file://' + path.resolve(__dirname, '..', 'classic.html');
 (async () => {
-  const b = await chromium.launch(), errs = [];
+  const b = await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined}), errs = [];
   const page = async () => { const p = await b.newPage({ viewport: { width: 1200, height: 900 } }); p.on('pageerror', e => errs.push(e.message)); await p.clock.install(); await p.goto(URL); return p; };
 
   // 1. 畫出所有怪物

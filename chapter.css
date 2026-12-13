@@ -1,0 +1,42 @@
+*{box-sizing:border-box}
+body{margin:0;color:#e6d6b9;background:radial-gradient(ellipse at top,#302219,#0a0909 78%);font:16px/1.55 "Noto Serif TC","Songti TC",serif}
+main{width:min(1100px,97%);margin:auto;padding:14px 0 35px}
+header,footer,.links,.line,h2{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:12px}
+h1,h2,p{margin:0}h1{letter-spacing:.18em;font-size:27px}h2{font-size:19px;color:#efcd91;margin-bottom:10px}
+small,a,footer,#stats{color:#c2aa89;font-size:14px;font-weight:400}
+button,a{color:#ebd5aa;background:linear-gradient(#30251c,#15110f);border:1px solid #735738;padding:7px 12px;font:inherit;cursor:pointer;text-decoration:none}
+.links>*{font-size:14px;padding:5px 9px}
+button:enabled:hover,a:hover,button[aria-pressed=true]{border-color:#e0b26d;background:#503525}
+button:disabled{cursor:default;color:#958877;border-color:#453927}
+article,section{border:1px solid #85613c;background:#13100e;box-shadow:0 8px 32px #0006}
+#scene{position:relative;background:linear-gradient(#05040844,#06050777),url(art/gates.png) center/cover}
+canvas{display:block;width:100%}
+#loading,#place{position:absolute;top:4%;left:2%;padding:6px 12px;background:#0c0806cc;border-left:2px solid #bd9354;color:#f3d39f}
+#loading{left:40%;top:45%}
+#command{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px;align-items:center;background:linear-gradient(115deg,#100d0b,#251911,#100c09);border-block:3px double #987143;padding:14px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+nav button:first-child:enabled{background:linear-gradient(100deg,#471411,#77281f,#43100d);border-color:#c69056}
+nav button:only-child{grid-column:1/-1}
+#hero,#enemy{border-left:1px solid #694f32;padding-left:16px}
+progress{display:block;width:100%;height:11px;border:1px solid #91744d;background:#1d1310;appearance:none;margin:5px 0;accent-color:#a63922}
+progress::-webkit-progress-bar{background:#211610}
+progress::-webkit-progress-value{background:linear-gradient(#c6412d,#63160d)}
+.gold::-webkit-progress-value{background:linear-gradient(#edbc65,#885628)}
+#journal{padding:13px 20px;background:#201711;color:#ecd3a8;min-height:55px}
+#build{display:grid;grid-template-columns:2fr 3fr;gap:14px;margin:14px 0}
+section{padding:15px}
+#gear,#talents{display:grid;gap:7px}
+#talents{grid-template-columns:repeat(3,1fr)}
+section button{text-align:left;font-size:15px;padding:8px}
+section small{display:block;font-size:13px}
+#stats{margin-top:9px}
+@media(max-width:760px){
+#command{grid-template-columns:1fr 1fr;padding:8px;gap:8px}
+nav{grid-column:1/-1;grid-row:2}
+#hero,#enemy{padding-left:5px;font-size:14px}
+#build{grid-template-columns:1fr}
+#place{font-size:12px;padding:3px 5px}
+.links{gap:5px}
+#talents{grid-template-columns:repeat(2,1fr)}
+}
