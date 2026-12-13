@@ -132,11 +132,16 @@ FRONT.human = (() => {
           <path d="M${cx + 5 * s} ${cy - 3.6}L${cx - 3 * s} ${cy - 2.4}" stroke="#0a0604" stroke-width="2"/>`; }).join('');
       const snarl = `<path d="M${x - mw} ${y - 1}Q${x} ${y - 4} ${x + mw} ${y - 1}L${x + mw * 0.8} ${y + 4}Q${x} ${y + 7} ${x - mw * 0.8} ${y + 4}Z" fill="#160404"/>
         ${fangs(x - mw * 0.9, x + mw * 0.9, y - 2.2, 4.2, 1, 7)}${fangs(x - mw * 0.75, x + mw * 0.75, y + 5, 3.4, -1, 6)}`;
-      const H = 13 * (F.w || 1), W = mw * 1.15;
-      const roar = `<path d="M${x - W} ${y - 3}Q${x} ${y - 7} ${x + W} ${y - 3}L${x + W * 0.7} ${y + H}Q${x} ${y + H + 4} ${x - W * 0.7} ${y + H}Z" fill="#0a0202"/>
-        <ellipse cx="${x}" cy="${y + H * 0.55}" rx="${W * 0.5}" ry="${H * 0.3}" fill="#5a0a06"/>
-        ${fangs(x - W * 0.95, x + W * 0.95, y - 4, 6.5, 1, 8)}${fangs(x - W * 0.7, x + W * 0.7, y + H + 1, 5.5, -1, 6)}
-        <path d="M${x - W * 0.4} ${y + 2}L${x - W * 0.42} ${y + H * 0.8}M${x + W * 0.35} ${y + 3}L${x + W * 0.33} ${y + H * 0.7}" stroke="#a01010" stroke-width="1" opacity=".8"/>`;
+      // 被砍時：不是哀號，是暴怒的吼叫——嘴往兩側咧開、露出牙齦與整排獠牙，眉頭壓成深 V，眼睛燒成紅白色
+      const H = 8 * (F.w || 1), W = mw * 1.4;
+      const fury = [-1, 1].map(s => { const cx = hx + ex + s * gap, cy = hy + ey;
+        return `<ellipse cx="${cx}" cy="${cy}" rx="7" ry="5" fill="#ff3a1a" opacity=".55" class="glow"/><path d="M${cx - 3.4 * s} ${cy - 1}L${cx + 3 * s} ${cy}L${cx + 2.2 * s} ${cy + 1.2}L${cx - 2.8 * s} ${cy + 0.8}Z" fill="#fffbe8"/>
+          <path d="M${cx + 6 * s} ${cy - 5.5}L${cx - 1 * s} ${cy - 1.2}" stroke="#0a0604" stroke-width="2.6"/>`; }).join('');
+      const roar = `${fury}<path d="M${x - W} ${y - 1}L${x - W * 0.55} ${y - 5}L${x} ${y - 3.5}L${x + W * 0.55} ${y - 5}L${x + W} ${y - 1}L${x + W * 0.75} ${y + H}L${x} ${y + H + 1.5}L${x - W * 0.75} ${y + H}Z" fill="#0a0202"/>
+        <path d="M${x - W * 0.9} ${y - 1.5}L${x - W * 0.5} ${y - 4.3}L${x} ${y - 2.8}L${x + W * 0.5} ${y - 4.3}L${x + W * 0.9} ${y - 1.5}" stroke="#6a1410" stroke-width="1.6" fill="none"/>
+        <ellipse cx="${x}" cy="${y + H * 0.6}" rx="${W * 0.45}" ry="${H * 0.25}" fill="#4a0806"/>
+        ${fangs(x - W * 0.92, x + W * 0.92, y - 1.8, 5.5, 1, 9)}${fangs(x - W * 0.72, x + W * 0.72, y + H, 4.8, -1, 7)}
+        <path d="M${x - W * 0.45} ${y + 2}L${x - W * 0.47} ${y + H * 0.85}" stroke="#a01010" stroke-width=".9" opacity=".8"/>`;
       return `<g class="face" pointer-events="none">${eyes}<g class="snarl">${snarl}</g><g class="pain">${roar}</g></g>`;
     };
     const lay = { armR: [-60, -95], armL: [60, 95], legR: [-60, -85], legL: [60, 85], head: [50, 160], ...(cfg.lay || {}) };
