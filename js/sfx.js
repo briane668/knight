@@ -127,7 +127,7 @@ const SFX = (() => {
       src.frequency.exponentialRampToValueAtTime(to*pitch,start+offset+tail*.24);
       layer(src,offset,.002,tail,level);
     }
-    return {air,pulse,pan:pan.pan,start};
+    return {air,pulse,bus:pan,pan:pan.pan,start};
   }
   function blade(power,lead){
     const {air,pulse,pan,start}=strikeBus();
@@ -140,22 +140,55 @@ const SFX = (() => {
     air(peak*.53,peak*.47,.135,.18,1700,5400,1220,.9);
     pulse(peak,.19,.028,power?1480:1930,power?1350:1790);
   }
+  // 用短促的氣泡、纖維破裂聲合成濕切。一次混入同一個緩衝區，
+  // 不必為數百個微小聲粒各建一組 Web Audio 節點。
+  function wetSlice(bus,heavy,severed){
+    const rate=ctx.sampleRate;
+    const span=severed ? .46 : heavy ? .31 : .23;
+    const buf=ctx.createBuffer(1,Math.ceil(rate*(span+.12)),rate);
+    const samples=buf.getChannelData(0);
+    function grain(t,hz,life,amp,rough){
+      const at=Math.floor(t*rate);
+      let phase=0,low=0;
+      for(let j=0;j<life*rate;j++){
+        const x=j/(life*rate);
+        phase+=2*Math.PI*hz*(1+x*2.8)/rate;
+        low=.51*low+.49*rnd(-1,1);
+        samples[at+j]+=amp*Math.min(1,x*32)*Math.exp(-5*x)*(Math.sin(phase)+rough*low);
+      }
+    }
+    // 刃口滑過的密集撕裂，隨後是較稀疏的飛濺。
+    for(let i=0;i<Math.round(span*760);i++){
+      const x=Math.random()**1.6;
+      const hz=rnd(380,1900)*(1+x*.56);
+      const gain=(1-x*.74)*(.66+.34*Math.cos(31*x));
+      grain(.008+x*span,hz,rnd(.009,.032),gain*rnd(.055,.17),1.9);
+    }
+    for(let i=0;i<32;i++){
+      const x=Math.random();
+      grain(.034+x*span*.82,rnd(220,800),rnd(.019,.049),rnd(.08,.21)*(1-.6*x),.62);
+    }
+    for(let i=0;i<10;i++){
+      grain(span*rnd(.61,1.14),rnd(830,2200),rnd(.013,.039),rnd(.026,.075),.42);
+    }
+    for(let i=0;i<samples.length;i++) samples[i]=.68*Math.tanh(samples[i]*1.55);
+    const src=ctx.createBufferSource();
+    src.buffer=buf;
+    src.connect(bus);
+    src.start();
+  }
   function cut(power,critical,severed){
-    const {air,pulse,pan,start}=strikeBus();
+    const {air,pulse,bus,pan,start}=strikeBus();
     const heavy=power||severed;
     pan.setValueAtTime(.12,start);
     // 極短的切入聲、厚實的低中頻撞擊，以及不規則的濕潤尾音。
     air(0,.001,.071,.63,6700,4100,830,.8);
     air(.002,.004,heavy ? .30:.22,1.35,1200,640,115,.62);
-    pulse(0,heavy ? .36:.24,heavy ? .61:.44,heavy?169:225,heavy?53:76);
+    pulse(0,heavy ? .36:.24,heavy ? .51:.36,heavy?169:225,heavy?53:76);
     pulse(.006,.12,.17,335,138);
     air(.013,.012,.24,.53,2000,1340,380,1.1);
-    for(let i=0;i<(heavy?13:8);i++){
-      const t=.017+i*rnd(.009,.018);
-      const level=Math.exp(-t*10);
-      air(t,.001,rnd(.025,.083),.47*level,3300,rnd(1100,4200),670,1.2);
-      pulse(t,.038,.115*level,rnd(360,860),rnd(120,240));
-    }
+    wetSlice(bus,heavy,severed);
+    air(.036,.017,heavy ? .31 : .23,.44,750,3700,870,1.3);
     if(critical||severed){
       for(const t of [.009,.033,.061])air(t,.001,.084,.42,4300,rnd(2000,3800),490,.75);
       pulse(.025,.15,.26,405,98);
