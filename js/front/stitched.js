@@ -47,6 +47,5 @@ FRONT_MON.stitched = (() => {
     leg: { r: 1.5, mat: { thigh: { ramp: Cc }, shin: { ramp: A }, foot: { ramp: B } },
       extra: { detail: (d, G, s) => { const k = G.knee(s); seam(d, [[k[0] - 12, k[1]], [k[0] + 12, k[1] + 2]]); } } },
     // 右手直接縫著敲肉錘：一根粗鐵柄插進手腕，錘頭朝上
-    svgR: G => { const [x, y] = G.hand(-1); return PIX.blocks([[x - 3, y - 50, '#5a4a34', 2, 17], [x - 16, y - 70, '#5a5a56', 11, 7], [x - 16, y - 70, '#8a8a84', 11, 1], [x - 14, y - 50, '#3a3a36', 9, 1], [x - 4, y - 2, '#1a0806', 3, 1]]) + `<circle class="tip" cx="${x}" cy="${y - 60}" r=".1" fill="none"/><circle class="hilt" cx="${x}" cy="${y}" r=".1" fill="none"/>`; },
   });
 })();

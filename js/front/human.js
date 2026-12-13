@@ -71,10 +71,11 @@ FRONT.human = (() => {
       layers: L, detail: d => extra.detail && extra.detail(d, G, s),
     };
   }
+  // 怪物不再拿武器：只留刃尖／握把標記給出手動畫定位。
   // 武器：握把在手上。rot 是角度（0 = 刃朝上），s 決定往外傾
   const weaponSvg = (G, s, w) => {
     const hd = G.hand(s);
-    return `<g transform="translate(${hd[0] + (w.dx || 0) * s} ${hd[1] + (w.dy || 0)}) rotate(${(w.rot ?? 20) * s}) scale(${w.sc || 1.1})">${PIX.weapon(w.key, true)}<circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-70" r=".1" fill="none"/></g>`;
+    return `<g transform="translate(${hd[0] + (w.dx || 0) * s} ${hd[1] + (w.dy || 0)}) rotate(${(w.rot ?? 20) * s}) scale(${w.sc || 1.1})"><circle class="hilt" cx="0" cy="0" r=".1" fill="none"/><circle class="tip" cx="0" cy="-70" r=".1" fill="none"/></g>`;
   };
 
   // cfg：H、W、geo（比例微調）、scale（場景縮放）、

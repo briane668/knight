@@ -459,6 +459,7 @@ class Combat {
   autoPart(a, d, wp) {
     const pool = PARTS.filter(pt => d.parts[pt.id] && d.parts[pt.id].state !== 'severed');
     if (!pool.length) return 'torso';
+    if (a.isPlayer) return 'torso'; // 主角不再瞄準部位：砍的是整隻怪物，斷肢由 dismember 觸發
     const threat = a.isPlayer ? this.threatParts() : [];
     const limb = id => id !== 'head' && id !== 'torso';
     const w = pt => {
@@ -812,6 +813,8 @@ class Combat {
 
     if (P.max && P.hp <= 0 && P.state !== 'severed') this.cripple(a, d, partId, type, wp);
     if (this.over) return;
+    if (a.isPlayer && !d.isPlayer && partId === 'torso' && d.hp > 0) this.dismember(a, d, dmg, crit, wp);
+    if (this.over) return;
     if (d.hp <= 0) return this.finish(d);
     this.enrage(d);
     if (a.talents.has('guillotine') && partId === 'head' && !d.isPlayer && d.hp < derive(d).maxHP * 0.2) {
@@ -856,6 +859,16 @@ class Combat {
   }
 
   // 部位血量歸零：斬擊斬斷，其他打碎。打碎的部位再被斬到 0 也會斷。
+  // 斷肢：爆擊、一刀超過牠 20% 生命，或牠生命低於一半時（每刀 40%），隨機砍斷一隻還在的手腳
+  dismember(a, d, dmg, crit, wp) {
+    const max = derive(d).maxHP;
+    if (!(crit || dmg >= max * 0.2 || (d.hp < max * 0.5 && roll(40)))) return;
+    const pool = ['armR', 'armL', 'legR', 'legL'].filter(id => d.parts[id] && d.parts[id].max && d.parts[id].state === 'ok');
+    if (!pool.length) return;
+    const id = pick(pool);
+    d.parts[id].hp = 0;
+    this.cripple(a, d, id, 'slash', wp);
+  }
   cripple(a, d, id, type, wp) {
     if (d.isPlayer) return this.fracture(d, id);
     const P = d.parts[id], kind = id === 'head' ? 'head' : id.startsWith('arm') ? 'arm' : 'leg';
