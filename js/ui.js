@@ -1379,16 +1379,32 @@
     aimTo(e.clientX, e.clientY);
     trail.innerHTML = `<polyline points="${slash.pts.slice(-10).map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
   });
+  // 刀劃過怪物就砍下去：刀痕碰到怪物之後，離開牠身上、或在牠身上劃過 70px，當下就出手（不用等放開）
+  const fadeTrail = pts => {
+    trail.innerHTML = `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
+    requestAnimationFrame(() => trail.firstChild && trail.firstChild.classList.add('fade'));
+    setTimeout(() => { if (!slash) trail.innerHTML = ''; }, 260);
+  };
+  const back = () => { const PS = poser('p'); if (PS) { const from = dragPose || READY().A1; tween(140, k => PS.pose(PS.mix(from, READY().A1, k))); } dragPose = null; };
+  const onMon = (x, y) => document.elementsFromPoint(x, y).some(el => el.closest && el.closest('#mo [data-part]'));
+  window.addEventListener('pointermove', e => {
+    const s = slash; if (!s || s.pts.length < 2) return;
+    const [x, y] = s.pts[s.pts.length - 1], [px, py] = s.pts[s.pts.length - 2];
+    if (onMon(x, y)) { s.touched = true; s.over = (s.over || 0) + Math.hypot(x - px, y - py); }
+    else if (s.touched) return cutNow();
+    if ((s.over || 0) >= 70) cutNow();
+  });
+  function cutNow() { const s = slash; slash = null; fadeTrail(s.pts); if (!strikeSlash(s.pts)) back(); }
   window.addEventListener('pointerup', () => {
     const s = slash; slash = null;
     if (!s) return;
-    trail.innerHTML = `<polyline points="${s.pts.map(p => p[0] + ',' + p[1]).join(' ')}" class="tr"/>`;
-    requestAnimationFrame(() => trail.firstChild && trail.firstChild.classList.add('fade'));
-    setTimeout(() => { if (!slash) trail.innerHTML = ''; }, 260);
-    const back = () => { const PS = poser('p'); if (PS) { const from = dragPose || READY().A1; tween(140, k => PS.pose(PS.mix(from, READY().A1, k))); } dragPose = null; };
-    const pts = s.pts; if (pts.length < 2 || !canSlash()) return back();
+    fadeTrail(s.pts);
+    if (!strikeSlash(s.pts)) { SFX.swing(false); back(); } // 放開時還沒砍到：揮空
+  });
+  function strikeSlash(pts) {
+    if (pts.length < 2 || !canSlash()) return false;
     let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    if (len < 40) return back();
+    if (len < 30) return false;
     // 沿著刀痕取樣，看劃過哪些部位
     const count = {}, samples = [];
     for (let i = 1; i < pts.length; i++) {
@@ -1400,7 +1416,7 @@
       if (g) count[g.dataset.part] = (count[g.dataset.part] || 0) + 1;
     }
     const ids = Object.keys(count).filter(id => combat.e.parts[id] && combat.e.parts[id].state !== 'severed');
-    if (!ids.length) { SFX.swing(false); return back(); } // 揮空：沒砍到怪物，不算出手
+    if (!ids.length) return false; // 沒砍到怪物，不算出手
     const part = count.head >= 3 && ids.includes('head') ? 'head' : ids.sort((a, b) => count[b] - count[a])[0];
     const speed = len / Math.max(60, pts[pts.length - 1][2] - pts[0][2]); // px/ms
     combat.p._slash = Math.max(0.85, Math.min(1.2, 0.85 + speed * 0.18));
@@ -1429,7 +1445,8 @@
     if (!dragPose) dragPose = READY().A1;
     ready = false; $('fight').classList.remove('readying'); document.querySelectorAll('[data-atk]').forEach(b => b.classList.remove('on'));
     act({ type: 'attack', part });
-  });
+    return true;
+  }
 
   $('fight').addEventListener('click', e => {
     const b = e.target.closest('button');
