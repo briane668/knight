@@ -234,6 +234,12 @@
     if(!moves.length) SFX.click();
     play(moves);
   };
+  el('listen').onclick = event => {
+    const sound=event.target.dataset.sound;
+    if(!sound || busy)return;
+    if(sound==='blade') SFX.blade(false);
+    else SFX.cut(sound!=='cut',false,sound==='sever');
+  };
   el('demo').onclick = event => {
     const mode = event.target.dataset.demo;
     if(!mode || busy || fight.over) return;

@@ -186,9 +186,10 @@ function duelStage(canvas, worn, speed, mode) {
       flash = crit || sever ? 20 : power ? 12 : 6;
       if(blocked) SFX.clang();
       else {
-        SFX.flesh(power); SFX.scream(enemy?'e':'p');
-        if(crit) SFX.crack();
-        if(sever) SFX.sever();
+        if(enemy && move.slash!==false) SFX.cut(power,crit,sever);
+        else if(sever) SFX.sever();
+        else { SFX.flesh(power); if(crit) SFX.crack(); }
+        SFX.scream(enemy?'e':'p',enemy ? .115 : 0);
         if(mode!=='hp' && enemy && !move.preview && !marks.includes(part)) marks.push(part);
       }
       for(let i=0;i<(reduced.matches?0:sever?135:crit?89:44);i++) {
@@ -232,9 +233,12 @@ function duelStage(canvas, worn, speed, mode) {
     const m = current;
     const t = m ? (clock-m.start)/m.duration : 0;
 
-    if(m && !m.swung && t>=.3) {
+    // 慢放時仍讓破空聲的峰值緊貼接觸幀。
+    const lead=m ? (.49-t)*m.duration/speed()/1000 : 0;
+    if(m && !m.swung && t>=.3 && (m.who!=='p'||lead<=(m.power ? .21 : .15))) {
       m.swung=true;
-      if(m.swing) SFX.swing(m.power);
+      if(m.swing && m.who==='p' && m.slash!==false) SFX.blade(m.power,lead);
+      else if(m.swing) SFX.swing(m.power);
     }
     if(m && !m.impacted && t>=.489999) {
       m.impacted=true;

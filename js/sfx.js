@@ -72,7 +72,103 @@ const SFX = (() => {
     drone = g;
   }
 
+  // 墓穴早期反射。左右聲道共用一個短殘響，保留中央的直接撞擊。
+  let room;
+  function stoneRoom() {
+    if(room)return room;
+    const ir=ctx.createBuffer(2,Math.ceil(ctx.sampleRate*.64),ctx.sampleRate);
+    for(let ch=0;ch<2;ch++){
+      const data=ir.getChannelData(ch);
+      let low=0;
+      for(let i=0;i<data.length;i++){
+        const t=i/ctx.sampleRate;
+        low=.72*low+.28*rnd(-1,1);
+        if(t>.034)data[i]=low*Math.exp(-10*(t-.034));
+      }
+      for(const ms of [23,41,73,117])data[Math.floor((ms+ch*4)*ctx.sampleRate/1000)]=22/ms*6;
+    }
+    room=ctx.createConvolver();
+    room.buffer=ir;
+    const wet=ctx.createGain();
+    wet.gain.value=.24;
+    room.connect(wet).connect(out);
+    return room;
+  }
+
+  // 一次動作共用起點與音高偏移，避免各層聲音隨機錯開。
+  function strikeBus(){
+    const start=now(), pitch=rnd(.92,1.08);
+    const pan=ctx.createStereoPanner();
+    pan.connect(out);
+    pan.connect(stoneRoom());
+    function layer(src,offset,attack,tail,level,filter){
+      const at=start+offset, amp=ctx.createGain();
+      amp.gain.setValueAtTime(0,at);
+      amp.gain.linearRampToValueAtTime(level,at+attack);
+      amp.gain.exponentialRampToValueAtTime(level*.001,at+attack+tail);
+      if(filter)src.connect(filter).connect(amp);
+      else src.connect(amp);
+      amp.connect(pan);
+      src.start(at,src.buffer?rnd(0,.75):0);
+      src.stop(at+attack+tail+.01);
+    }
+    function air(offset,attack,tail,level,from,crest,to,q){
+      const src=ctx.createBufferSource(), f=ctx.createBiquadFilter();
+      src.buffer=noiseBuf;
+      f.type='bandpass';f.Q.value=q;
+      f.frequency.setValueAtTime(from*pitch,start+offset);
+      f.frequency.exponentialRampToValueAtTime(crest*pitch,start+offset+attack);
+      f.frequency.exponentialRampToValueAtTime(to*pitch,start+offset+attack+tail*.62);
+      layer(src,offset,attack,tail,level,f);
+    }
+    function pulse(offset,tail,level,from,to){
+      const src=ctx.createOscillator();
+      src.frequency.setValueAtTime(from*pitch,start+offset);
+      src.frequency.exponentialRampToValueAtTime(to*pitch,start+offset+tail*.24);
+      layer(src,offset,.002,tail,level);
+    }
+    return {air,pulse,pan:pan.pan,start};
+  }
+  function blade(power,lead){
+    const {air,pulse,pan,start}=strikeBus();
+    const peak=Math.max(.025,Math.min(lead*.77,power ? .16:.11));
+    pan.setValueAtTime(-.42,start);
+    pan.linearRampToValueAtTime(.32,start+peak+.05);
+    // 寬頻風壓、刃口嘯聲、短暫金屬泛音。
+    air(0,peak,power ? .36:.24,power?1.32:.94,185,power?490:760,110,.74);
+    air(peak*.32,peak*.68,.17,.46,680,power?2050:3080,460,1.45);
+    air(peak*.53,peak*.47,.135,.18,1700,5400,1220,.9);
+    pulse(peak,.19,.028,power?1480:1930,power?1350:1790);
+  }
+  function cut(power,critical,severed){
+    const {air,pulse,pan,start}=strikeBus();
+    const heavy=power||severed;
+    pan.setValueAtTime(.12,start);
+    // 極短的切入聲、厚實的低中頻撞擊，以及不規則的濕潤尾音。
+    air(0,.001,.071,.63,6700,4100,830,.8);
+    air(.002,.004,heavy ? .30:.22,1.35,1200,640,115,.62);
+    pulse(0,heavy ? .36:.24,heavy ? .61:.44,heavy?169:225,heavy?53:76);
+    pulse(.006,.12,.17,335,138);
+    air(.013,.012,.24,.53,2000,1340,380,1.1);
+    for(let i=0;i<(heavy?13:8);i++){
+      const t=.017+i*rnd(.009,.018);
+      const level=Math.exp(-t*10);
+      air(t,.001,rnd(.025,.083),.47*level,3300,rnd(1100,4200),670,1.2);
+      pulse(t,.038,.115*level,rnd(360,860),rnd(120,240));
+    }
+    if(critical||severed){
+      for(const t of [.009,.033,.061])air(t,.001,.084,.42,4300,rnd(2000,3800),490,.75);
+      pulse(.025,.15,.26,405,98);
+    }
+    if(severed){
+      air(.065,.019,.53,.43,640,1760,320,.86);
+      air(.19,.021,.49,.24,2400,1100,480,1.3);
+    }
+  }
+
   const S = {
+    blade(power,lead=power ? .15 : .12){blade(power,lead);},
+    cut(power,critical,severed){cut(power,critical,severed);},
     // 揮砍：一陣由低往高掃的風切
     swing(power) {
       noise({ dur: power ? 0.32 : 0.22, peak: power ? 0.55 : 0.4, atk: power ? 0.12 : 0.08, f0: 350, f1: power ? 2600 : 2000, q: 2.2 });
@@ -111,15 +207,15 @@ const SFX = (() => {
     },
     dodge() { noise({ dur: 0.18, peak: 0.25, atk: 0.06, type: 'lowpass', f0: 500, f1: 1400, rate: 0.7 }); },
     // 慘叫：怪物是帶顫音的粗鋸齒、騎士是低沉的悶哼
-    scream(who) {
+    scream(who,delay=0) {
       if (who === 'p') {
-        tone({ dur: 0.55, peak: 0.3, atk: 0.04, type: 'sawtooth', f0: 170, f1: 110, vib: 6, vibF: 7, lp: 900 });
-        noise({ dur: 0.45, peak: 0.08, atk: 0.04, f0: 700, f1: 400, q: 3 });
+        tone({ t:delay, dur: 0.55, peak: 0.3, atk: 0.04, type: 'sawtooth', f0: 170, f1: 110, vib: 6, vibF: 7, lp: 900 });
+        noise({ t:delay, dur: 0.45, peak: 0.08, atk: 0.04, f0: 700, f1: 400, q: 3 });
       } else {
         const f = rnd(380, 520);
-        tone({ dur: 0.95, peak: 0.28, atk: 0.06, type: 'sawtooth', f0: f, f1: f * 0.55, vib: 28, vibF: rnd(9, 13), lp: 2600 });
-        tone({ dur: 0.85, peak: 0.12, atk: 0.06, type: 'square', f0: f * 1.49, f1: f * 0.8, vib: 35, vibF: 11, lp: 2000 });
-        noise({ dur: 0.9, peak: 0.12, atk: 0.05, f0: 1600, f1: 800, q: 2 });
+        tone({ t:delay, dur: 0.95, peak: 0.14, atk: 0.06, type: 'sawtooth', f0: f, f1: f * 0.55, vib: 28, vibF: rnd(9, 13), lp: 2600 });
+        tone({ t:delay, dur: 0.85, peak: 0.06, atk: 0.06, type: 'square', f0: f * 1.49, f1: f * 0.8, vib: 35, vibF: 11, lp: 2000 });
+        noise({ t:delay, dur: 0.9, peak: 0.06, atk: 0.05, f0: 1600, f1: 800, q: 2 });
       }
     },
     grunt() { tone({ dur: 0.2, peak: 0.22, atk: 0.02, type: 'sawtooth', f0: rnd(120, 150), f1: 90, lp: 700 }); },

@@ -377,7 +377,7 @@
   }
 
   // 一次揮砍：沉身蓄力（上身後仰扭轉、武器拉到身後）→ 踏步衝刺、上身前壓、武器劈下 → 命中頓格 → 收招
-  async function swing(who, power, impact, target) {
+  async function swing(who, power, impact, target, slash) {
     const b = bodyOf(who);
     if (!b) return impact();
     const part = id => { const g = b.querySelector(`[data-part="${id}"]`); return g && { sw: g.querySelector(':scope > .sw'), px: +g.dataset.px, py: +g.dataset.py }; };
@@ -463,7 +463,8 @@
       edge.setAttribute('d', `M${P(outer)}`);
       lines.forEach((l, i) => { const f = 0.7 + i * 0.1; l.setAttribute('d', 'M' + P(trail.map(t => ({ x: t.H.x + (t.T.x - t.H.x) * f + (i - 1) * 3, y: t.H.y + (t.T.y - t.H.y) * f })))); });
     };
-    SFX.swing(power);
+    if(who==='p' && slash) SFX.blade(power);
+    else SFX.swing(power);
     await tween(power ? 150 : 120, k => {
       pose(mix(P1, P2, k ** 2.4));
       if (tipEl && hiltEl) { trail.push({ T: at(tipEl), H: at(hiltEl) }); if (trail.length > 14) trail.shift(); drawTrail(); }
@@ -738,7 +739,7 @@
       const crit = rest.some(x => x.who === def && x.crit);
       const grab = rest.find(x => x.kind === 'grab');
       const part = (hits.find(x => x.part) || ev).part || 'torso';
-      await (ev.cut ? (fn => grabCut(part, fn)) : ev.anim === 'pommel' ? grabPommel : ev.anim === 'throw' ? grabThrow : (fn => swing(ev.who, ev.power, fn, () => spot(def, part))))(() => {
+      await (ev.cut ? (fn => grabCut(part, fn)) : ev.anim === 'pommel' ? grabPommel : ev.anim === 'throw' ? grabThrow : (fn => swing(ev.who, ev.power, fn, () => spot(def, part), ev.slash)))(() => {
         if (hits.some(x => /severed|broken/.test(x.kind))) renderScene();
         const at = spot(def, part);
         if (grab) setTimeout(() => SFX.grunt() || popText(ev.who, '擒住！', '#e0b858', grab.part), 250);
@@ -746,7 +747,10 @@
         if (hits.length) {
           const sev = hits.some(x => x.kind === 'severed');
           hurt(def);
-          if (sev) SFX.sever(); else { SFX.flesh(ev.power); if (crit || hits.some(x => x.kind === 'broken')) SFX.crack(); }
+          const hard=crit || hits.some(x => x.kind === 'broken');
+          if(def==='e' && ev.slash) SFX.cut(ev.power,hard,sev);
+          else if(sev) SFX.sever();
+          else { SFX.flesh(ev.power); if(hard) SFX.crack(); }
           if (def === 'p' && !sev) SFX.grunt();
           if (crit) popText(def, '暴擊！', '#ffcf4a', part, true);
           if (sev) {

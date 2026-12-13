@@ -487,8 +487,8 @@ class Combat {
 
   // opt：sure 必中、mult 傷害倍率、wp 換武器（例如劍柄）、stun 暈眩機率
   attack(a, d, kind, partId, atk, aimed, opt = {}) {
-    this.fx(a, 'swing', { part: partId, power: kind === 'power', cut: !!opt.cut, anim: opt.anim });
     const ma = mods(a), wp = opt.wp || weaponFor(a, atk);
+    this.fx(a, 'swing', { part: partId, power: kind === 'power', cut: !!opt.cut, anim: opt.anim, slash: wp.type === 'slash' });
     const A = derive(a, wp), D = derive(d);
     const cost = attackCost(a, kind, atk);
     // 沒指定部位就隨機（排除已經斷掉的）
