@@ -8,16 +8,18 @@ const assert=require('node:assert/strict');
     p.setDefaultTimeout(15000);
     await p.goto('http://127.0.0.1:3190/index.html');
     await p.click('a[href="duel.html"]');
+    await p.click('summary');
     await p.selectOption('#speed','2');
     const click=async sel=>{await p.click(sel);await p.waitForSelector('#arena[aria-busy=false]')};
     const act=id=>click('[data-act='+id+']'),part=id=>click('[data-part='+id+']');
     await p.waitForSelector("canvas[data-ready]");
+    assert.equal(await p.locator('#command progress').count(),3);
+    await p.locator('#stage').scrollIntoViewIfNeeded();
     const box=await p.locator('#stage').boundingBox();
-    for(const [view,x,y] of [['side',.57,.35],['giant',.52,.37],['rear',.545,.43]]){
-      await p.selectOption('#camera',view);
+    for(const [part,x,y] of [['head',.576,.18],['armR',.40,.54],['armL',.75,.54],
+      ['legR',.49,.65],['legL',.67,.65],['torso',.576,.34]]){
       await p.mouse.click(box.x+box.width*x,box.y+box.height*y);
-      assert.equal(await p.inputValue('#target'),'head',view);
-      await p.selectOption('#target','torso');
+      assert.equal(await p.inputValue('#target'),part);
     }
     for(const [i,id] of ['','head','body','head','legs','head','body','head'].entries()){
       if(id)await click('[data-piece='+id+']');

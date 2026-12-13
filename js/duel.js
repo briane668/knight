@@ -5,7 +5,7 @@
   const worn = { head: true, body: true, legs: true };
   let fight;
   const checked = id => el(id).checked;
-  const mode = new URLSearchParams(location.search).get('mode') || 'ink';
+  const mode = new URLSearchParams(location.search).get('mode') || 'front';
   const activeMode = [...document.querySelectorAll('[data-mode]')].find(a=>a.dataset.mode===mode);
   if (!activeMode) { location.replace('duel.html'); return; }
   activeMode.setAttribute('aria-current','page');
@@ -13,6 +13,7 @@
   el('framing').hidden=mode!=='ink';
   el('view').hidden = mode!=='mesh';
   el('note').textContent = {
+    front:'點選食屍鬼的頭、胸腹或四肢，再選擇攻擊。展開戰鬥實驗室可單獨預演動作與傷勢。',
     ink:'點選食屍鬼的頭、軀幹或關節，再按重擊測試部位破壞。切換版本會重開戰鬥。',
     mesh:'立體關節模型 · 拖動視角觀察裝備與動作。背景固定，切換版本會重開戰鬥。',
     hp:'只看總生命，不指定部位。低於四分之三、二分之一、四分之一時傷勢加重。',
@@ -22,7 +23,15 @@
     b.hidden = !['restore','dead'].includes(b.dataset.part);
   const stage = duelStage(el('stage'), worn, () => Number(el('speed').value), mode);
   let busy = false;
-  if(mode==='ink'){
+  if(mode==='front'){
+    document.body.classList.add('front');
+    const command=document.createElement('div');
+    command.id='command';
+    el('arena').after(command);
+    command.append(document.querySelector('nav'),el('player'),el('monster'));
+    document.querySelector('details').open=false;
+  }
+  if(mode==='ink'||mode==='front'){
     const canvas=el('stage'), target=el('target'), hint=el('aim');
     const clear=()=>{hint.hidden=true;canvas.style.cursor='';};
     function aim(event){
@@ -155,6 +164,14 @@
     for(const b of document.querySelectorAll("#demo button, #injuries button")) b.disabled = b.dataset.part!=="restore" && (!!over || e.parts[b.dataset.part]?.state==="severed");
     hud('player', '騎士', p);
     hud('monster', e.name, e);
+    if(mode==='front'){
+      const bar=document.createElement('progress');
+      bar.id='stamina';
+      bar.setAttribute('aria-label','耐力');
+      bar.max=d.maxSTA;
+      bar.value=p.sta;
+      el('player').append(bar);
+    }
     el('round').textContent = over ? '終局' : '回合 ' + (round + 1);
     el('resources').textContent = `耐力 ${Math.round(p.sta)}/${d.maxSTA}　理智 ${p.san}/${p.maxSan}　出血 ${p.bleed}　繃帶 ${p.bandages}`;
     el('stats').textContent = `負重 ${d.weight.toFixed(1)} / ${d.carry} kg　攻擊耗耐 ${attackCost(p, 'attack').toFixed(1)}　${hasEra(p, 'gothic') ? '全套加成生效' : '未集齊全套'}`;

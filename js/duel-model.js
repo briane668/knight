@@ -1,5 +1,5 @@
-// 試煉二、三共用骨架，單位為畫布座標，z 正值朝鏡頭。
-function duelModel(ctx, worn, solid) {
+// 試煉二、三、五共用骨架，單位為畫布座標，z 正值朝鏡頭。
+function duelModel(ctx, worn, solid, front=false) {
   const palette = {
     steel:['#110f14','#433c3c','#ede4d1','#22232c','#777f87'],
     gold:['#442210','#b87b35','#fff1ad','#74401c','#dba85e'],
@@ -240,7 +240,7 @@ function duelModel(ctx, worn, solid) {
     const follow=smooth((t-.49)/.115)*smooth((.88-t)/.24);
     hands[1]+=s*Math.max(-185,Math.min(65,target[1]-hands[1]))+follow*58;
     const angle=Math.atan2(target[1]-hands[1],target[0]-hands[0]);
-    const ang=blend(-.78-w*1.23-guard*.58,angle,s)+follow*(m?.power ? .64 : .38)*s+death*1.27;
+    const ang=blend((front ? .38:-.78)-w*(front?2.56:1.23)-guard*.58,angle,s)+follow*(m?.power ? .64 : .38)*s+death*1.27;
     Object.assign(joints.p,{head,torso:add(neck,18,108),armL:add(neck,79,121),
       armR:add(neck,-14,97),legL:add(hip,131,143),legR:add(hip,-65,165)});
     return {hip,neck,head,hands,ang,reach};
@@ -274,7 +274,12 @@ function duelModel(ctx, worn, solid) {
       return add(hands,Math.cos(ang)*dist-Math.sin(ang)*offset,Math.sin(ang)*dist+Math.cos(ang)*offset);
     };
     function arm(side){
-      const a=add(neck,-side*35,46,side*116),b=along(side===1?-48:28);
+      const a=add(neck,front?side*103:-side*35,46,side*116),b=along(side===1?-48:28);
+      if(front && side===-1){
+        rod(a,add(a,-39,176),49,39,steel);
+        if(worn.body)pauldron(a);
+        return;
+      }
       const elbow=hinge(a,b,156,1);
       rod(a,elbow,46,36,steel);
       ball(elbow,43,42,'black');
@@ -287,6 +292,13 @@ function duelModel(ctx, worn, solid) {
       if(worn.body) pauldron(a);
     }
     arm(-1);
+    if(front)detail(neck,()=>{
+      ctx.translate(-155+guard*93,158-guard*84);
+      ctx.rotate(.22-guard*.49);
+      shape('M-99 -100 L0 -154 L90 -99 L71 77 L0 211 L-84 83Z',grad(100,'#17151a','#6a4a35','#281619','#100d11'),'#bf9865',10);
+      shape('M-78 -86L0 -132L70 -83L56 67L0 174L-64 76Z','#331716','#846840',6);
+      for(let j=-2;j<=2;j++)ball([j*31,-115+Math.abs(j)*16,0],7,7,'gold');
+    });
     mantle(neck,u,breath);
     if(solid)for(let j=0;j<17;j++){
       const a=add(neck,-20,9,j*10-90);
@@ -305,6 +317,7 @@ function duelModel(ctx, worn, solid) {
         shadow(ankle,988+side*19,169);
       }
       const knee=hinge(thigh,ankle,226,-1);
+      if(front)knee[0]=blend((thigh[0]+ankle[0])/2-side*23,knee[0],u);
       plate(thigh,knee,63,leg,worn.legs);
       plate(knee,ankle,49,leg,worn.legs);
       ball(knee,58,52,leg);
@@ -363,10 +376,29 @@ function duelModel(ctx, worn, solid) {
           const x=-101+i*32;
           shape('M'+x+' 39 q-10 235 -111 392 q78 -237 111 -392Z','#15061675',null);
         }
+        if(front){
+          ctx.translate(-58,172);
+          for(let i=0;i<16;i++){
+            ctx.rotate(Math.PI/8);
+            shape(i%2?'M-6 33L0 63L6 33Z':'M-6 33L0 84L6 33Z','#d4aa62',null);
+          }
+          ball([0,0,0],36,36,'gold');
+          shape('M-25 -9L-4 -1L-19 3ZM25 -9L4 -1L19 3ZM0 -6L-5 11L5 11ZM-11 18H11L0 21Z','#281317',null);
+          return;
+        }
         ctx.rotate(.24);
         shape('M-49 93L-24 93L-31 137L9 132L9 157L-31 152L-36 285L-46 152L-82 157L-82 132L-45 137Z','#d2a15b','#66331e');
       });
-      if(worn.head)detail(head,()=>{
+      if(front)detail(head,()=>{
+        if(!worn.head){
+          ball([0,0,0],72,86,'cloth');
+          return;
+        }
+        shape('M-88 58 Q-100 -93 0 -103 Q98 -96 84 58Z',grad(98,'#272128','#b5a181','#594d46','#1d1a20','#8a745c'));
+        for(let i=-3;i<=3;i++)shape('M0 -99 Q'+i*25+' -82 '+i*24+' 65 l8 -1 Q'+i*26+' -87 0 -99Z','#9a8565','#241b1b',2);
+        shape('M-95 38 Q0 53 94 38 L104 70 Q0 86 -103 70Z','#363133','#c4a274',5);
+      });
+      else if(worn.head)detail(head,()=>{
         shape('M-87 24 Q-103 -85 -17 -89 Q52 -95 56 -14 L31 49 L-93 72Z',grad(87,'#15151b','#85776a','#353238','#13151a','#a68b60'),'#b59969');
         for(let i=0;i<3;i++)shape('M-85 '+(23+i*17)+' q76 8 122 -27 l-5 19 q-55 31 -126 26Z','#292631','#b99762',3);
       });
@@ -393,6 +425,63 @@ function duelModel(ctx, worn, solid) {
       ctx.restore();
     }
   }
+  // 正面食屍鬼。兩側肋弓和顎骨隨呼吸、撲咬與倒地轉動。
+  function ribcage(shoulder,hip){
+    detail(shoulder,()=>{
+      ctx.rotate(Math.atan2(shoulder[0]-hip[0],hip[1]-shoulder[1]));
+      ctx.scale(1,Math.hypot(hip[0]-shoulder[0],hip[1]-shoulder[1])/300);
+      shape('M-197 -36 Q-153 -132 -58 -93 L71 -86 Q170 -111 197 -35 L118 123 L79 216 L110 296 L-106 296 L-80 214 L-124 113Z',
+        grad(188,'#282027','#a89378','#302429','#151114','#6f6257','#1c171b'));
+      for(const side of [-1,1]){
+        ctx.save();ctx.scale(side,1);
+        shape('M5 111Q46 -119 179 -73L142 50Q97 125 5 111Z',grad(164,'#201b1c','#948574','#372e2b','#b6a68c','#221919'));
+        for(let i=0;i<7;i++){
+          ctx.save();ctx.translate(6,50+i*23);ctx.scale(1-i*.056,1);
+          shape('M0 0 Q58 12 144 -46 Q118 11 20 17Z',grad(135,'#211a18','#362928','#bca48c','#50433e','#c7b398'));
+          shape('M13 3 Q95 -6 130 -31 Q76 4 13 3Z','#dcc7a6',null);
+          ctx.restore();
+        }
+        for(let j=0;j<8;j++)shape('M26 276 Q'+(45+j*7)+' 231 101 170 L76 237Z','#100c0c42',null);
+        ctx.restore();
+      }
+      shape('M-11 80 L9 79 L1 212 L-12 149Z','#99816b');
+    });
+  }
+  function deathMask(p,gape){
+    detail(p,()=>{
+      for(const side of [-1,1]){
+        ctx.save();ctx.scale(side,1);
+        for(let i=0;i<13;i++){
+          const x=33+i*4;
+          shape('M12 -87 Q'+(x+63)+' -90 '+(x+17*Math.sin(i))+' '+(114+56*Math.sin(i*7))+' Q'+x+' 4 12 -87Z',i%3?'#2a211e':'#614d40','#171316',2);
+        }
+        ctx.restore();
+      }
+      shape('M-70 -19 Q-73 -97 -6 -98 Q78 -95 68 -13 L55 39 L31 82 L-26 87 L-61 32Z',grad(74,'#40302e','#b29c7c','#796254','#392d2d','#95816d'));
+      for(const side of [-1,1]){
+        ctx.save();ctx.scale(side,1);
+        shape('M4 0 L60 -29 L52 7 L23 18Z','#130e11');
+        shape('M5 -7 Q8 -33 60 -39 L50 -23Z','#bea98c','#382b29');
+        shape('M18 22 L63 6 L47 38 L38 56Z','#392825');
+        shape('M25 21 L62 7 L45 25Z','#baa088',null);
+        ball([31,-3,0],7,5,'bone');
+        for(let i=0;i<5;i++)shape('M6 -24 Q'+(i*12)+' -51 48 -69 L19 -46Z','#28181755',null);
+        ctx.restore();
+      }
+      for(let j=-6;j<=6;j++){
+        const x=j*10;
+        shape('M0 -97 Q'+x+' -119 '+x+' '+(-55+Math.sin(j*11)*37)+' L'+(x+8)+' -77Z','#564438','#241d1b',2);
+      }
+      shape('M-2 0L-14 27L-4 22L8 29L13 19Z','#170e0d');
+      ctx.translate(0,34);
+      shape('M-39 11 Q-21 -9 0 2 Q23 -6 38 8 L28 '+(40+gape)+' Q0 '+(63+gape)+' -27 '+(40+gape)+'Z','#16090b','#553027',6);
+      for(let i=-4;i<=4;i++){
+        const x=i*8,y=5+Math.abs(i);
+        rod([x,y,0],[x*.94,y+11+5*Math.cos(i*4),0],4,1,'bone');
+        rod([x*.78,42+gape,0],[x*.87,27+gape+4*Math.sin(i),0],4,1,'bone');
+      }
+    });
+  }
   function ghoul(state){
     const {wind:w,lunge:u,strike:s,recoil:h,dodge:d,breath,limb,death,missing,marks,lowered,fallen,clock}=state;
     const crouch=lowered*(1-death);
@@ -402,6 +491,13 @@ function duelModel(ctx, worn, solid) {
     const shoulder=add(hip,-200-126*u+110*w+95*h,-240-36*w+breath*13+u*84+death*184+crouch*.12);
     const skull=add(shoulder,-149-(limb==='head'?u*158:0),52+breath*9+h*47);
     if(!solid){
+      if(front){
+        hip[0]=1594-u*132+h*57+d*130;
+        shoulder[0]=hip[0]-u*108+breath*6;
+        shoulder[1]-=89;
+        skull[0]=shoulder[0]-u*42;
+        skull[1]=shoulder[1]-27+breath*9+h*40;
+      }
       const crawl=crouch/449, drag=Math.sin(clock*.005)*crawl;
       hip[0]+=drag*22;
       shoulder[1]+=crawl*35+drag*12;
@@ -415,7 +511,7 @@ function duelModel(ctx, worn, solid) {
         v[0]=blend(v[0],x,death);v[1]=blend(v[1],y,death);
       }
       joints.e.head=skull;
-      joints.e.torso=add(shoulder,38,45);
+      joints.e.torso=front?mix(shoulder,hip,.41):add(shoulder,38,45);
     }
     const flesh='hide';
     function scar(id,p,r) {
@@ -468,10 +564,15 @@ function duelModel(ctx, worn, solid) {
         if(!missing.has(id))shadow(f,981+22*side,176);
       }
       const k=hinge(a,f,250,1);
+      if(front){
+        k[0]=(a[0]+f[0])/2+side*92;
+        k[1]=Math.min(899,(a[1]+f[1])/2-47);
+      }
       if(!solid){
         k[0]=blend(k[0],side===1?1740:1660,death);
         k[1]=blend(k[1],side===1?921:844,death);
         joints.e[id]=k;
+        if(front)segments[id]=[a,k,f];
       }
       limbPose(id,a,k,f,(a,k,f)=>{
         rod(a,k,74,42,flesh);
@@ -480,8 +581,17 @@ function duelModel(ctx, worn, solid) {
         ball(k,47,48,flesh);
         const heel=add(mix(k,f,.6),33,0);
         rod(k,heel,46,25,flesh);gristle(k,heel,43);rod(heel,f,26,29,flesh);
-        rod(add(f,13,25),add(f,-109,48),35,19,flesh);
-        for(let i=0;i<4;i++)rod(add(f,-75,33,i*13-21),add(f,-132+i*4,56,i*13-21),13,4,'bone');
+        if(front){
+          ball(add(f,0,31),69,36,flesh);
+          for(let i=-2;i<=2;i++){
+            const toe=add(f,i*24,43-Math.abs(i)*4);
+            ball(toe,18,23,flesh);
+            rod(toe,add(toe,side*11,32),12,1,'bone');
+          }
+        }else{
+          rod(add(f,13,25),add(f,-109,48),35,19,flesh);
+          for(let i=0;i<4;i++)rod(add(f,-75,33,i*13-21),add(f,-132+i*4,56,i*13-21),13,4,'bone');
+        }
         if(!missing.has(id))scar(id,k,39);
       });
     }
@@ -489,6 +599,12 @@ function duelModel(ctx, worn, solid) {
       const id=side===1?'armL':'armR', active=limb===id;
       const a=add(shoulder,side*25,47,side*102);
       const f=add(a,-312+side*112-(active?245*s:0),Math.min(937-a[1],307+side*109+18*breath-(active?350*w+235*s:0)),side*23);
+      if(front){
+        a[0]+=side*143*(1-death);
+        a[1]-=66*(1-death);
+        f[0]=a[0]+side*(270+breath*11);
+        f[1]=Math.min(916,a[1]+442+breath*15-(active?350*w:0));
+      }
       if(!solid){
         if(active && swing){
           f[0]=blend(f[0],target[0]+94,s);
@@ -498,9 +614,14 @@ function duelModel(ctx, worn, solid) {
         f[1]=blend(f[1],976,death);
       }
       const k=hinge(a,f,255,-1);
+      if(front){
+        k[0]=(a[0]+f[0])/2+side*(88+45*w);
+        k[1]=(a[1]+f[1])/2-43;
+      }
       if(!solid){
         k[1]=blend(k[1],976,death);
         joints.e[id]=k;
+        if(front)segments[id]=[a,k,f];
       }
       k[1]=Math.min(k[1],960);
       limbPose(id,a,k,f,(a,k,f)=>{
@@ -518,7 +639,27 @@ function duelModel(ctx, worn, solid) {
         for(let j=0;j<3;j++)rod(add(k,j*9,-9,34),add(f,j*9,2,22),7,2,j===0?'skin':flesh);
         gristle(k,f,46);
         ball(f,49,41,flesh);
+        if(front){
+          for(let i=0;i<4;i++)band(k,f,.68+i*.05,46,i===1||i===2?'black':'steel');
+          detail(mix(k,f,.79),()=>{
+            ctx.translate(side*42,0);
+            ctx.rotate(.24*breath+side*(w-s)*.8);
+            for(let i=0;i<7;i++){
+              ctx.beginPath();
+              ctx.ellipse(0,i*21,i%2?5:11,16,0,0,Math.PI*2);
+              ctx.lineWidth=8;ctx.strokeStyle='#100d10';ctx.stroke();
+              ctx.lineWidth=3;ctx.strokeStyle='#927961';ctx.stroke();
+            }
+          });
+        }
         for(let i=0;i<5;i++){
+          if(front && !(active && swing)){
+            const b=add(f,(i-2)*28,49-Math.abs(i-2)*12);
+            const c=add(b,(i-2)*12,63+breath*7);
+            rod(f,b,19,13,flesh);rod(b,c,13,7,flesh);
+            rod(c,add(c,-side*19,37),8,.4,'bone');
+            continue;
+          }
           const knuckle=add(f,-61+i*24,-38+i*17,i*17-26);
           const finger=add(knuckle,-72+i*9,23+i*9);
           rod(f,knuckle,19,12,flesh);
@@ -530,24 +671,29 @@ function duelModel(ctx, worn, solid) {
     }
     leg(-1);arm(-1);leg(1);
     ball(hip,124,102,'cloth',118);
-    rod(hip,shoulder,102,115,flesh);
-    ball(shoulder,122,116,flesh,133);
-    for(let i=0;i<9;i++){
-      const b=mix(shoulder,hip,i*.092);
-      const spine=add(b,69,-75);
-      ball(spine,29,23,'skin');
-      rod(spine,add(spine,31,-46+Math.sin(i*17)*24),14,1,'bone');
-      const rib=add(b,-87+i*4,48,78);
-      rod(rib,add(b,45,-8,110),17-i,9,'skin');
-      rod(add(rib,-3,-5,7),add(b,33,-16,116),7,3,'bone');
-    }
-    detail(shoulder,()=>{
-      for(let i=0;i<8;i++){
-        const x=-54+24*i,y=36+22*i;
-        shape('M'+x+' '+y+' q74 -4 114 -77 q-15 56 -114 77Z','#d1b791','#412c28',4);
+    if(front){
+      ribcage(shoulder,hip);
+      scar('torso',joints.e.torso,62);
+    }else{
+      rod(hip,shoulder,102,115,flesh);
+      ball(shoulder,122,116,flesh,133);
+      for(let i=0;i<9;i++){
+        const b=mix(shoulder,hip,i*.092);
+        const spine=add(b,69,-75);
+        ball(spine,29,23,'skin');
+        rod(spine,add(spine,31,-46+Math.sin(i*17)*24),14,1,'bone');
+        const rib=add(b,-87+i*4,48,78);
+        rod(rib,add(b,45,-8,110),17-i,9,'skin');
+        rod(add(rib,-3,-5,7),add(b,33,-16,116),7,3,'bone');
       }
-    });
-    scar('torso',add(shoulder,38,45,84),66);
+      detail(shoulder,()=>{
+        for(let i=0;i<8;i++){
+          const x=-54+24*i,y=36+22*i;
+          shape('M'+x+' '+y+' q74 -4 114 -77 q-15 56 -114 77Z','#d1b791','#412c28',4);
+        }
+      });
+      scar('torso',add(shoulder,38,45,84),66);
+    }
     for(let j=-5;j<=5;j++){
       const a=add(hip,18*j,-42,110-Math.abs(j)*5);
       rod(a,add(a,-43+7*j,119+Math.cos(j*11)*73-80*death),26,2,j%3?'cloth':'black');
@@ -558,28 +704,31 @@ function duelModel(ctx, worn, solid) {
     }
     if(!missing.has('head')){
       rod(shoulder,skull,79,67,flesh);
-      for(let i=0;i<13;i++){
-        const a=add(skull,18+i*6,-67+i*3,65-i*4);
-        rod(a,add(a,28+Math.cos(i)*30,175+Math.sin(i*7)*67),19,1,'black');
+      if(front)deathMask(skull,7+6*breath+u*21);
+      else{
+        for(let i=0;i<13;i++){
+          const a=add(skull,18+i*6,-67+i*3,65-i*4);
+          rod(a,add(a,28+Math.cos(i)*30,175+Math.sin(i*7)*67),19,1,'black');
+        }
+        ball(skull,82,95,flesh,74);
+        const jaw=add(skull,-43,71+15*breath+u*21);
+        ball(add(skull,-48,28),52,67,'wound',45);
+        ball(add(skull,-64,31),51,52,'black',51);
+        rod(add(skull,25,16,29),jaw,27,28,flesh);
+        for(let i=0;i<7;i++){
+          const a=add(skull,-104+i*10,4-i*2,57);
+          rod(a,add(a,2,13+(i%3)*9),6,.6,'bone');
+          const b=add(jaw,-46+i*10,-6-i*2,56);
+          rod(b,add(b,-3,-17-i%2*15),5,1,'bone');
+        }
+        for(const i of [-1,1]){
+          ball(add(skull,-54,-23,48*i),26,20,'black');
+          ball(add(skull,-63,-21,62*i),11,7,'fire');
+          rod(add(skull,-85,-24,47*i),add(skull,-3,-55,57*i),12,19,flesh);
+          rod(add(skull,35,-12,i*59),add(skull,97,-72,i*113),19,1,flesh);
+        }
+        face(skull,15*breath+u*23);
       }
-      ball(skull,82,95,flesh,74);
-      const jaw=add(skull,-43,71+15*breath+u*21);
-      ball(add(skull,-48,28),52,67,'wound',45);
-      ball(add(skull,-64,31),51,52,'black',51);
-      rod(add(skull,25,16,29),jaw,27,28,flesh);
-      for(let i=0;i<7;i++){
-        const a=add(skull,-104+i*10,4-i*2,57);
-        rod(a,add(a,2,13+(i%3)*9),6,.6,'bone');
-        const b=add(jaw,-46+i*10,-6-i*2,56);
-        rod(b,add(b,-3,-17-i%2*15),5,1,'bone');
-      }
-      for(const i of [-1,1]){
-        ball(add(skull,-54,-23,48*i),26,20,'black');
-        ball(add(skull,-63,-21,62*i),11,7,'fire');
-        rod(add(skull,-85,-24,47*i),add(skull,-3,-55,57*i),12,19,flesh);
-        rod(add(skull,35,-12,i*59),add(skull,97,-72,i*113),19,1,flesh);
-      }
-      face(skull,15*breath+u*23);
       scar('head',skull,59);
     }else {
       scar('head',add(shoulder,-76,27),69);
@@ -590,7 +739,7 @@ function duelModel(ctx, worn, solid) {
         const p=[x-250*t,y+(955-y)*t*t,160];
         ball(p,76,86,flesh);
         ball(add(p,-29,23,47),48,46,'wound');
-        face(p,3);
+        if(front)deathMask(p,3);else face(p,3);
       }
     }
     arm(1);
@@ -621,8 +770,11 @@ function duelModel(ctx, worn, solid) {
         aim:({head:-58,armR:110,armL:65,legL:272,legR:261}[m?.part]??-22)+lowered*.68};
     }
     const rear=!solid && framing.value!=='side';
-    const giant=rear && framing.value==='giant';
-    views=rear ? {
+    const giant=front || rear && framing.value==='giant';
+    views=front ? {
+      p:{scale:.59,x:480,y:1067,origin:510},
+      e:{scale:.87,x:1210,y:922,origin:1594}
+    } : rear ? {
       p:{scale:giant ? .43:.54,x:635,y:1070,origin:510},
       e:{scale:giant ? .88:.73,x:1400,y:giant?1000:970,origin:1594}
     } : null;
@@ -635,9 +787,9 @@ function duelModel(ctx, worn, solid) {
         if(id==='p'){
           const high=Math.max(0,Math.min(1,(590-y)/180));
           v.x+=advance*(x-v.scale*(930-158*high)-v.x);
-          v.y-=advance*Math.min(giant?220:136,Math.max(55,v.y-y-v.scale*735));
+          v.y-=advance*Math.min(front?359:giant?220:136,Math.max(55,v.y-y-v.scale*735));
         }else{
-          state.shift=[advance*(x+v.scale*800-v.x),advance*42];
+          state.shift=[advance*(x+v.scale*(front?550:800)-v.x),advance*42];
           v.x+=state.shift[0];
           v.y+=state.shift[1];
         }
@@ -672,6 +824,7 @@ function duelModel(ctx, worn, solid) {
   };
   const framing=document.getElementById('camera');
   let views;
+  const segments={};
   const local=(v,x,y)=>[v.origin+(x-v.x)/v.scale,1047+(y-v.y)/v.scale];
   drawFrame.floor = ()=>views ? views.e.y+13 : 1060;
   drawFrame.ground = (x,y)=>views ? local(views.e,x,y) : [x,y];
@@ -681,7 +834,15 @@ function duelModel(ctx, worn, solid) {
     for(const id of ids){
       const point=joints.e[id];
       if(!point)continue;
-      const distance=Math.hypot(point[0]-x,point[1]-y);
+      let distance=Math.hypot(point[0]-x,point[1]-y);
+      if(front && segments[id]){
+        const [a,k,f]=segments[id];
+        for(const end of [a,f]){
+          const dx=end[0]-k[0],dy=end[1]-k[1];
+          const t=Math.max(0,Math.min(1.18,((x-k[0])*dx+(y-k[1])*dy)/(dx*dx+dy*dy||1)));
+          distance=Math.min(distance,Math.hypot(x-k[0]-t*dx,y-k[1]-t*dy));
+        }
+      }
       if(distance<radius){nearest=id;radius=distance;}
     }
     return nearest;

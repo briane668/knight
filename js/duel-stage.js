@@ -1,9 +1,9 @@
 // 原畫座標 1774 × 887。切片保留原點，關節變換從軀幹向外傳遞。
 function duelStage(canvas, worn, speed, mode) {
   const ctx = canvas.getContext('2d');
-  const ink=mode==='ink';
+  const ink=mode==='ink'||mode==='front';
   const camera=document.getElementById('camera');
-  const procedural = mode==='ink' || mode==='mesh';
+  const procedural = ink || mode==='mesh';
   if(procedural){ canvas.width=1134;canvas.height=621; }
   let model, health=1, fpsStart=0, frames=0;
   const images = procedural ? [] : ['duel','padded','rig','liner'].map(name => {
@@ -207,7 +207,7 @@ function duelStage(canvas, worn, speed, mode) {
 
   function frame(now) {
     if(procedural && !model) {
-      try { model=duelModel(ctx,worn,mode==='mesh'); }
+      try { model=duelModel(ctx,worn,mode==='mesh',mode==='front'); }
       catch(error) {
         document.getElementById('loading').textContent='無法啟動立體顯示，請確認 WebGL 可用，或切換至方案二。';
         document.querySelector('article').inert=true;
