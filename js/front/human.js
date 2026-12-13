@@ -114,7 +114,7 @@ FRONT.human = (() => {
     const wR = cfg.weaponR ? weaponSvg(G, -1, cfg.weaponR) : '', wL = cfg.weaponL ? weaponSvg(G, 1, cfg.weaponL) : '';
     const xR = cfg.svgR ? cfg.svgR(G) : '', xL = cfg.svgL ? cfg.svgL(G) : '';
     // 痛苦的臉：平常藏著，被砍中、重傷時浮出來——嘴巴張開、眉頭往中間皺（cfg.pain = { mouth: [dx, dy], brow: dy, w } 或 false）
-    // 怪物的臉：發光的眼睛＋滿嘴尖牙（cfg.face = { eye: [dx, dy], gap, mouth: [dx, dy], w, eyeColor } 或 false）。
+    // 怪物的臉：無神的圓形發光眼（沒有瞳孔、不做表情）＋滿嘴尖牙（cfg.face = { eye: [dx, dy], gap, mouth: [dx, dy], w, eyeColor } 或 false）。
     // 平常是齜牙低吼；被砍中、重傷時換成張到最大的血盆大口（.pain）。
     const fangs = (x0, x1, y, h, dir, n) => {
       let d = '';
@@ -128,13 +128,13 @@ FRONT.human = (() => {
       const [ex, ey] = F.eye || [0, -2], gap = F.gap ?? rw * 0.42, [mx, my] = F.mouth || [0, 10], mw = (F.w || 1) * rw * 0.62;
       const ec = F.eyeColor || '#fff6d0', x = hx + mx, y = hy + my;
       const eyes = [-1, 1].map(s => { const cx = hx + ex + s * gap, cy = hy + ey;
-        return `<ellipse cx="${cx}" cy="${cy}" rx="5" ry="4" fill="${ec}" opacity=".35" class="glow"/><path d="M${cx - 3 * s} ${cy - 1.6}L${cx + 2.6 * s} ${cy - 0.4}L${cx + 2 * s} ${cy + 1.4}L${cx - 2.6 * s} ${cy + 0.8}Z" fill="${ec}"/>`; }).join('');
+        return `<ellipse cx="${cx}" cy="${cy}" rx="5" ry="4" fill="${ec}" opacity=".35" class="glow"/><ellipse cx="${cx}" cy="${cy}" rx="2.6" ry="2.2" fill="${ec}"/>`; }).join('');
       const snarl = `<path d="M${x - mw} ${y - 1}Q${x} ${y - 4} ${x + mw} ${y - 1}L${x + mw * 0.8} ${y + 4}Q${x} ${y + 7} ${x - mw * 0.8} ${y + 4}Z" fill="#160404"/>
         ${fangs(x - mw * 0.9, x + mw * 0.9, y - 2.2, 4.2, 1, 7)}${fangs(x - mw * 0.75, x + mw * 0.75, y + 5, 3.4, -1, 6)}`;
       // 被砍時：不是哀號，是暴怒的吼叫——嘴往兩側咧開、露出牙齦與整排獠牙，眉頭壓成深 V，眼睛燒成紅白色
       const H = 8 * (F.w || 1), W = mw * 1.4;
       const fury = [-1, 1].map(s => { const cx = hx + ex + s * gap, cy = hy + ey;
-        return `<ellipse cx="${cx}" cy="${cy}" rx="7" ry="5" fill="#ff3a1a" opacity=".55" class="glow"/><path d="M${cx - 3.4 * s} ${cy - 1}L${cx + 3 * s} ${cy}L${cx + 2.2 * s} ${cy + 1.2}L${cx - 2.8 * s} ${cy + 0.8}Z" fill="#fffbe8"/>`; }).join('');
+        return `<ellipse cx="${cx}" cy="${cy}" rx="7" ry="5" fill="#ff3a1a" opacity=".55" class="glow"/><ellipse cx="${cx}" cy="${cy}" rx="2.8" ry="2.4" fill="#fffbe8"/>`; }).join('');
       const roar = `${fury}<path d="M${x - W} ${y - 1}L${x - W * 0.55} ${y - 5}L${x} ${y - 3.5}L${x + W * 0.55} ${y - 5}L${x + W} ${y - 1}L${x + W * 0.75} ${y + H}L${x} ${y + H + 1.5}L${x - W * 0.75} ${y + H}Z" fill="#0a0202"/>
         <path d="M${x - W * 0.9} ${y - 1.5}L${x - W * 0.5} ${y - 4.3}L${x} ${y - 2.8}L${x + W * 0.5} ${y - 4.3}L${x + W * 0.9} ${y - 1.5}" stroke="#6a1410" stroke-width="1.6" fill="none"/>
         <ellipse cx="${x}" cy="${y + H * 0.6}" rx="${W * 0.45}" ry="${H * 0.25}" fill="#4a0806"/>
