@@ -418,7 +418,7 @@ class Combat {
       if (f.isPlayer) this.e.exposed = false;
       if (!this.over && act.atk) this.tryGrab(f, target, act.atk);
     }
-    this.extraAction(pAct, eAct);
+    if (OLD_ON) this.extraAction(pAct, eAct); // 速度快的一方同回合多出手一次（舊系統，已關）
     if (!this.over) this.endRound();
     if (OLD_ON && !this.over && !this.grab && this.e.hp > 0 && mods(this.e).legs === 0 && (!this.moment || this.moment.type === 'down')) this.moment = { type: 'execute' };
     if (!this.over) this.intent = this.enemyAction();
@@ -740,7 +740,7 @@ class Combat {
     if (d.isPlayer && d.stance === 'evade' && kind === 'power' && !opt.sure && !wasHooked) {
       this.say(`你往旁邊一閃，${a.name}這一擊整個落空，身體往前踉蹌！下一擊牠躲不開。`, 'good');
       this.fx(d, 'dodge'); this.fx(a, 'whiff'); a.exposed = true;
-      if (d.talents.has('counter') && a.hp > 0) { this.say('你順著牠撲空的方向，反手就是一刀！', 'good'); this.attack(d, a, 'attack', 'torso', null, true, { sure: true }); }
+      if (OLD_ON && d.talents.has('counter') && a.hp > 0) { this.say('你順著牠撲空的方向，反手就是一刀！', 'good'); this.attack(d, a, 'attack', 'torso', null, true, { sure: true }); }
       return;
     }
     // 守勢時架住牠的攻擊：刀劍相抵
