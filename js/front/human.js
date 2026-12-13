@@ -121,12 +121,19 @@ FRONT.human = (() => {
         }
         out.push(L(union(...ribs, C(0, cy - 22, 0, cy + 34, 3.6, 2.6)), BONE)); // 肋骨＋胸骨
         // 肚子：肋骨下面盤在一起的腸子
-        // 腸子：一條蛇行盤繞的粗管，每圈之間留暗縫，管上有一節一節的皺褶
-        const gut = [], gw = hw * 0.78;
-        for (let r = 0; r < 4; r++) { const y0 = cy + 40 + r * 9.5, dir = r % 2 ? -1 : 1;
-          gut.push(C(-gw * dir, y0, gw * dir, y0 + 1.5, 4.6, 4.6));
-          if (r < 3) gut.push(E(gw * dir, y0 + 5, 4.6, 6.6)); }
-        out.push(L(union(...gut), GUT, { pattern: (i, j) => (i % 4 === 0 ? -2 : 0) }));
+        // 腸子：一大團亂盤、鼓脹的管子。後面一層暗、前面一層亮，彎彎曲曲互相壓著，有幾段從肚子鼓出來
+        let sd = 7; const rn = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+        const loop = (cx, cy0, R, n, r0) => { const seg = []; let px0 = cx + R, py0 = cy0;
+          for (let k = 1; k <= n; k++) { const t = k / n * Math.PI * 2 * (1.2 + rn() * 0.5), rr = R * (0.6 + rn() * 0.6);
+            const nx = cx + Math.cos(t) * rr, ny = cy0 + Math.sin(t) * rr * 0.7; seg.push(C(px0, py0, nx, ny, r0 * (0.85 + rn() * 0.4))); px0 = nx; py0 = ny; }
+          return seg; };
+        const back = [], front = [], gy0 = cy + 40, gw = hw * 0.85;
+        for (let k = 0; k < 7; k++) back.push(...loop(-gw * 0.7 + rn() * gw * 1.4, gy0 + rn() * 24, 7 + rn() * 6, 6, 4.8));
+        for (let k = 0; k < 6; k++) front.push(...loop(-gw * 0.6 + rn() * gw * 1.2, gy0 + 2 + rn() * 22, 6 + rn() * 5, 5, 5.6 + rn() * 1.6));
+        for (let k = 0; k < 3; k++) front.push(E(-gw * 0.5 + rn() * gw, gy0 + 6 + rn() * 18, 7 + rn() * 3, 5.5 + rn() * 2, rn() * 3)); // 鼓脹的幾段
+        // 每一圈自己一層：圓管各自打光，壓在上面那圈的邊緣自然變暗，才看得出一條一條
+        back.forEach(f => out.push(L(f, ['#160303', '#2e0808', '#4e120e', '#6a1e16'])));
+        front.forEach((f, k) => out.push(L(f, k % 3 ? GUT : ['#2a0606', '#5a1410', '#7e2418', '#9e3a2a', '#b85644'])));
       } else if (id === 'head') {
         const [hx, hy] = G.head, [rw, rh] = G.headR;
         out.push(L(base, MUSCLE, { pattern: fib(0, 1) }));
