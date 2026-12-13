@@ -843,9 +843,28 @@
   function showRun() {
     combat = null; gear = run.eq;
     only('run');
-    $('sub').textContent = `${REGIONS[run.region].name}　·　` + (run.over ? '出征結束' : `第 ${Math.max(0, run.row + 1)} / ${RUN_ROWS} 間`);
+    $('sub').textContent = `${REGIONS[run.region].name}　·　` + (run.over ? '出征結束' : `${run.row < 0 ? "入口" : "第 " + (run.row + 1) + " 間"} · 共 ${RUN_ROWS} 間`);
     renderRun();
     window.scrollTo({ top: 0 });
+  }
+
+  // 只揭示下一排的徵兆，完整路線仍可展開查看。
+  const signs = {
+    fight: '爪痕還很新', elite: '石牆在震動', event: '有人在低語',
+    camp: '飄來松煙味', shop: '錢幣碰響', boss: '萬籟俱寂'
+  };
+  function passage(canMove) {
+    const r = run.row + 1;
+    const row = run.map[r];
+    if (!canMove || !row) return '';
+    const positions = {1:[50], 2:[15,85], 3:[15,50,85]}[row.length];
+    const doors = row.map(({type}, c) => {
+      const info = ROOMS[type];
+      return `<button class="node next gate ${type}" data-r="${r}" data-c="${c}"
+        style="left:${positions[c]}%" title="${info.note}">
+        <span><b>${info.name}</b>${signs[type]}</span></button>`;
+    }).join('');
+    return `<div class="passage ${run.region}">${doors}</div>`;
   }
 
   function renderRun() {
@@ -863,6 +882,8 @@
       <div class="rel">${run.relics.map(k => `<span title="${esc(RELICS[k].note)}">${esc(RELICS[k].name)}：${esc(RELICS[k].note)}</span>`).join('')}</div>`;
 
     const canMove = !run.over && (!room || room.done);
+    $('gates').innerHTML = passage(canMove);
+    $('route').open = !canMove;
     $('map').innerHTML = run.map.map((row, r) => `<div class="row"><span class="n">${r + 1}</span>${row.map((n, c) => {
       const cls = r < run.row ? 'done' : r === run.row ? (c === run.col ? 'here' : 'done') : r === run.row + 1 && canMove ? 'next' : '';
       return `<button class="node ${cls} ${n.type}" data-r="${r}" data-c="${c}" ${cls === 'next' ? '' : 'disabled'}><b>${ROOMS[n.type].icon} ${ROOMS[n.type].name}</b>${cls === 'next' ? ROOMS[n.type].note : ''}</button>`;
@@ -927,7 +948,7 @@
         <p>擊殺 ${run.kills} 隻怪物${win ? `・帶回 ${run.gold} 枚錢幣` : '・這趟撿到的東西和錢都會留在這裡'}</p>
         <button class="go" id="home">${win ? '回到鎮上' : '被拖回鎮上'}</button>`;
     }
-    if (!room) return run.row < 0 ? `<h3>地牢入口</h3><p>石階往下延伸，盡頭有火光，也有別的東西。</p><p>從左邊的地圖選第一間房間。越往上越深。</p>` : `<h3>這裡暫時安全</h3><p>選擇下一間房間。</p>`;
+    if (!room) return run.row < 0 ? `<h3>地牢入口</h3><p>石階往下延伸，盡頭有火光，也有別的東西。</p><p>點選有標記的拱門，踏入第一間。</p>` : `<h3>這裡暫時安全</h3><p>選擇下一間房間。</p>`;
     const res = room.result ? `<p class="result">${esc(room.result)}</p>` : '';
     if (room.type === 'loot') return `<h3>戰鬥結束</h3><p>經驗 +${room.xp}${room.lvMsg || ''}</p><p>你在屍體上搜出 <b style="color:var(--gold, #e0b858)">${room.gold} 枚錢幣</b>。（錢帶回鎮上，到鐵匠那裡換裝備）</p>${res}`;
     if (room.type === 'event') {
